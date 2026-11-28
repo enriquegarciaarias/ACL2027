@@ -560,3 +560,111 @@ def test_metrics_for_counts_invalid_windows_in_the_denominator():
     assert metrics["abstention_rate"] == pytest.approx(0.25)
     assert metrics["unusable_share"] == pytest.approx(0.5)
     assert metrics["coverage"] + metrics["abstention_rate"] + metrics["unusable_share"] == pytest.approx(1.0)
+
+
+# ---------------------------------------------------------------------------
+# Desglose de la inestabilidad: de qué tipo es, no solo cuánta
+# ---------------------------------------------------------------------------
+def _rep(status, decision=None, confidence=80):
+    return {"status": status, "decision": decision, "confidence": confidence}
+
+
+def test_window_outcome_separates_the_kinds_of_instability():
+    from sources.phase3.repetition_stats import window_outcome
+
+    assert window_outcome([_rep("valid_response", "n2")] * 3, 3) == "decidida_estable"
+    assert window_outcome([_rep("valid_abstention", "abstain")] * 3, 3) == "abstencion_estable"
+    assert (
+        window_outcome(
+            [_rep("valid_response", "n2"), _rep("valid_response", "rem"), _rep("valid_response", "n2")], 3
+        )
+        == "etiqueta_inestable"
+    )
+    assert (
+        window_outcome(
+            [_rep("valid_response", "n2"), _rep("valid_abstention", "abstain"), _rep("valid_response", "n2")], 3
+        )
+        == "decide_abstiene"
+    )
+    assert (
+        window_outcome(
+            [_rep("valid_response", "n2"), _rep("invalid_output"), _rep("valid_response", "n2")], 3
+        )
+        == "formato"
+    )
+    assert window_outcome([_rep("invalid_output")] * 3, 3) == "sin_uso"
+
+
+def test_outcome_breakdown_counts_an_invalid_as_an_outcome():
+    """Una ventana con 1 válida y 2 inválidas no es «determinista»: puntúa 1/3."""
+    from sources.phase3.repetition_stats import outcome_breakdown
+
+    windows = {
+        "w1": [_rep("valid_response", "n2")] * 3,
+        "w2": [_rep("valid_response", "n2"), _rep("invalid_output"), _rep("invalid_output")],
+        "w3": [_rep("invalid_output")] * 3,
+    }
+
+    breakdown = outcome_breakdown(windows, 3)
+
+    assert breakdown["counts"]["decidida_estable"] == 1
+    assert breakdown["counts"]["formato"] == 1
+    assert breakdown["counts"]["sin_uso"] == 1
+    for category in ("decidida_estable", "formato", "sin_uso"):
+        assert breakdown["shares"][category] == pytest.approx(1 / 3)
+    assert breakdown["shares"]["etiqueta_inestable"] == 0.0
+    # w1: 3/3 n2 -> 1,0 · w2: 1 válida + 2 inválidas -> la inválida es mayoría (2/3)
+    # · w3: 3/3 inválidas -> 1,0 (determinista, aunque sea determinista en fallar)
+    assert breakdown["mean_modal_share_full"] == pytest.approx((1.0 + 2 / 3 + 1.0) / 3)
+
+
+def test_compare_with_base_flags_changed_records(tmp_path):
+    """La repetición 0 comparte semilla con el corpus publicado: debe reproducirlo."""
+    base = {
+        ("w1", "C3_absent_hrv"): ("valid_response", "n2"),
+        ("w2", "C3_absent_hrv"): ("valid_response", "wake"),
+    }
+    records = [
+        {"window_id_opaque": "w1", "condition_id": "C3_absent_hrv", "repetition": 0,
+         "status": "valid_response", "decision": "n2"},
+        {"window_id_opaque": "w2", "condition_id": "C3_absent_hrv", "repetition": 0,
+         "status": "invalid_output", "decision": "None"},
+        # Otra repetición no entra en la comparación.
+        {"window_id_opaque": "w2", "condition_id": "C3_absent_hrv", "repetition": 1,
+         "status": "valid_response", "decision": "wake"},
+    ]
+
+    comparison = reps.compare_with_base(records, base, repetition=0)
+
+    assert comparison["n_compared"] == 2
+    assert comparison["n_same_decision"] == 1
+    assert comparison["share_same_status"] == pytest.approx(0.5)
+    assert comparison["examples"][0]["window_id_opaque"] == "w2"
+
+
+def test_compare_with_base_without_base_corpus_is_declared_not_guessed():
+    assert reps.compare_with_base([], None) == {"available": False}
+
+
+def test_a_format_failure_is_not_decision_instability():
+    """Regresión de B3: 53 ventanas sin respuesta no hunden el acuerdo.
+
+    ``mean_modal_share`` se promedia solo sobre las ventanas que respondieron. Con
+    la versión anterior (ventana vacía = acuerdo 0,0), un brazo determinista con
+    11 % de ventanas nunca respondidas publicaba 0,890 y se habría leído como
+    varianza de muestreo.
+    """
+    from sources.phase3.repetition_stats import summarize_stability, window_stability
+
+    windows = {
+        "w1": [_rep("valid_response", "n2")] * 3,
+        "w2": [_rep("valid_response", "abstain"), _rep("valid_response", "abstain")],
+        "w3": [_rep("invalid_output")] * 3,
+    }
+    stability = summarize_stability(
+        [window_stability(records) for records in windows.values()]
+    )
+
+    assert stability["n_unanswered"] == 1
+    assert stability["mean_modal_share"] == pytest.approx(1.0)
+    assert stability["mean_modal_share_all_windows"] == pytest.approx(2 / 3)

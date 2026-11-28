@@ -52,6 +52,8 @@ from sources.phase2.llm_config import model_slug
 from sources.phase3.records import evaluate_records
 from sources.phase3.recovery import apply_recovery
 from sources.phase3.repetition_stats import (
+    OUTCOME_CATEGORIES,
+    outcome_breakdown,
     DEFAULT_TARGETS,
     USABLE_STATUSES,
     aggregate_window,
@@ -223,6 +225,7 @@ def analyze_group(
     reps = list(range(repetitions))
     stabilities = [window_stability(records) for records in windows.values()]
     stability = summarize_stability(stabilities)
+    outcomes = outcome_breakdown(windows, repetitions)
 
     # Una pasada por repetición: variabilidad del experimento completo.
     per_rep: dict[str, list[float]] = defaultdict(list)
@@ -287,6 +290,7 @@ def analyze_group(
     return {
         **agreement,
         "stability": stability,
+        "outcomes": outcomes,
         "single_run": single,
         "implied_k": implied,
         "convergence": convergence,
@@ -328,6 +332,7 @@ def analyze_dreamt(
     records = normalize_records(
         [row for path in paths for row in read_jsonl(path)]
     )
+    base = compare_with_base(records, dreamt_base_index(output_dir, model))
     return _report(
         experiment="dreamt",
         output_dir=output_dir,
@@ -341,6 +346,7 @@ def analyze_dreamt(
             dreamt_provenance_path(output_dir, repetitions, model)
         ),
         recovery_mode="sleep4" if recovery else None,
+        base_comparison=base,
     )
 
 
@@ -388,6 +394,7 @@ def analyze_physionet(
             "GENERATE --experiment physionet --repetitions R."
         )
     records = normalize_records(read_jsonl(responses_path))
+    base = compare_with_base(records, physionet_base_index(output_dir, tag))
     labels = physionet_labels(labels_path) if labels_path.is_file() else {}
     return _report(
         experiment="physionet",
@@ -403,7 +410,95 @@ def analyze_physionet(
         ),
         model=model,
         recovery_mode="rhythm4" if recovery else None,
+        base_comparison=base,
     )
+
+
+def dreamt_base_index(
+    output_dir: Path, model: str
+) -> dict[tuple[str, str], tuple[str, str]] | None:
+    """``(ventana, condición) → (estado, decisión)`` del corpus publicado."""
+    base_dir = output_dir / "responses" / (model_slug(model) or "")
+    if not base_dir.is_dir():
+        return None
+    index: dict[tuple[str, str], tuple[str, str]] = {}
+    for path in sorted(base_dir.glob("*.jsonl")):
+        for row in read_jsonl(path):
+            key = (
+                str(row.get("window_id_opaque") or row.get("window_id") or ""),
+                str(row.get("condition_id") or ""),
+            )
+            index[key] = (str(row.get("status")), str(row.get("decision")))
+    return index
+
+
+def physionet_base_index(output_dir: Path, tag: str | None) -> dict[tuple[str, str], tuple[str, str]] | None:
+    """Igual que :func:`dreamt_base_index` para el corpus de una pasada."""
+    path = physionet_paths(output_dir, tag, 1)[0]
+    if not path.is_file():
+        return None
+    return {
+        (str(row.get("record_id") or ""), str(row.get("condition_id") or PHYSIONET_CONDITION)): (
+            str(row.get("status")),
+            str(row.get("decision")),
+        )
+        for row in read_jsonl(path)
+    }
+
+
+def compare_with_base(
+    records: Sequence[Mapping[str, Any]],
+    base_index: Mapping[tuple[str, str], tuple[str, str]] | None,
+    repetition: int = 0,
+) -> dict[str, Any]:
+    """Contrasta una repetición concreta con el corpus de una pasada.
+
+    La repetición 0 usa la **misma semilla** que el corpus publicado, así que
+    debería reproducirlo registro a registro. Si no lo hace, algo del arnés
+    cambió (motor, prompt, estandarización) y las cifras de la pasada única y las
+    de repeticiones no son comparables. Se compara ``(estado, decisión)``, que es
+    lo que distingue «falló el formato» de «cambió la respuesta».
+    """
+    if not base_index:
+        return {"available": False}
+    same_status = same_decision = compared = 0
+    examples: list[dict[str, Any]] = []
+    for row in records:
+        if int(row.get("repetition", 0) or 0) != int(repetition):
+            continue
+        key = (
+            str(row.get("window_id_opaque") or row.get("record_id") or ""),
+            str(row.get("condition_id") or ""),
+        )
+        base = base_index.get(key)
+        if base is None:
+            continue
+        compared += 1
+        status = str(row.get("status"))
+        decision = str(row.get("decision"))
+        if status == base[0]:
+            same_status += 1
+        if decision == base[1]:
+            same_decision += 1
+        if (status, decision) != base and len(examples) < 3:
+            examples.append(
+                {
+                    "window_id_opaque": key[0],
+                    "condition_id": key[1],
+                    "base": {"status": base[0], "decision": base[1]},
+                    "repetition": {"status": status, "decision": decision},
+                }
+            )
+    return {
+        "available": True,
+        "repetition": int(repetition),
+        "n_compared": compared,
+        "n_same_status": same_status,
+        "n_same_decision": same_decision,
+        "share_same_status": same_status / compared if compared else None,
+        "share_same_decision": same_decision / compared if compared else None,
+        "examples": examples,
+    }
 
 
 def _report(
@@ -419,6 +514,7 @@ def _report(
     provenance: Mapping[str, Any] | None,
     model: str | None = None,
     recovery_mode: str | None = None,
+    base_comparison: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Agrupa por ``(representación, condición)`` y calcula la varianza.
 
@@ -469,6 +565,7 @@ def _report(
             "decision_mode": recovery_mode,
             "recovered": recovered,
         },
+        "base_comparison": dict(base_comparison or {"available": False}),
         "targets": list(DEFAULT_TARGETS),
         "classes": list(label_order),
         "generated_at": utc_now(),
@@ -529,14 +626,44 @@ def print_report(report: Mapping[str, Any]) -> None:
             f"{group['n_invalid']:>6}"
             f"{implied.get('2pp') or 0:>8}"
         )
+    for key, group in report["groups"].items():
+        outcomes = group.get("outcomes") or {}
+        shares = outcomes.get("shares") or {}
+        if not shares:
+            continue
+        parts = " · ".join(
+            f"{name} {shares.get(name, 0.0):.3f}" for name in OUTCOME_CATEGORIES
+        )
+        print(
+            f"[REP-EXT] desglose ({key}): {parts} · "
+            f"acuerdo exacto {outcomes.get('mean_modal_share_full', 0.0):.3f}"
+        )
+    base = report.get("base_comparison") or {}
+    if base.get("available"):
+        print(
+            f"[REP-EXT] rep{base['repetition']} vs corpus publicado: "
+            f"{base['n_compared']} comparables · mismo estado "
+            f"{format_metric(base.get('share_same_status'), 6)} · misma decisión "
+            f"{format_metric(base.get('share_same_decision'), 6)}"
+        )
+    else:
+        print(
+            "[REP-EXT] rep0 vs corpus publicado: sin corpus base en el "
+            "directorio (no se puede comprobar la reproducibilidad)"
+        )
     print(
-        "[REP-EXT] 'acuerdo' = proporción modal media entre repeticiones; "
+        "[REP-EXT] 'acuerdo' = proporción modal media entre las ventanas que "
+        "respondieron (una ventana sin ninguna repetición usable no tiene acuerdo: "
+        "se cuenta en 'sin_uso' del desglose, no como acuerdo 0); "
         "'acc1'/'sd1' = accuracy y su desviación con una sola pasada; "
         "'cov1' = fracción decidida y 'invál' = fracción sin decisión ni "
         "abstención, ambas sobre **todas** las ventanas del grupo "
         "(cov1 + abstención + invál = 1); 'inv' = registros inválidos; "
         "'—' = sin registros decididos (no hay accuracy que promediar); "
-        "'k(2pp)' = repeticiones que pediría la ley sd/sqrt(k) para ±2 puntos."
+        "'k(2pp)' = repeticiones que pediría la ley sd/sqrt(k) para ±2 puntos; "
+        "'desglose' = reparto de ventanas por categoría y 'acuerdo exacto' = "
+        "acuerdo modal contando la inválida como resultado (una ventana con 1 "
+        "válida y 2 inválidas puntúa 1/3, no 1,0)."
     )
 
 

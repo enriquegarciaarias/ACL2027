@@ -467,18 +467,23 @@ el acuerdo modal sale ≥ 0,98 en la ampliación, el brazo se cierra con una not
   1.440 llamadas en 12 min 49 s, **0 inválidas**; acuerdo modal **1,000**,
   `cov1` **0,000** (abstención 1,000, como la publicada) → brazo cerrado con
   nota. Detalle en §9.7.
-- [x] **B3 generado** (job 16720, 2026-11-28): `medgemma:4b` numérico
-  `C3_absent_hrv`, R=3, **1.440 llamadas en 1 h 36**, **743 inválidas (51,6 %
-  de los registros)**. Análisis **pendiente** con `--recovery`: sin recuperación
-  sus inválidas con decisión (`invalid_output abstain (60)`) se contarían como
-  huecos de formato y la abstención no sería comparable con la publicada (0,565).
-  Detalle en §9.9.
+- [x] **B3 generado y analizado** (jobs 16720 y 16721, 2026-11-28):
+  `medgemma:4b` numérico `C3_absent_hrv`, R=3, **1.440 llamadas en 1 h 36**,
+  **743 inválidas (51,6 %)**, 262 recuperadas con `--recovery`. El acuerdo
+  impreso (0,890) era un artefacto de promediar las ventanas sin respuesta como
+  acuerdo 0: **entre las 427 ventanas que responden el acuerdo es 1,000** →
+  brazo **cerrado con nota**. Lo que fluctúa es la existencia de la respuesta
+  (53 ventanas nunca responden; 322 fallos de una sola repetición). Detalle en
+  §9.9 y §9.10.
   (El primer intento, job 16719, abortó en la guardia de motor porque la
   procedencia de DREAMT era un fichero por cohorte: ver §9.8.)
 - [ ] Fase C (PhysioNet, `--tag srv --repetitions 3`) ejecutada en el servidor.
 
-- [ ] Copia opcional de la repetición 0 desde el corpus base (A2/A4), con
-  verificación de prompts.
+- [x] Control de reproducibilidad rep 0 ↔ corpus publicado, dentro del
+  analizador (`base_comparison`): compara `(estado, decisión)` registro a
+  registro con la misma semilla.
+- [ ] Repetir B3 con R mayor **solo si** se decide escalar la inestabilidad de
+  `medgemma`/`C3` (acuerdo 0,890); el resto de brazos B está cerrado.
 
 ### 9.5 Qué NO se puede afirmar con el plan actual
 
@@ -679,3 +684,104 @@ Por eso el analizador externo gana `--recovery` (2026-11-28):
 Sin `--recovery` el brazo no es comparable con la pasada única; con él, la
 lectura correcta de B3 es la terna **acuerdo modal / cobertura / inválidas
 irrecuperables**, y no una sola cifra de accuracy.
+
+### 9.10 B3 analizado (2026-11-28): el 0,890 no era varianza de decisión
+
+Job **16721** (`EVALUATE --experiment dreamt --cohort scale --model medgemma:4b
+--repetitions 3 --recovery`), 16 s, código 0:
+
+```
+grupo                     n  acuerdo    acc1    sd1   cov1  invál   inv  k(2pp)
+numeric|C3_absent_hrv   480    0.890   0.440  0.004  0.155  0.334   481       1
+```
+
+`recuperación: activa (sleep4), 262 inválidas recuperadas`.
+
+#### La aritmética decide la lectura antes que el acuerdo
+
+`acuerdo = 0,890` **no puede** ser inestabilidad de decisión, y la cota lo
+demuestra sin necesidad de mirar las respuestas:
+
+- `mean_modal_share` se promediaba sobre las **480** ventanas, puntuando **0,0**
+  a una ventana sin ninguna repetición usable.
+- Si `u` ventanas nunca responden, el máximo alcanzable es `(480 − u)/480`.
+  `0,890 → 480 × 0,110 = 52,8`, así que `u ≈ 53` y el acuerdo de las **427
+  restantes tiene que ser exactamente 1,000**.
+
+Es decir: **todas las ventanas que respondieron dieron la misma decisión en
+todas sus repeticiones usables**; el déficit es de formato, no de criterio. Se
+verificó reconstruyendo la forma del brazo (53 ventanas 3/3 inválidas + 427
+consistentes de 3 repeticiones): acuerdo sobre respondidas **1,000**, sobre las
+480 **0,890** — el mismo número impreso, al milésimo.
+
+#### Dónde están los 481 inválidos irrecuperables
+
+| Componente | Registros | Ventanas |
+|---|---:|---:|
+| Ventanas que nunca responden (3/3 inválidas) | 159 | **53** (11,0 %) |
+| Fallos de formato de **una** repetición, dispersos | 322 | ~0,75 por ventana de las 427 |
+| Total | **481** | — |
+
+Por pasada eso da `53 + 322/3 ≈ 160` ventanas sin decisión ni abstención, que es
+exactamente el `invál` 0,334 × 480 = 160 que imprime la tabla. La coherencia
+entre las tres cifras (481 registros, 160 ventanas por pasada, 53 ventanas
+siempre vacías) cierra el diagnóstico.
+
+#### Consecuencias
+
+1. **El criterio de parada se cumple** una vez medido donde corresponde: el
+   acuerdo **entre ventanas que responden** es 1,000 → B3 se cierra con nota,
+   como B1 y B2. `sd1` 0,004 ya apuntaba ahí.
+2. Lo que **sí** fluctúa es la **existencia** de la respuesta: ~1 de cada 4
+   respuestas de una ventana que responde es inválida en una semilla dada, y el
+   11 % de las ventanas no produce ninguna en las tres. Eso mueve la cobertura
+   entre semillas (abstención **0,511** de media frente a **0,565** publicada;
+   `invál` **0,334** frente a **0,279**) y no lo arregla repetir: las 53
+   ventanas siempre vacías son estructurales.
+3. Cobertura (0,155 vs 0,156) y accuracy sobre decididas (0,440 vs ≈0,43)
+   reproducen la celda publicada; lo que se desplaza es el reparto
+   abstención ↔ inválidas, que es precisamente la parte sensible al formato.
+
+#### Corregido en el analizador
+
+`repetition_stats.summarize_stability` promediaba el acuerdo sobre todas las
+ventanas (vacía = 0,0), lo que convierte un fallo de formato en «inestabilidad»
+y hunde el acuerdo de un brazo entero. Ahora:
+
+- `mean_modal_share`, `frac_deterministic`, `frac_single_decision`,
+  `mean_entropy_bits`, `frac_confidence_constant` y `mean_abstain_share` se
+  calculan **solo sobre ventanas con alguna respuesta usable**;
+- `n_unanswered` publica cuántas quedan fuera y `mean_modal_share_all_windows`
+  conserva la lectura antigua (ya no se usa como criterio);
+- la consola dice explícitamente que `acuerdo` excluye las ventanas sin
+  respuesta y el `desglose` las cuenta en `sin_uso`.
+
+B1 (0,988) y B2 (1,000) no cambian: sus ventanas tenían alguna respuesta usable.
+
+### 9.11 Control de reproducibilidad: la repetición 0 debe reproducir el corpus publicado
+
+La repetición 0 comparte **semilla con el corpus de una pasada** (42 por
+defecto). Si el arnés no ha cambiado —mismo motor, mismo prompt, misma
+estandarización— debe devolver los mismos registros. El analizador externo lo
+comprueba solo y lo publica en `base_comparison`:
+
+```json
+{"available": true, "repetition": 0, "n_compared": 480,
+ "share_same_status": 1.0, "share_same_decision": 0.994, "examples": [...]}
+```
+
+- Compara `(estado, decisión)`: distingue «falló el formato» de «cambió la
+  respuesta», que son dos causas distintas de discrepancia.
+- Solo compara claves presentes en los dos corpus (con `--conditions C3` el
+  corpus de repeticiones tiene 1/6 de las filas).
+- Si no hay corpus base en el directorio, escribe `{"available": false}` y la
+  consola lo dice: **no se supone** reproducibilidad.
+- En PhysioNet el corpus base es `physionet2017[_tag].responses.jsonl`, el mismo
+  que analiza `analyze_p3_physionet.py`.
+
+Sirve para dos cosas: verificar el arnés de repeticiones (una discrepancia
+sistemática aquí invalida la comparación entre pasadas) y, en B3, cerrar la
+pregunta de las ~26 ventanas que cambian de lado entre abstención e inválida
+(134 ventanas perdidas por formato en la pasada publicada frente a 160 de media
+en las tres semillas).
+

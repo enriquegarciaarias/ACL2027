@@ -90,33 +90,169 @@ def window_stability(
     }
 
 
+#: Resultado que se asigna a una repetición sin respuesta usable (formato
+#: inválido irrecuperable). Permite medir el acuerdo **completo**: si el pipeline
+#: está obligado a producir algo, un fallo de formato también es un resultado.
+INVALID_OUTCOME = "<invalid>"
+
+#: Categorías del desglose de una ventana a lo largo de sus repeticiones.
+OUTCOME_CATEGORIES = (
+    "decidida_estable",
+    "abstencion_estable",
+    "decide_abstiene",
+    "etiqueta_inestable",
+    "formato",
+    "sin_uso",
+)
+
+
+def window_outcome(
+    records: Sequence[Mapping[str, Any]],
+    repetitions: int | None = None,
+) -> str:
+    """Categoría de una ventana según lo que hicieron sus repeticiones.
+
+    El acuerdo modal agregado dice *cuánta* inestabilidad hay, no *de qué tipo*.
+    Esta clasificación la separa en lo que cambia la lectura de un brazo:
+
+    - ``decidida_estable``: todas las repeticiones usables coinciden en una
+      etiqueta (distinta de ``abstain``).
+    - ``abstencion_estable``: todas se abstienen.
+    - ``decide_abstiene``: la ventana oscila entre decidir y abstenerse.
+    - ``etiqueta_inestable``: las repeticiones deciden etiquetas distintas.
+    - ``formato``: alguna repetición es inválida irrecuperable (aunque las demás
+      coincidan).
+    - ``sin_uso``: ninguna repetición dio una respuesta usable.
+
+    Args:
+        records: repeticiones de la ventana.
+        repetitions: total esperado de repeticiones; si se omite se usa
+            ``len(records)``.
+
+    Returns:
+        str: una de :data:`OUTCOME_CATEGORIES`.
+    """
+    usable = [r for r in records if r.get("status") in USABLE_STATUSES]
+    expected = int(repetitions) if repetitions else len(records)
+    if not usable:
+        return "sin_uso"
+    if len(usable) < expected:
+        return "formato"
+    decisions = {str(r.get("decision")) for r in usable}
+    if decisions == {"abstain"}:
+        return "abstencion_estable"
+    if "abstain" in decisions:
+        return "decide_abstiene"
+    if len(decisions) > 1:
+        return "etiqueta_inestable"
+    return "decidida_estable"
+
+
+def full_modal_share(records: Sequence[Mapping[str, Any]]) -> float:
+    """Acuerdo modal contando la inválida como un resultado más.
+
+    ``window_stability`` calcula el acuerdo solo sobre las repeticiones usables:
+    una ventana con 1 respuesta válida y 2 inválidas aparece como «determinista»
+    (acuerdo 1,0). Aquí la inválida compite como resultado, así que esa ventana
+    puntúa 1/3 — que es lo que ocurrirá si el sistema tiene que responder.
+    """
+    outcomes = [
+        str(r.get("decision")) if r.get("status") in USABLE_STATUSES else INVALID_OUTCOME
+        for r in records
+    ]
+    if not outcomes:
+        return 0.0
+    counts = Counter(outcomes)
+    return max(counts.values()) / len(outcomes)
+
+
+def outcome_breakdown(
+    windows: Mapping[str, Sequence[Mapping[str, Any]]],
+    repetitions: int | None = None,
+) -> dict[str, Any]:
+    """Reparte las ventanas por categoría y mide el acuerdo completo.
+
+    Args:
+        windows: ``id_opaco → repeticiones``.
+        repetitions: total esperado de repeticiones por ventana.
+
+    Returns:
+        dict con ``counts`` y ``shares`` por categoría (suman 1), ``n_windows``
+        y ``mean_modal_share_full`` (acuerdo con la inválida como resultado).
+    """
+    counts = {category: 0 for category in OUTCOME_CATEGORIES}
+    for records in windows.values():
+        counts[window_outcome(records, repetitions)] += 1
+    total = sum(counts.values()) or 1
+    return {
+        "n_windows": len(windows),
+        "counts": counts,
+        "shares": {key: value / total for key, value in counts.items()},
+        "mean_modal_share_full": (
+            float(np.mean([full_modal_share(records) for records in windows.values()]))
+            if windows
+            else 0.0
+        ),
+    }
+
+
 def summarize_stability(
     stabilities: Sequence[Mapping[str, Any]],
 ) -> dict[str, Any]:
-    """Agrega la estabilidad por ventana de una condición."""
+    """Agrega la estabilidad por ventana de una condición.
+
+    El acuerdo se promedia **solo sobre las ventanas que respondieron** (al
+    menos una repetición usable). Una ventana con las repeticiones inválidas no
+    tiene acuerdo indefinido, no acuerdo cero: incluirla como ``0,0`` —lo que
+    hacía esta función— convierte un fallo de formato en «inestabilidad de
+    decisión» y hunde el acuerdo de un brazo entero. En `medgemma:4b`/`C3` de
+    DREAMT (2026-11-28) eso daba 0,890 cuando **todas** las ventanas que
+    respondieron coincidían en las tres semillas. ``n_unanswered`` publica
+    cuántas quedan fuera y ``mean_modal_share_all_windows`` conserva la lectura
+    antigua, que ya no se usa como criterio de parada.
+    """
     if not stabilities:
         return {}
+    answered = [s for s in stabilities if int(s.get("n_usable", 0) or 0) > 0]
     conf_stds = [
-        s["confidence_std"] for s in stabilities if s.get("confidence_std") is not None
+        s["confidence_std"] for s in answered if s.get("confidence_std") is not None
     ]
     return {
         "n_windows": len(stabilities),
-        "mean_modal_share": float(np.mean([s["modal_share"] for s in stabilities])),
-        "frac_deterministic": float(
-            np.mean([1.0 if s["modal_share"] == 1.0 else 0.0 for s in stabilities])
+        "n_unanswered": len(stabilities) - len(answered),
+        "mean_modal_share": (
+            float(np.mean([s["modal_share"] for s in answered])) if answered else None
         ),
-        "frac_single_decision": float(
-            np.mean([1.0 if s["n_distinct_decisions"] == 1 else 0.0 for s in stabilities])
+        "mean_modal_share_all_windows": float(
+            np.mean([s["modal_share"] for s in stabilities])
         ),
-        "mean_entropy_bits": float(
-            np.mean([s["entropy_bits"] for s in stabilities])
+        "frac_deterministic": (
+            float(np.mean([1.0 if s["modal_share"] == 1.0 else 0.0 for s in answered]))
+            if answered
+            else None
+        ),
+        "frac_single_decision": (
+            float(
+                np.mean(
+                    [1.0 if s["n_distinct_decisions"] == 1 else 0.0 for s in answered]
+                )
+            )
+            if answered
+            else None
+        ),
+        "mean_entropy_bits": (
+            float(np.mean([s["entropy_bits"] for s in answered])) if answered else None
         ),
         "mean_confidence_std": float(np.mean(conf_stds)) if conf_stds else 0.0,
-        "frac_confidence_constant": float(
-            np.mean([1.0 if s["confidence_std"] == 0.0 else 0.0 for s in stabilities])
+        "frac_confidence_constant": (
+            float(
+                np.mean([1.0 if s["confidence_std"] == 0.0 else 0.0 for s in answered])
+            )
+            if answered
+            else None
         ),
-        "mean_abstain_share": float(
-            np.mean([s["abstain_share"] for s in stabilities])
+        "mean_abstain_share": (
+            float(np.mean([s["abstain_share"] for s in answered])) if answered else None
         ),
     }
 

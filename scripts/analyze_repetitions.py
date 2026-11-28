@@ -388,11 +388,15 @@ def print_report(report: Mapping[str, Any]) -> None:
             f"completas={data['n_complete_windows']} reps={data['n_reps']}"
         )
         print(
-            f"  estabilidad: acuerdo modal={stability['mean_modal_share']:.3f} | "
-            f"deterministas={stability['frac_deterministic']:.1%} | "
-            f"entropía={stability['mean_entropy_bits']:.3f} bits | "
+            f"  estabilidad: acuerdo modal="
+            f"{format_metric(stability.get('mean_modal_share'), 0)} | "
+            f"deterministas="
+            f"{format_metric(stability.get('frac_deterministic'), 0, '.1%')} | "
+            f"entropía={format_metric(stability.get('mean_entropy_bits'), 0)} bits | "
             f"sd(conf) intra={stability['mean_confidence_std']:.2f} | "
-            f"conf constante={stability['frac_confidence_constant']:.1%}"
+            f"conf constante="
+            f"{format_metric(stability.get('frac_confidence_constant'), 0, '.1%')}"
+            f" | sin respuesta={stability.get('n_unanswered', 0)}"
         )
         single = data["single_run"]
         print(

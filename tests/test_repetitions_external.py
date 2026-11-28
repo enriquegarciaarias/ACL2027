@@ -838,7 +838,10 @@ def test_provenance_diff_lists_config_and_engine_changes():
     assert diff["config"] == {"num_ctx": [8192, 32768]}
     assert diff["engine"] == {"model_digest": ["aaa", "bbb"]}
     assert reps.provenance_diff(base, base)["identical"] is True
-    assert reps.provenance_diff(None, repetition)["available"] is False
+    unavailable = reps.provenance_diff(None, repetition, paths={"base": "no/existe.json"})
+    assert unavailable["available"] is False
+    assert "base" in unavailable["reason"]
+    assert unavailable["paths"] == {"base": "no/existe.json"}
 
 
 def test_compare_with_base_without_base_corpus_is_declared_not_guessed():
@@ -867,3 +870,58 @@ def test_a_format_failure_is_not_decision_instability():
     assert stability["n_unanswered"] == 1
     assert stability["mean_modal_share"] == pytest.approx(1.0)
     assert stability["mean_modal_share_all_windows"] == pytest.approx(2 / 3)
+
+
+def test_base_index_can_read_another_repetition_corpus(tmp_path):
+    """``--base-rep R`` contrasta dos jobs: la base puede ser otro corpus.
+
+    El corpus publicado de `medgemma`/`scale` perdió su procedencia (un job de
+    otro modelo sobrescribió el `run_provenance.json` compartido), así que la
+    única forma de saber si dos **jobs** con el mismo prompt y la misma semilla
+    coinciden es usar como base el corpus de repeticiones de otra tanda.
+    """
+    slug = reps.model_slug("medgemma:4b") or ""
+    for folder, decision in (("responses", "n2"), ("responses_rep3", "wake")):
+        target = tmp_path / folder / slug
+        target.mkdir(parents=True)
+        rows = [
+            {
+                "representation": "numeric",
+                "window_id_opaque": "w1",
+                "condition_id": "C3_absent_hrv",
+                "status": "valid_response",
+                "decision": decision,
+            }
+        ]
+        path = target / "S008.numeric.jsonl"
+        path.write_text(
+            "\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8"
+        )
+
+    published = reps.dreamt_base_index(tmp_path, "medgemma:4b")
+    other = reps.dreamt_base_index(tmp_path, "medgemma:4b", 3)
+
+    assert published[("numeric", "w1", "C3_absent_hrv")]["decision"] == "n2"
+    assert other[("numeric", "w1", "C3_absent_hrv")]["decision"] == "wake"
+    # Sin el corpus pedido no se inventa una base: el informe dirá no disponible.
+    assert reps.dreamt_base_index(tmp_path, "medgemma:4b", 7) is None
+
+
+def test_base_rep_cannot_equal_repetitions(tmp_path):
+    """Contrastar un corpus consigo mismo no mide nada: se rechaza explícito."""
+    with pytest.raises(SystemExit) as excinfo:
+        reps.main(
+            [
+                "--experiment",
+                "dreamt",
+                "--dir",
+                str(tmp_path),
+                "--model",
+                "medgemma:4b",
+                "--repetitions",
+                "3",
+                "--base-rep",
+                "3",
+            ]
+        )
+    assert "no puede ser igual a --repetitions" in str(excinfo.value)

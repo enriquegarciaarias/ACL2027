@@ -403,8 +403,15 @@ La estructura **cualitativa** replica y el **nivel** no:
   1,000. El contraste se amplió con huella SHA-256 del prompt, decisión solo
   sobre pares usables, control intra-corpus (rep0 vs rep1) y diff de procedencia,
   y emite un veredicto (`prompt_changed` / `reproduced` / `systematic` /
-  `format_volatile` / `unstable`). Queda **re-leer** el veredicto antes de citar
-  el brazo: si es `format_volatile`, lo aleatorio es *haber* de respuesta usable
-  y no la decisión, y el brazo se lee con cobertura. Ver `repetitions.md` §9.11.1.
+  `format_volatile` / `unstable`). **Veredicto leído (job 16724)**:
+  **`format_volatile`** — el prompt es **idéntico** (480/480), la decisión es
+  determinista entre semillas del mismo corpus (**1,000**, 170 pares usables) y
+  el formato falla al azar (estado 0,700 entre corporas vs 0,725 intra-corpus).
+  Lo aleatorio es *haber* de respuesta usable, no la decisión: el brazo se cita
+  con cobertura. Queda un residuo de 0,884 en la decisión sobre usables
+  (21/181) entre jobs, atribuible a heterogeneidad entre procesos y no a la
+  semilla; el corpus que lo contrasta (`responses_rep2/medgemma_4b`, 80
+  llamadas, job 16725) ya está generado y el contraste es `EVALUATE … --base-rep
+  3`; ver `repetitions.md` §9.11.3.
 - Heredados de WESAD: `qwen3:8b` en `C0`/`C4`, sensibilidad de temperatura,
   decisión sobre H6 y el mensaje al administrador por `sirius`.

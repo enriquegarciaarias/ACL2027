@@ -468,6 +468,21 @@ def write_jsonl_atomic(path: Path, rows: Sequence[Mapping[str, Any]]) -> None:
     tmp.replace(path)
 
 
+def reuse_cap_warning(max_windows: int | None, cached: int) -> str | None:
+    """Aviso cuando un tope de ventanas no se aplica a prompts ya preparados.
+
+    El recorte ocurre al muestrear (``sampled[:max_windows]``), no al leer: sobre
+    un sujeto con prompts en caché la bandera no puede aplicarse sin
+    regenerarlos. Devolver el texto (en vez de imprimirlo) permite probarlo.
+    """
+    if max_windows is None or cached <= int(max_windows):
+        return None
+    return (
+        f"aviso — --max-windows {max_windows} no se aplica porque los prompts ya "
+        f"están preparados ({cached} ventanas); usa --force para recortarlos"
+    )
+
+
 def prepare_subject(
     subject: str,
     data_dir: Path,
@@ -499,6 +514,13 @@ def prepare_subject(
     prompts_path = output_dir / "prompts" / f"{subject}.prompts.jsonl"
     labels_path = output_dir / "labels" / f"{subject}.labels.jsonl"
     if prompts_path.is_file() and not force:
+        # Un tope de ventanas **no** se aplica a unos prompts ya preparados: el
+        # recorte ocurre al muestrear (``sampled[:max_windows]``), no al leer.
+        warning = reuse_cap_warning(
+            max_windows, sum(1 for _ in read_jsonl(prompts_path))
+        )
+        if warning:
+            print(f"[DREAMT] {subject}: {warning}")
         print(f"[DREAMT] {subject}: prompts ya generados, se reutilizan")
         return {"subject": subject, "reused": True}
 

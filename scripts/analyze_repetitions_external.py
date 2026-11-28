@@ -318,8 +318,15 @@ def analyze_dreamt(
     draws: int,
     seed: int,
     recovery: bool = False,
+    base_rep: int = 1,
 ) -> dict[str, Any]:
-    """Análisis de repeticiones del corpus de sueño."""
+    """Análisis de repeticiones del corpus de sueño.
+
+    ``base_rep`` elige el corpus de referencia del control de la repetición 0:
+    ``1`` (por defecto) es el publicado de una pasada; ``R > 1`` permite
+    contrastar **dos jobs** con la misma semilla cuando la procedencia del
+    corpus publicado ya no está disponible.
+    """
     from run_p4_dreamt import CLASS_ORDER
 
     paths = dreamt_paths(output_dir, model, repetitions)
@@ -333,17 +340,21 @@ def analyze_dreamt(
     records = normalize_records(
         [row for path in paths for row in read_jsonl(path)]
     )
-    repetition_provenance = read_provenance(
-        dreamt_provenance_path(output_dir, repetitions, model)
+    repetition_provenance_path = dreamt_provenance_path(
+        output_dir, repetitions, model
     )
-    base_provenance = read_provenance(
-        dreamt_provenance_path(output_dir, 1, model)
-    )
+    base_provenance_path = dreamt_provenance_path(output_dir, base_rep, model)
+    repetition_provenance = read_provenance(repetition_provenance_path)
+    base_provenance = read_provenance(base_provenance_path)
     base = compare_with_base(
         records,
-        dreamt_base_index(output_dir, model),
+        dreamt_base_index(output_dir, model, base_rep),
         base_provenance=base_provenance,
         repetition_provenance=repetition_provenance,
+        provenance_paths={
+            "base": str(base_provenance_path),
+            "repetition": str(repetition_provenance_path),
+        },
     )
     return _report(
         experiment="dreamt",
@@ -357,6 +368,7 @@ def analyze_dreamt(
         provenance=repetition_provenance,
         recovery_mode="sleep4" if recovery else None,
         base_comparison=base,
+        base_rep=base_rep,
     )
 
 
@@ -404,17 +416,21 @@ def analyze_physionet(
             "GENERATE --experiment physionet --repetitions R."
         )
     records = normalize_records(read_jsonl(responses_path))
-    repetition_provenance = read_provenance(
-        physionet_provenance_path(output_dir, tag, repetitions)
+    repetition_provenance_path = physionet_provenance_path(
+        output_dir, tag, repetitions
     )
-    base_provenance = read_provenance(
-        physionet_provenance_path(output_dir, tag, 1)
-    )
+    base_provenance_path = physionet_provenance_path(output_dir, tag, 1)
+    repetition_provenance = read_provenance(repetition_provenance_path)
+    base_provenance = read_provenance(base_provenance_path)
     base = compare_with_base(
         records,
         physionet_base_index(output_dir, tag),
         base_provenance=base_provenance,
         repetition_provenance=repetition_provenance,
+        provenance_paths={
+            "base": str(base_provenance_path),
+            "repetition": str(repetition_provenance_path),
+        },
     )
     labels = physionet_labels(labels_path) if labels_path.is_file() else {}
     return _report(
@@ -465,7 +481,7 @@ def _base_entry(row: Mapping[str, Any]) -> BaseEntry:
 
 
 def dreamt_base_index(
-    output_dir: Path, model: str
+    output_dir: Path, model: str, repetitions: int = 1
 ) -> dict[BaseKey, BaseEntry] | None:
     """``(representación, ventana, condición) → (estado, decisión, prompt)``.
 
@@ -476,8 +492,15 @@ def dreamt_base_index(
     sobrescribía al primero (``numeric``) y el contraste de la repetición 0
     comparaba una vista numérica con una textual: daba ~35 % de coincidencia en
     un corpus que debería reproducirse registro a registro.
+
+    ``repetitions`` elige **qué corpus** sirve de base: ``1`` es el publicado
+    (una pasada) y ``R > 1`` es el de repeticiones ``R``. Sirve para la pregunta
+    que el corpus publicado no puede responder cuando su procedencia se perdió:
+    ¿dos **jobs** distintos, con el mismo prompt y la misma semilla, producen la
+    misma respuesta?
     """
-    base_dir = output_dir / "responses" / (model_slug(model) or "")
+    folder = "responses" if repetitions <= 1 else f"responses_rep{repetitions}"
+    base_dir = output_dir / folder / (model_slug(model) or "")
     if not base_dir.is_dir():
         return None
     index: dict[BaseKey, BaseEntry] = {}
@@ -536,6 +559,7 @@ def compare_with_base(
     cross_with: int = 1,
     base_provenance: Mapping[str, Any] | None = None,
     repetition_provenance: Mapping[str, Any] | None = None,
+    provenance_paths: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Contrasta una repetición concreta con el corpus de una pasada.
 
@@ -636,7 +660,9 @@ def compare_with_base(
             same_prompt / prompt_compared if prompt_compared else None
         ),
         "cross_repetition": cross,
-        "provenance": provenance_diff(base_provenance, repetition_provenance),
+        "provenance": provenance_diff(
+            base_provenance, repetition_provenance, provenance_paths
+        ),
         "examples": examples,
     }
     comparison["verdict"] = reproducibility_verdict(comparison)
@@ -716,6 +742,7 @@ def repetition_pair_agreement(
 def provenance_diff(
     base: Mapping[str, Any] | None,
     repetition: Mapping[str, Any] | None,
+    paths: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Diferencias de motor y de configuración entre las dos procedencias.
 
@@ -723,9 +750,26 @@ def provenance_diff(
     de culpar al muestreo. Se compara la configuración experimental completa
     (modelo, temperatura, semilla base, ``num_ctx``, ``max_tokens``…) y la
     identidad del motor (versión de Ollama y digest del modelo).
+
+    Cuando falta una de las dos procedencias **se dice cuál**: en DREAMT el
+    fichero del corpus base puede haber sido sobrescrito por otro modelo y el
+    contraste se quedaría sin explicación visible (pasó con `medgemma`/`scale`,
+    cuyo `run_provenance.json` fue reescrito por un job de `qwen2.5:7b`).
     """
     payload: dict[str, Any] = {"available": bool(base and repetition)}
+    if paths:
+        payload["paths"] = dict(paths)
     if not payload["available"]:
+        missing = [
+            name
+            for name, path in (paths or {}).items()
+            if not Path(path).is_file()
+        ]
+        payload["reason"] = (
+            "falta la procedencia: " + ", ".join(sorted(missing))
+            if missing
+            else "falta la procedencia de una de las dos corporas"
+        )
         return payload
     left = dict(base or {})
     right = dict(repetition or {})
@@ -837,6 +881,7 @@ def _report(
     model: str | None = None,
     recovery_mode: str | None = None,
     base_comparison: Mapping[str, Any] | None = None,
+    base_rep: int = 1,
 ) -> dict[str, Any]:
     """Agrupa por ``(representación, condición)`` y calcula la varianza.
 
@@ -888,6 +933,7 @@ def _report(
             "recovered": recovered,
         },
         "base_comparison": dict(base_comparison or {"available": False}),
+        "base_rep": int(base_rep),
         "targets": list(DEFAULT_TARGETS),
         "classes": list(label_order),
         "generated_at": utc_now(),
@@ -961,9 +1007,11 @@ def print_report(report: Mapping[str, Any]) -> None:
             f"acuerdo exacto {outcomes.get('mean_modal_share_full', 0.0):.3f}"
         )
     base = report.get("base_comparison") or {}
+    base_rep = int(report.get("base_rep", 1) or 1)
+    base_label = "corpus publicado" if base_rep <= 1 else f"corpus de rep{base_rep}"
     if base.get("available"):
         print(
-            f"[REP-EXT] rep{base['repetition']} vs corpus publicado: "
+            f"[REP-EXT] rep{base['repetition']} vs {base_label}: "
             f"{base['n_compared']} comparables · prompt idéntico "
             f"{format_metric(base.get('share_same_prompt'), 6)} "
             f"({base.get('n_prompt_compared')}) · mismo estado "
@@ -998,12 +1046,17 @@ def print_report(report: Mapping[str, Any]) -> None:
                     for key, value in (provenance.get("engine") or {}).items()
                 ]
                 print("[REP-EXT] procedencia: " + " · ".join(parts))
+        else:
+            print(
+                "[REP-EXT] procedencia: no disponible — "
+                f"{provenance.get('reason', 'sin procedencia del corpus base')}"
+            )
         verdict = base.get("verdict") or {}
         if verdict.get("code"):
             print(f"[REP-EXT] veredicto [{verdict['code']}]: {verdict['message']}")
     else:
         print(
-            "[REP-EXT] rep0 vs corpus publicado: sin corpus base en el "
+            f"[REP-EXT] rep0 vs {base_label}: sin corpus base en el "
             "directorio (no se puede comprobar la reproducibilidad)"
         )
     print(
@@ -1032,6 +1085,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--tag", default=None, help="(PhysioNet) sufijo de la corrida")
     parser.add_argument("--repetitions", type=int, default=1)
+    parser.add_argument(
+        "--base-rep",
+        type=int,
+        default=1,
+        help=(
+            "(DREAMT) corpus de referencia del control de la rep 0: 1 = "
+            "publicado de una pasada, R>1 = corpus de repeticiones R (contrasta "
+            "dos jobs con la misma semilla)"
+        ),
+    )
     parser.add_argument("--draws", type=int, default=400)
     parser.add_argument("--seed", type=int, default=12345)
     parser.add_argument("--output", default=None)
@@ -1050,6 +1113,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             "[REP-EXT] --repetitions debe ser >= 2: con una pasada no hay "
             "varianza de muestreo que medir."
         )
+    if args.base_rep < 1:
+        raise SystemExit(
+            "[REP-EXT] --base-rep debe ser >= 1 (1 = corpus publicado)."
+        )
+    if args.base_rep == args.repetitions:
+        raise SystemExit(
+            "[REP-EXT] --base-rep no puede ser igual a --repetitions: el "
+            "contraste de la rep 0 se compara consigo mismo."
+        )
 
     if args.experiment == "dreamt":
         output_dir = Path(args.dir) if args.dir else DREAMT_OUTPUT / args.cohort
@@ -1062,9 +1134,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.draws,
             args.seed,
             recovery=bool(args.recovery),
+            base_rep=args.base_rep,
         )
         default_output = output_dir / (
-            f"repetitions_rep{args.repetitions}_{model_slug(args.model)}.json"
+            f"repetitions_rep{args.repetitions}_{model_slug(args.model)}"
+            + (f"_vs_rep{args.base_rep}" if args.base_rep > 1 else "")
+            + ".json"
         )
     else:
         output_dir = Path(args.dir) if args.dir else PHYSIONET_OUTPUT

@@ -206,6 +206,11 @@ def build_generate_argv(
         _append_flag(argv, "--cohort", getattr(args, "cohort", None))
         _append_flag(argv, "--seed", getattr(args, "seed", None))
         _append_flag(argv, "--subjects", getattr(args, "subjects", None))
+        # ``--max-windows`` es el tope de ventanas **por sujeto** y también hay
+        # que reenviarlo: sin él, un piloto pensado para 3 ventanas lanzaba las
+        # 40 del sujeto (80 llamadas con R=2) y el coste se multiplicaba en
+        # silencio.
+        _append_flag(argv, "--max-windows", getattr(args, "max_windows", None))
         _append_flag(argv, "--repetitions", getattr(args, "repetitions", None))
         if getattr(args, "think", False):
             argv.append("--think")
@@ -256,6 +261,13 @@ def build_external_repetitions_argv(
     )
     if experiment == "dreamt":
         _append_flag(argv, "--cohort", getattr(args, "cohort", None))
+        # ``--base-rep`` elige el corpus de referencia del control de la rep 0:
+        # con el publicado (1) se comprueba la reproducibilidad y con otro
+        # corpus de repeticiones (R > 1) se contrastan **dos jobs** con la misma
+        # semilla. Sin reenviarlo, la bandera se descartaría en silencio.
+        base_rep = getattr(args, "base_rep", None)
+        if base_rep and int(base_rep) > 1:
+            _append_flag(argv, "--base-rep", base_rep)
     else:
         _append_flag(argv, "--tag", getattr(args, "tag", None))
     _append_flag(argv, "--output", getattr(args, "output", None))
@@ -722,6 +734,9 @@ def _plan(phase: str) -> dict[str, Any]:
                 plan["paths"]["warnings"].append(str(exc).splitlines()[0])
         elif experiment in ("dreamt", "physionet") and repetitions > 1:
             plan["runner"] = "scripts/analyze_repetitions_external.py"
+            if experiment == "dreamt":
+                # Corpus de referencia del control de la rep 0: 1 = publicado.
+                plan["base_rep"] = int(getattr(args, "base_rep", None) or 1)
         elif experiment == "degradation" and getattr(args, "hierarchy", False):
             plan["runner"] = "scripts/analyze_binary_hierarchy.py"
         elif experiment == "degradation" and getattr(args, "drift", False):

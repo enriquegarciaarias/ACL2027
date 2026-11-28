@@ -797,3 +797,34 @@ def test_external_estimate_scales_with_repetitions():
         _args(experiment="dreamt", windows_per_class=2, repetitions=3),
     )
     assert dreamt_triple == 3 * dreamt_single
+
+
+def test_generate_dreamt_forwards_max_windows():
+    """``--max-windows`` se descartaba en silencio: el piloto corría completo.
+
+    Medido el 2026-11-28: un sondeo pensado para 3 ventanas por sujeto lanzó las
+    40 del sujeto (80 llamadas con R=2) porque el despachador no reenviaba la
+    bandera al runner de DREAMT.
+    """
+    argv = pipelines.build_generate_argv(
+        "dreamt", _args(experiment="dreamt", max_windows=3)
+    )
+
+    assert argv[argv.index("--max-windows") + 1] == "3"
+
+
+def test_evaluate_external_forwards_base_rep_for_dreamt():
+    """``--base-rep`` elige el corpus de referencia del control de la rep 0.
+
+    Con el publicado (1) no se reenvía; con otro corpus de repeticiones sí, que
+    es lo que permite contrastar dos jobs con la misma semilla.
+    """
+    argv = pipelines.build_evaluate_argv(
+        "dreamt", _args(experiment="dreamt", repetitions=2, base_rep=3)
+    )
+    assert argv[argv.index("--base-rep") + 1] == "3"
+
+    argv = pipelines.build_evaluate_argv(
+        "dreamt", _args(experiment="dreamt", repetitions=3, base_rep=1)
+    )
+    assert "--base-rep" not in argv

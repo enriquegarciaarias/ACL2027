@@ -489,8 +489,16 @@ el acuerdo modal sale ≥ 0,98 en la ampliación, el brazo se cierra con una not
   **0,700 de estado y 0,662 de decisión**: el contraste se amplió con huella del
   prompt, decisión solo sobre pares usables, control intra-corpus y diff de
   procedencia, y emite un veredicto. Ver §9.11 y §9.11.1.
-- [ ] Re-leer el control de B3 con el analizador ampliado (16 s, sin LLM) y
-  declarar el veredicto antes de citar el brazo.
+- [x] **Control de B3 leído** (job 16724, 16 s, sin LLM): veredicto
+  **`format_volatile`** — prompt **idéntico 1,000** (480), estado base 0,700 vs
+  intra-corpus 0,725, decisión sobre usables **1,000 intra-corpus (170)** y
+  **0,884 entre corporas (181)**. La entrada no cambió y la decisión es
+  determinista entre semillas: lo aleatorio es *haber* de respuesta usable. El
+  brazo se cita con cobertura. Detalle en §9.11.2.
+- [~] Probar si el residuo 0,884 es **entre jobs**: el corpus está generado
+  (job 16725, `responses_rep2/medgemma_4b/S008.numeric.jsonl`, 80 llamadas
+  porque `--max-windows` se perdía); falta el `EVALUATE … --repetitions 2
+  --base-rep 3 --recovery`. §9.11.3.
 - [ ] Repetir B3 con R mayor: **no**, cerrado con nota (acuerdo 0,987, 0
   etiquetas inestables; el límite es la tasa de formato, no el muestreo).
 
@@ -519,8 +527,18 @@ Los dos runners externos replican el diseño del barrido de WESAD:
 - **guardia de motor**: si el `run_provenance*.json` existente declara otra
   versión de Ollama o otro `model_digest`, el runner **aborta** (código 2) salvo
   `--allow-engine-change`. La caché de reanudación no indexa el motor;
+- **corpus base del control de la rep 0**: `--base-rep R` en el analizador
+  (por defecto 1 = corpus publicado). Con `R > 1` la base es otro corpus de
+  repeticiones, que es la única forma de contrastar **dos jobs** con la misma
+  semilla cuando la procedencia del publicado se perdió (§9.11.3);
 - **procedencia**: `repetitions` y `seeds` quedan en el JSON de procedencia, y
   cada registro guarda `repetition`, `seed` y `model`.
+
+**Los topes de ventanas no recortan prompts ya preparados.** `--max-windows` se
+aplica al muestrear, no al leer: sobre un sujeto con `prompts/{sujeto}.prompts.jsonl`
+en caché la bandera no puede aplicarse sin regenerar. Desde 2026-11-28 el runner
+lo **avisa** y el despachador la reenvía en DREAMT; un sondeo de «3 ventanas» se
+convertía en 80 llamadas sin decirlo (§9.11.3).
 
 **Antes de lanzar, comprueba qué código hay en el servidor.** El 2026-11-28 un
 job se lanzó sin `git pull`: el despachador antiguo **ignoró `--repetitions` en
@@ -859,6 +877,11 @@ citar cualquier brazo de repeticiones.
 
 #### 9.11.1 Medido tras el arreglo (job 16723): 0,700 / 0,662 y tres contrastes
 
+> **Superado por §9.11.2.** Aquí el `0,662` se leyó con el contraste que aún
+> contaba inválidas como acuerdo; el instrumento ampliado lo sustituye por
+> **0,884 sobre 181 pares usables** y añade el control intra-corpus. Los dos
+> números de este apartado se conservan como historia de la medición.
+
 Con la clave corregida, el control de B3 devuelve **480 comparables · mismo
 estado 0,700 · misma decisión 0,662**. Sigue sin ser 1,000, así que la pregunta
 no era solo la clave: hay que separar *qué* dejó de reproducirse.
@@ -909,4 +932,109 @@ el corpus publicado no es reproducible **en formato** y el brazo se lee con
 cobertura (que ya se publica), no con una sola accuracy; si devuelve
 `systematic`, el medidor de varianza de este brazo no vale hasta resolver el
 arnés.
+
+#### 9.11.2 Veredicto medido de B3 (job 16724): `format_volatile`
+
+```
+rep0 vs corpus publicado: 480 comparables · prompt idéntico 1.000 (480)
+  · mismo estado 0.700 · mismo estado+decisión 0.642
+  · misma decisión (usables) 0.884 (181)
+control intra-corpus (rep0 vs rep1): 480 · mismo estado 0.725
+  · mismo estado+decisión 0.652 · misma decisión (usables) 1.000 (170)
+veredicto [format_volatile]
+```
+
+Lectura por contraste:
+
+| Contraste | Medido | Qué significa |
+|---|---|---|
+| `share_same_prompt` | **1,000** (480/480) | El payload que vio el motor es **idéntico**: mismas features, misma estandarización, misma caché de `prepare`. La entrada no es la causa. |
+| `share_same_status` base / intra | 0,700 / 0,725 | La probabilidad de obtener una respuesta usable es la misma entre jobs y entre semillas: **el fallo de formato es aleatorio, no un cambio del arnés**. |
+| `share_same_decision` intra (170) | **1,000** | Con los mismos bytes y una respuesta usable, `medgemma` **no cambia de decisión** entre semillas. La varianza de muestreo en la decisión es **cero** en este brazo. |
+| `share_same_decision` base (181) | 0,884 | Residuo: 21 de 181 ventanas deciden distinto entre jobs con el mismo prompt y la misma semilla. |
+
+Consecuencias declaradas:
+
+1. **B3 se cita con cobertura, no con accuracy puntual.** El corpus publicado no
+   es reproducible registro a registro *en formato*: solo el 15,5 % de las
+   ventanas es decidible simultáneamente en las dos pasadas. Es exactamente el
+   motivo por el que el analizador publica `cov1 + abstención + invál = 1`.
+2. **La varianza de decisión de este brazo es cero**, así que la pasada única no
+   es una muestra de la decisión: es una muestra del **formato**.
+3. El `0,884` de la base **no** contradice el `1,000` intra-corpus: la diferencia
+   está entre jobs, no entre semillas. Candidatos, en orden de probabilidad:
+   kernels numéricos distintos por nodo/threads (los dos nodos A5000,
+   `inf-004-gpu-3` y `-4`), ruta de carga del modelo (`num_ctx` distinto cambia
+   el troceado a CPU) o parámetros de generación distintos.
+4. **No se puede descartar (4) con la procedencia**: el `run_provenance.json` del
+   corpus base de `medgemma` en `scale/` **fue sobrescrito** por el job 16712
+   (§9.8 y AGENTS §67) y ahora declara `qwen2.5:7b`, así que
+   `dreamt_provenance_path(..., 1, "medgemma:4b")` no encuentra procedencia
+   válida y el analizador lo dice en la consola
+   (`procedencia: no disponible — falta la procedencia: base`). Es una limitación
+   de procedencia **declarada**, no un fallo del analizador; el digest del corpus
+   de repeticiones (`9fe4e9a6…`, 0.40.6) sí queda registrado.
+
+#### 9.11.3 Prueba que zanja (4): generada (job 16725), pendiente de comparar
+
+Se regeneró con un job **nuevo**, el mismo código, modelo y semilla, para
+comparar su repetición 0 con la repetición 0 del corpus de repeticiones (no con
+el publicado):
+
+```
+~/data/launch_lsi.sh --proc run_ACL.sh --time 01:00:00 -- --proc GENERATE --experiment dreamt --subject DREAMT --cohort scale --windows-per-class 10 --model medgemma:4b --representation numeric --conditions C3_absent_hrv --repetitions 2 --subjects S008 --max-windows 3
+```
+
+**Corrió 80 llamadas, no 6.** `--max-windows` se perdió en dos sitios y ninguno
+avisó:
+
+1. el despachador **no la reenviaba** al runner de DREAMT (solo a `kemocon` y a
+   los brazos de WESAD/PhysioNet); es la misma familia de fallo que el
+   `--repetitions` ignorado en el job 16712 (§9.6);
+2. aunque se reenvíe, **no puede recortar unos prompts ya preparados**: el corte
+   ocurre al muestrear (`sampled[:max_windows]`), y `prepare_subject` reutiliza
+   la caché `prompts/{sujeto}.prompts.jsonl` si existe.
+
+Ambas cosas están corregidas el 2026-11-28, con test
+(`test_generate_dreamt_forwards_max_windows`,
+`test_reuse_cap_warning_is_explicit_when_prompts_are_cached`) y con aviso
+explícito en el runner:
+
+```
+[DREAMT] S008: aviso — --max-windows 3 no se aplica porque los prompts ya
+están preparados (40 ventanas); usa --force para recortarlos
+```
+
+El resultado, job 16725 (`COMPLETED 0:0`, 5 min 42 s, `inf-004-gpu-3`):
+
+| Dato | Valor |
+|---|---|
+| Corpus | `scale/responses_rep2/medgemma_4b/S008.numeric.jsonl` (aislado: ni el publicado ni `responses_rep3/` se tocan) |
+| Llamadas | 80 = 40 ventanas × 2 repeticiones (todo `S008`/`C3_absent_hrv` numérico) |
+| Errores/inválidas | **49 (61,3 %)** — más que el 51,6 % de B3, coherente con el mismo mecanismo por llamada |
+| Estados vistos | `valid_abstention` (mayoría), `valid_response n2 (95)` y `invalid_output` con y sin decisión (`abstain (60)`) |
+
+Es una muestra **mejor** que la prevista (40 ventanas en vez de 3) y cabe en la
+misma tarde. El contraste se hace con `--base-rep 3`: la base del control de la
+rep 0 pasa a ser el corpus de repeticiones en lugar del publicado, porque la
+procedencia del publicado de `medgemma` se perdió (§9.11.2, punto 4). Banderas
+nuevas: `--base-rep R` en el analizador y reenvío por el despachador; el informe
+sale con sufijo `_vs_rep{R}` para no pisar el de una pasada.
+
+```
+~/data/launch_lsi.sh --proc run_ACL.sh --time 00:30:00 -- --proc EVALUATE --experiment dreamt --subject DREAMT --cohort scale --model medgemma:4b --repetitions 2 --base-rep 3 --recovery
+```
+
+Lectura fijada **antes** de mirar el resultado (los tres contrastes descartan
+causas distintas):
+
+| `share_same_prompt` | `share_same_decision` (usables, rep0 rep2 vs rep0 rep3) | Lectura |
+|---|---|---|
+| < 1,000 | — | El payload cambió: la prueba no mide el motor (no debería ocurrir; las dos tandas usan el mismo `prepare`) |
+| 1,000 | **1,000** | El residuo 0,884 es **entre jobs**: se declara como límite de reproducibilidad del motor y ningún brazo de una pasada se cita registro a registro |
+| 1,000 | < 1,000 | El motor **no es determinista entre procesos** aunque lo sea entre semillas del mismo proceso: afecta a cómo se cita cualquier brazo de una sola pasada |
+
+En los dos casos finales la conclusión práctica es la misma y ya está aplicada:
+el brazo se cita **con cobertura** (`cov1`/`invál`), no con una accuracy puntual,
+y `R = 3` se justifica por el formato y no por la decisión.
 

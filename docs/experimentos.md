@@ -1120,8 +1120,16 @@ la estadística de `sources/phase3/repetition_stats.py`; DREAMT y PhysioNet se
 analizan con `scripts/analyze_repetitions_external.py`. Los brazos **B1, B2 y B3
 están ejecutados y cerrados con nota** (acuerdo modal 0,988, 1,000 y 0,987 —
 todos ≥ 0,98 sobre las ventanas que responden; en B3 la varianza es del
-**formato**, con 0 cambios de etiqueta) y la **Fase C** (PhysioNet) sigue
-pendiente. Detalle en [`repetitions.md`](repetitions.md) §9.7 y §9.10.
+**formato**, con 0 cambios de etiqueta). El **control de la rep 0** de B3, que
+compara la repetición 0 con el corpus publicado, emite veredicto
+**`format_volatile`**: el prompt es **idéntico** (1.000, 480/480), la decisión es
+determinista entre semillas (1.000 sobre 170 pares usables) y lo aleatorio es
+*haber* de respuesta usable (estado 0,700 entre corporas vs 0,725 intra-corpus);
+queda un residuo declarado de 21/181 ventanas que deciden distinto **entre jobs**,
+no atribuible a la semilla; el corpus que lo contrasta
+(`responses_rep2/medgemma_4b`, 80 llamadas) está generado y falta el
+`EVALUATE … --base-rep 3`. La **Fase C** (PhysioNet) sigue pendiente. Detalle en
+[`repetitions.md`](repetitions.md) §9.7, §9.10, §9.11.2 y §9.11.3.
 
 ---
 

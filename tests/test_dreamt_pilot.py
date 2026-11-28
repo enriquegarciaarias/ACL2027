@@ -777,3 +777,20 @@ def test_requested_subjects_accepts_cohort_namespace():
         requested_subjects(Namespace(subjects="S034", cohort="scale"))
     # Sin cohorte explícita sigue siendo el piloto (compatibilidad).
     assert requested_subjects(Namespace(subjects="S034")) == ("S034",)
+
+
+def test_reuse_cap_warning_is_explicit_when_prompts_are_cached():
+    """Un tope de ventanas no recorta unos prompts ya preparados: se avisa.
+
+    Medido el 2026-11-28: un sondeo con ``--max-windows 3`` lanzó las 40 ventanas
+    del sujeto (80 llamadas con R=2) sin decir nada, porque el recorte ocurre al
+    muestrear y los prompts ya existían.
+    """
+    from scripts.run_p4_dreamt import reuse_cap_warning
+
+    assert reuse_cap_warning(None, 40) is None
+    assert reuse_cap_warning(50, 40) is None
+    warning = reuse_cap_warning(3, 40)
+    assert warning is not None
+    assert "--max-windows 3" in warning and "40" in warning
+    assert "--force" in warning

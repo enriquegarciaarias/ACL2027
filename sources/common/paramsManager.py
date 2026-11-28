@@ -250,6 +250,14 @@ def manageArgs():
              "(*_rep{R}) y nunca se mezcla con el de una pasada.",
     )
     parser.add_argument(
+        '--base-rep',
+        type=int,
+        default=None,
+        help="EVALUATE --experiment dreamt: corpus de referencia del control de "
+             "la rep 0. Por defecto el publicado (una pasada); con R>1 se "
+             "contrastan dos jobs con la misma semilla.",
+    )
+    parser.add_argument(
         '--max-records',
         type=int,
         default=None,

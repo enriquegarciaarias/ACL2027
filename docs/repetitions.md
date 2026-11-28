@@ -485,8 +485,12 @@ el acuerdo modal sale ≥ 0,98 en la ampliación, el brazo se cierra con una not
   analizador (`base_comparison`): compara `(estado, decisión)` registro a
   registro con la misma semilla. **La primera lectura (0,356 / 0,329) era un
   bug de la clave** (faltaba la representación: el fichero textual tapaba al
-  numérico), corregido el 2026-11-28; hay que re-ejecutar el análisis para
-  leerlo. Ver §9.11.
+  numérico), corregido el 2026-11-28. Con la clave arreglada el job 16723 da
+  **0,700 de estado y 0,662 de decisión**: el contraste se amplió con huella del
+  prompt, decisión solo sobre pares usables, control intra-corpus y diff de
+  procedencia, y emite un veredicto. Ver §9.11 y §9.11.1.
+- [ ] Re-leer el control de B3 con el analizador ampliado (16 s, sin LLM) y
+  declarar el veredicto antes de citar el brazo.
 - [ ] Repetir B3 con R mayor: **no**, cerrado con nota (acuerdo 0,987, 0
   etiquetas inestables; el límite es la tasa de formato, no el muestreo).
 
@@ -852,4 +856,57 @@ Lo que quede tras el arreglo ya mide otra cosa: si la rep 0 no reproduce el
 registro a registro el corpus publicado, hay no determinismo del motor con
 semilla fija (prompt caching, lotes distintos) y hay que declararlo antes de
 citar cualquier brazo de repeticiones.
+
+#### 9.11.1 Medido tras el arreglo (job 16723): 0,700 / 0,662 y tres contrastes
+
+Con la clave corregida, el control de B3 devuelve **480 comparables · mismo
+estado 0,700 · misma decisión 0,662**. Sigue sin ser 1,000, así que la pregunta
+no era solo la clave: hay que separar *qué* dejó de reproducirse.
+
+El problema de esos dos números es que no distinguen tres cosas distintas:
+
+1. **el prompt cambió** entre las dos corporas (entonces el contraste no mide el
+   motor y las cifras no son comparables);
+2. **la respuesta usable es aleatoria** (el formato falla al azar; la decisión,
+   cuando hay respuesta, es la misma);
+3. **la decisión cambia** con la misma entrada (no determinismo de verdad).
+
+`compare_with_base` publica desde 2026-11-28 los tres contrastes que las
+separan, más un control intra-corpus:
+
+| Contraste | Qué descarta |
+|---|---|
+| `share_same_prompt` (SHA-256 del prompt guardado) | «cambió la entrada» |
+| `share_same_status` y `share_same_output` (estado + decisión) | «cambió el formato» de «cambió la decisión» |
+| `share_same_decision` **solo sobre pares usables** | decisión comparable entre coberturas |
+| `cross_repetition` (rep0 vs rep1, semillas distintas) | «no determinista» de «estable dentro del corpus» |
+
+- `share_same_decision` **excluye los pares en que alguna de las dos respuestas
+  no es usable**: dos inválidas comparten hueco, no decisión, y contarlas como
+  acuerdo infla la coincidencia justo en el brazo con más fallos de formato
+  (`medgemma`/`C3` falla la mitad de las veces). La lectura antigua se conserva
+  en `share_same_decision_incl_invalid` para no romper la comparación con lo ya
+  publicado.
+- `cross_repetition` es el control que faltaba: dos semillas del **mismo** corpus.
+  Si coinciden entre sí y no con el corpus publicado, lo que cambió está fuera de
+  la muestra; si tampoco coinciden entre sí, la pasada única es una muestra y no
+  hay nada que reproducir.
+- `provenance_diff` compara motor (`ollama_version`, `model`, `model_digest`) y la
+  configuración experimental completa entre las dos procedencias: descarta el
+  cambio de parámetros antes de culpar al muestreo.
+
+`verdict` resume la lectura en un código, en el orden en que hay que descartar
+las causas: `prompt_changed` → `reproduced` → `systematic` (estable dentro del
+corpus, inestable entre corporas) → `format_volatile` (decisión estable cuando
+hay respuesta, respuesta usable aleatoria) → `unstable`.
+
+Comprobación del instrumento con un corpus sintético que imita B3 (480 ventanas,
+33 % de inválidas aleatorias por pasada, decisión constante cuando hay
+respuesta): prompt idéntico 1,000 · mismo estado 0,571 · misma decisión sobre
+usables 1,000 · intra-corpus 0,567 → veredicto **`format_volatile`**. Es el
+patrón que hay que buscar en el corpus real: si el `EVALUATE` de B3 lo devuelve,
+el corpus publicado no es reproducible **en formato** y el brazo se lee con
+cobertura (que ya se publica), no con una sola accuracy; si devuelve
+`systematic`, el medidor de varianza de este brazo no vale hasta resolver el
+arnés.
 

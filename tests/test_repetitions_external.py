@@ -621,8 +621,12 @@ def test_outcome_breakdown_counts_an_invalid_as_an_outcome():
 def test_compare_with_base_flags_changed_records(tmp_path):
     """La repetición 0 comparte semilla con el corpus publicado: debe reproducirlo."""
     base = {
-        ("numeric", "w1", "C3_absent_hrv"): ("valid_response", "n2"),
-        ("numeric", "w2", "C3_absent_hrv"): ("valid_response", "wake"),
+        ("numeric", "w1", "C3_absent_hrv"): {
+            "status": "valid_response", "decision": "n2", "prompt_sha256": None
+        },
+        ("numeric", "w2", "C3_absent_hrv"): {
+            "status": "valid_response", "decision": "wake", "prompt_sha256": None
+        },
     }
     records = [
         {"representation": "numeric", "window_id_opaque": "w1",
@@ -630,7 +634,7 @@ def test_compare_with_base_flags_changed_records(tmp_path):
          "status": "valid_response", "decision": "n2"},
         {"representation": "numeric", "window_id_opaque": "w2",
          "condition_id": "C3_absent_hrv", "repetition": 0,
-         "status": "invalid_output", "decision": "None"},
+         "status": "invalid_output", "decision": None},
         # Otra repetición no entra en la comparación.
         {"representation": "numeric", "window_id_opaque": "w2",
          "condition_id": "C3_absent_hrv", "repetition": 1,
@@ -640,6 +644,9 @@ def test_compare_with_base_flags_changed_records(tmp_path):
     comparison = reps.compare_with_base(records, base, repetition=0)
 
     assert comparison["n_compared"] == 2
+    assert comparison["n_same_status"] == 1
+    # La única comparación de decisión con las dos respuestas usables coincide.
+    assert comparison["n_decision_compared"] == 1
     assert comparison["n_same_decision"] == 1
     assert comparison["share_same_status"] == pytest.approx(0.5)
     assert comparison["examples"][0]["window_id_opaque"] == "w2"
@@ -674,8 +681,164 @@ def test_base_index_keeps_numeric_and_text_rows_apart(tmp_path):
 
     index = reps.dreamt_base_index(tmp_path, "medgemma:4b")
 
-    assert index[("numeric", "w1", "C3_absent_hrv")] == ("valid_response", "n2")
-    assert index[("text", "w1", "C3_absent_hrv")] == ("valid_response", "wake")
+    assert index[("numeric", "w1", "C3_absent_hrv")]["decision"] == "n2"
+    assert index[("text", "w1", "C3_absent_hrv")]["decision"] == "wake"
+
+
+def test_prompt_fingerprint_ignores_missing_prompt():
+    """PhysioNet y los corpus antiguos pueden no guardar el prompt."""
+    assert reps.prompt_fingerprint(None) is None
+    assert reps.prompt_fingerprint("") is None
+    assert reps.prompt_fingerprint({"text": "x"}) is None
+    assert reps.prompt_fingerprint("hola") == reps.prompt_fingerprint("hola")
+    assert reps.prompt_fingerprint("hola") != reps.prompt_fingerprint("hola.")
+
+
+def test_compare_with_base_reports_prompt_identity():
+    """La huella del prompt distingue «cambió la entrada» de «cambió el motor»."""
+    prompt = "Classify this window."
+    base = {
+        ("numeric", "w1", "C3_absent_hrv"): {
+            "status": "valid_response",
+            "decision": "n2",
+            "prompt_sha256": reps.prompt_fingerprint(prompt),
+        }
+    }
+    same = reps.compare_with_base(
+        [{"representation": "numeric", "window_id_opaque": "w1",
+          "condition_id": "C3_absent_hrv", "repetition": 0,
+          "status": "valid_response", "decision": "n2", "prompt": prompt}],
+        base,
+    )
+    other = reps.compare_with_base(
+        [{"representation": "numeric", "window_id_opaque": "w1",
+          "condition_id": "C3_absent_hrv", "repetition": 0,
+          "status": "valid_response", "decision": "n2",
+          "prompt": prompt + " v2"}],
+        base,
+    )
+
+    assert same["share_same_prompt"] == pytest.approx(1.0)
+    assert same["verdict"]["code"] == "reproduced"
+    assert other["share_same_prompt"] == pytest.approx(0.0)
+    # Con el prompt cambiado el contraste no mide el motor.
+    assert other["verdict"]["code"] == "prompt_changed"
+
+
+def test_matching_invalids_do_not_count_as_an_agreeing_decision():
+    """Dos respuestas inválidas comparten hueco, no decisión.
+
+    Contarlas como acuerdo inflaba la coincidencia en los brazos con muchos
+    fallos de formato (``medgemma``/``C3``: 51,6 % de inválidas).
+    """
+    base = {
+        ("numeric", "w1", "C3_absent_hrv"): {
+            "status": "invalid_output", "decision": None, "prompt_sha256": None
+        }
+    }
+    comparison = reps.compare_with_base(
+        [{"representation": "numeric", "window_id_opaque": "w1",
+          "condition_id": "C3_absent_hrv", "repetition": 0,
+          "status": "invalid_output", "decision": None}],
+        base,
+    )
+
+    assert comparison["share_same_status"] == pytest.approx(1.0)
+    assert comparison["n_decision_compared"] == 0
+    assert comparison["share_same_decision"] is None
+    assert comparison["share_same_decision_incl_invalid"] == pytest.approx(1.0)
+
+
+def test_repetition_pair_agreement_compares_two_seeds():
+    """Control intra-corpus: mismo prompt, semillas distintas."""
+    records = [
+        {"representation": "numeric", "window_id_opaque": "w1",
+         "condition_id": "C3", "repetition": 0,
+         "status": "valid_response", "decision": "n2"},
+        {"representation": "numeric", "window_id_opaque": "w1",
+         "condition_id": "C3", "repetition": 1,
+         "status": "valid_response", "decision": "n2"},
+        {"representation": "numeric", "window_id_opaque": "w2",
+         "condition_id": "C3", "repetition": 0,
+         "status": "valid_response", "decision": "n2"},
+        {"representation": "numeric", "window_id_opaque": "w2",
+         "condition_id": "C3", "repetition": 1,
+         "status": "valid_response", "decision": "wake"},
+    ]
+
+    agreement = reps.repetition_pair_agreement(records, 0, 1)
+
+    assert agreement["available"] is True
+    assert agreement["n_compared"] == 2
+    assert agreement["share_same_status"] == pytest.approx(1.0)
+    assert agreement["share_same_output"] == pytest.approx(0.5)
+    assert agreement["share_same_decision"] == pytest.approx(0.5)
+    assert reps.repetition_pair_agreement(records, 0, 9) == {
+        "available": False, "left": 0, "right": 9
+    }
+
+
+def test_verdict_separates_systematic_change_from_sampling_noise():
+    stable = {
+        "available": True,
+        "share_same_output": 0.98,
+        "share_same_decision": 0.99,
+    }
+    format_noise = {
+        "available": True,
+        "share_same_output": 0.55,
+        "share_same_decision": 0.99,
+    }
+    noisy = {
+        "available": True,
+        "share_same_output": 0.40,
+        "share_same_decision": 0.60,
+    }
+    payload = {
+        "share_same_prompt": 1.0,
+        "share_same_output": 0.70,
+        "share_same_decision": 0.66,
+    }
+
+    assert reps.reproducibility_verdict(
+        {**payload, "cross_repetition": stable}
+    )["code"] == "systematic"
+    assert reps.reproducibility_verdict(
+        {**payload, "cross_repetition": format_noise}
+    )["code"] == "format_volatile"
+    assert reps.reproducibility_verdict(
+        {**payload, "cross_repetition": noisy}
+    )["code"] == "unstable"
+    # Un corpus reproducido no necesita control: sale antes.
+    assert reps.reproducibility_verdict(
+        {"share_same_prompt": 1.0, "share_same_output": 0.99}
+    )["code"] == "reproduced"
+    # Sin segunda repetición no se inventa la causa.
+    assert reps.reproducibility_verdict(
+        {**payload, "cross_repetition": {"available": False}}
+    )["code"] == "unknown"
+
+
+def test_provenance_diff_lists_config_and_engine_changes():
+    base = {
+        "ollama_version": "0.40.6",
+        "model_digest": "aaa",
+        "config": {"temperature": 0.3, "num_ctx": 8192},
+    }
+    repetition = {
+        "ollama_version": "0.40.6",
+        "model_digest": "bbb",
+        "config": {"temperature": 0.3, "num_ctx": 32768},
+    }
+
+    diff = reps.provenance_diff(base, repetition)
+
+    assert diff["available"] is True
+    assert diff["identical"] is False
+    assert diff["config"] == {"num_ctx": [8192, 32768]}
+    assert diff["engine"] == {"model_digest": ["aaa", "bbb"]}
+    assert reps.provenance_diff(base, base)["identical"] is True
+    assert reps.provenance_diff(None, repetition)["available"] is False
 
 
 def test_compare_with_base_without_base_corpus_is_declared_not_guessed():

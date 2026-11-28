@@ -397,5 +397,14 @@ La estructura **cualitativa** replica y el **nivel** no:
   respuesta (51,6 % de registros inválidos, 0,334 de `invál` por pasada), no el
   criterio; cobertura 0,155 y accuracy 0,440 reproducen la celda publicada.
   Detalle en [`repetitions.md`](repetitions.md) §9.7 y §9.10.1.
+  **Control de reproducibilidad** (rep 0 con la semilla del corpus publicado):
+  tras arreglar la clave del índice (la representación faltaba y el fichero
+  textual tapaba al numérico), B3 da 0,700 de estado y 0,662 de decisión, no
+  1,000. El contraste se amplió con huella SHA-256 del prompt, decisión solo
+  sobre pares usables, control intra-corpus (rep0 vs rep1) y diff de procedencia,
+  y emite un veredicto (`prompt_changed` / `reproduced` / `systematic` /
+  `format_volatile` / `unstable`). Queda **re-leer** el veredicto antes de citar
+  el brazo: si es `format_volatile`, lo aleatorio es *haber* de respuesta usable
+  y no la decisión, y el brazo se lee con cobertura. Ver `repetitions.md` §9.11.1.
 - Heredados de WESAD: `qwen3:8b` en `C0`/`C4`, sensibilidad de temperatura,
   decisión sobre H6 y el mensaje al administrador por `sirius`.

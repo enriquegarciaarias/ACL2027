@@ -24,6 +24,7 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from collections import defaultdict
@@ -332,7 +333,18 @@ def analyze_dreamt(
     records = normalize_records(
         [row for path in paths for row in read_jsonl(path)]
     )
-    base = compare_with_base(records, dreamt_base_index(output_dir, model))
+    repetition_provenance = read_provenance(
+        dreamt_provenance_path(output_dir, repetitions, model)
+    )
+    base_provenance = read_provenance(
+        dreamt_provenance_path(output_dir, 1, model)
+    )
+    base = compare_with_base(
+        records,
+        dreamt_base_index(output_dir, model),
+        base_provenance=base_provenance,
+        repetition_provenance=repetition_provenance,
+    )
     return _report(
         experiment="dreamt",
         output_dir=output_dir,
@@ -342,9 +354,7 @@ def analyze_dreamt(
         repetitions=repetitions,
         draws=draws,
         seed=seed,
-        provenance=read_provenance(
-            dreamt_provenance_path(output_dir, repetitions, model)
-        ),
+        provenance=repetition_provenance,
         recovery_mode="sleep4" if recovery else None,
         base_comparison=base,
     )
@@ -394,7 +404,18 @@ def analyze_physionet(
             "GENERATE --experiment physionet --repetitions R."
         )
     records = normalize_records(read_jsonl(responses_path))
-    base = compare_with_base(records, physionet_base_index(output_dir, tag))
+    repetition_provenance = read_provenance(
+        physionet_provenance_path(output_dir, tag, repetitions)
+    )
+    base_provenance = read_provenance(
+        physionet_provenance_path(output_dir, tag, 1)
+    )
+    base = compare_with_base(
+        records,
+        physionet_base_index(output_dir, tag),
+        base_provenance=base_provenance,
+        repetition_provenance=repetition_provenance,
+    )
     labels = physionet_labels(labels_path) if labels_path.is_file() else {}
     return _report(
         experiment="physionet",
@@ -405,9 +426,7 @@ def analyze_physionet(
         repetitions=repetitions,
         draws=draws,
         seed=seed,
-        provenance=read_provenance(
-            physionet_provenance_path(output_dir, tag, repetitions)
-        ),
+        provenance=repetition_provenance,
         model=model,
         recovery_mode="rhythm4" if recovery else None,
         base_comparison=base,
@@ -415,12 +434,40 @@ def analyze_physionet(
 
 
 BaseKey = tuple[str, str, str]
+"""``(representación, ventana, condición)``: la unidad de comparación."""
+
+BaseEntry = dict[str, str | None]
+"""Estado, decisión y huella del prompt de un registro publicado."""
+
+
+def prompt_fingerprint(prompt: Any) -> str | None:
+    """SHA-256 del prompt tal como se envió (``None`` si el registro no lo guarda).
+
+    Es el test que separa «el motor no reproduce» de «el prompt cambió»: si las
+    dos corpora guardan el mismo prompt, la entrada es la misma y cualquier
+    diferencia de respuesta es del motor o de sus parámetros; si no coincide, el
+    contraste no mide el motor y las cifras no son comparables.
+    """
+    if not isinstance(prompt, str) or not prompt:
+        return None
+    return hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+
+
+def _base_entry(row: Mapping[str, Any]) -> BaseEntry:
+    """Resumen comparable de un registro publicado."""
+    status = row.get("status")
+    decision = row.get("decision")
+    return {
+        "status": None if status is None else str(status),
+        "decision": None if decision is None else str(decision),
+        "prompt_sha256": prompt_fingerprint(row.get("prompt")),
+    }
 
 
 def dreamt_base_index(
     output_dir: Path, model: str
-) -> dict[BaseKey, tuple[str, str]] | None:
-    """``(representación, ventana, condición) → (estado, decisión)`` publicado.
+) -> dict[BaseKey, BaseEntry] | None:
+    """``(representación, ventana, condición) → (estado, decisión, prompt)``.
 
     La representación **es parte de la clave**: el corpus de DREAMT guarda las
     vistas numérica y textual en ficheros distintos (``S008.numeric.jsonl`` y
@@ -433,7 +480,7 @@ def dreamt_base_index(
     base_dir = output_dir / "responses" / (model_slug(model) or "")
     if not base_dir.is_dir():
         return None
-    index: dict[BaseKey, tuple[str, str]] = {}
+    index: dict[BaseKey, BaseEntry] = {}
     for path in sorted(base_dir.glob("*.jsonl")):
         for row in read_jsonl(path):
             key = (
@@ -441,11 +488,13 @@ def dreamt_base_index(
                 str(row.get("window_id_opaque") or row.get("window_id") or ""),
                 str(row.get("condition_id") or ""),
             )
-            index[key] = (str(row.get("status")), str(row.get("decision")))
+            index[key] = _base_entry(row)
     return index
 
 
-def physionet_base_index(output_dir: Path, tag: str | None) -> dict[BaseKey, tuple[str, str]] | None:
+def physionet_base_index(
+    output_dir: Path, tag: str | None
+) -> dict[BaseKey, BaseEntry] | None:
     """Igual que :func:`dreamt_base_index` para el corpus de una pasada."""
     path = physionet_paths(output_dir, tag, 1)[0]
     if not path.is_file():
@@ -455,34 +504,65 @@ def physionet_base_index(output_dir: Path, tag: str | None) -> dict[BaseKey, tup
             str(row.get("representation") or "numeric"),
             str(row.get("record_id") or ""),
             str(row.get("condition_id") or PHYSIONET_CONDITION),
-        ): (
-            str(row.get("status")),
-            str(row.get("decision")),
-        )
+        ): _base_entry(row)
         for row in read_jsonl(path)
     }
 
 
+def _decision_comparison(
+    left_status: str | None,
+    left_decision: str | None,
+    right_status: str | None,
+    right_decision: str | None,
+) -> tuple[bool, bool]:
+    """``(coincide_incluyendo_inválidas, comparable_y_coincide)``.
+
+    Una decisión solo se compara cuando **las dos** respuestas son usables: dos
+    inválidas comparten el hueco, no una decisión, y contarlas como acuerdo infla
+    la coincidencia justo en los brazos con más fallos de formato (``medgemma`` en
+    `C3` falla la mitad de las veces).
+    """
+    same_raw = str(left_decision) == str(right_decision)
+    usable = (
+        left_status in USABLE_STATUSES and right_status in USABLE_STATUSES
+    )
+    return same_raw, usable
+
+
 def compare_with_base(
     records: Sequence[Mapping[str, Any]],
-    base_index: Mapping[BaseKey, tuple[str, str]] | None,
+    base_index: Mapping[BaseKey, BaseEntry] | None,
     repetition: int = 0,
+    cross_with: int = 1,
+    base_provenance: Mapping[str, Any] | None = None,
+    repetition_provenance: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Contrasta una repetición concreta con el corpus de una pasada.
 
     La repetición 0 usa la **misma semilla** que el corpus publicado, así que
     debería reproducirlo registro a registro. Si no lo hace, algo del arnés
-    cambió (motor, prompt, estandarización) y las cifras de la pasada única y las
-    de repeticiones no son comparables. Se compara ``(estado, decisión)``, que es
-    lo que distingue «falló el formato» de «cambió la respuesta».
+    cambió (motor, prompt, parámetros) y las cifras de la pasada única y las de
+    repeticiones no son comparables.
 
-    La clave incluye la **representación**: en DREAMT el mismo estímulo produce
-    una fila numérica y otra textual con el mismo ``window_id_opaque``, así que
-    sin ella el contraste cruzaba vistas distintas.
+    Se publican cuatro contrastes, porque cada uno descarta una causa distinta:
+
+    - ``share_same_prompt``: ¿el prompt es byte a byte el mismo? Si no, el
+      contraste no mide el motor.
+    - ``share_same_status``: ¿coincide el estado (válida / inválida / abstención)?
+    - ``share_same_output``: ¿coinciden estado **y** decisión registro a registro?
+    - ``share_same_decision``: **solo** sobre registros usables en las dos
+      corporas; ``share_same_decision_incl_invalid`` conserva la lectura antigua.
+    - ``cross_repetition``: acuerdo entre dos repeticiones del **mismo** corpus
+      (semillas distintas). Es el control que separa «el motor no es
+      determinista» de «las dos corporas no son la misma entrada»: si dentro del
+      corpus la decisión es estable y entre corporas no, el cambio es sistemático.
+
+    ``verdict`` resume esa lectura en un código y una frase.
     """
     if not base_index:
         return {"available": False}
-    same_status = same_decision = compared = 0
+    same_status = same_decision_raw = same_decision_usable = compared = 0
+    same_output = decision_compared = prompt_compared = same_prompt = 0
     examples: list[dict[str, Any]] = []
     for row in records:
         if int(row.get("repetition", 0) or 0) != int(repetition):
@@ -496,31 +576,250 @@ def compare_with_base(
         if base is None:
             continue
         compared += 1
-        status = str(row.get("status"))
-        decision = str(row.get("decision"))
-        if status == base[0]:
+        status = None if row.get("status") is None else str(row.get("status"))
+        decision = None if row.get("decision") is None else str(row.get("decision"))
+        base_status = base.get("status")
+        base_decision = base.get("decision")
+        if status == base_status:
             same_status += 1
-        if decision == base[1]:
-            same_decision += 1
-        if (status, decision) != base and len(examples) < 3:
+        if (status, decision) == (base_status, base_decision):
+            same_output += 1
+        same_raw, usable = _decision_comparison(
+            status, decision, base_status, base_decision
+        )
+        if same_raw:
+            same_decision_raw += 1
+        if usable:
+            decision_compared += 1
+            if same_raw:
+                same_decision_usable += 1
+        fingerprint = prompt_fingerprint(row.get("prompt"))
+        base_fingerprint = base.get("prompt_sha256")
+        prompt_same: bool | None = None
+        if fingerprint and base_fingerprint:
+            prompt_compared += 1
+            prompt_same = fingerprint == base_fingerprint
+            if prompt_same:
+                same_prompt += 1
+        if (status, decision) != (base_status, base_decision) and len(examples) < 3:
             examples.append(
                 {
                     "representation": key[0],
                     "window_id_opaque": key[1],
                     "condition_id": key[2],
-                    "base": {"status": base[0], "decision": base[1]},
+                    "base": {"status": base_status, "decision": base_decision},
                     "repetition": {"status": status, "decision": decision},
+                    "prompt_identical": prompt_same,
                 }
             )
-    return {
+    cross = repetition_pair_agreement(records, repetition, cross_with)
+    comparison = {
         "available": True,
         "repetition": int(repetition),
         "n_compared": compared,
         "n_same_status": same_status,
-        "n_same_decision": same_decision,
+        "n_same_output": same_output,
+        "n_same_decision": same_decision_usable,
+        "n_same_decision_incl_invalid": same_decision_raw,
+        "n_decision_compared": decision_compared,
+        "n_prompt_compared": prompt_compared,
+        "n_same_prompt": same_prompt,
         "share_same_status": same_status / compared if compared else None,
-        "share_same_decision": same_decision / compared if compared else None,
+        "share_same_output": same_output / compared if compared else None,
+        "share_same_decision": (
+            same_decision_usable / decision_compared if decision_compared else None
+        ),
+        "share_same_decision_incl_invalid": (
+            same_decision_raw / compared if compared else None
+        ),
+        "share_same_prompt": (
+            same_prompt / prompt_compared if prompt_compared else None
+        ),
+        "cross_repetition": cross,
+        "provenance": provenance_diff(base_provenance, repetition_provenance),
         "examples": examples,
+    }
+    comparison["verdict"] = reproducibility_verdict(comparison)
+    return comparison
+
+
+def repetition_pair_agreement(
+    records: Sequence[Mapping[str, Any]],
+    left: int = 0,
+    right: int = 1,
+) -> dict[str, Any]:
+    """Acuerdo entre dos repeticiones del mismo corpus (semillas distintas).
+
+    Es el control que separa dos causas que el contraste con el corpus publicado
+    confunde: si dos semillas del **mismo** corpus no coinciden, la pasada única
+    es una muestra y no hay nada que reproducir; si coinciden entre sí y no con
+    el corpus publicado, lo que cambió está fuera de la muestra.
+
+    Se publican tres acuerdos porque fallan en sitios distintos:
+    ``share_same_status`` (¿hay respuesta usable?), ``share_same_output``
+    (estado + decisión) y ``share_same_decision`` (solo cuando las dos respuestas
+    son usables).
+    """
+    left_index: dict[BaseKey, Mapping[str, Any]] = {}
+    right_index: dict[BaseKey, Mapping[str, Any]] = {}
+    for row in records:
+        key = (
+            str(row.get("representation") or "numeric"),
+            str(row.get("window_id_opaque") or row.get("record_id") or ""),
+            str(row.get("condition_id") or ""),
+        )
+        repetition = int(row.get("repetition", 0) or 0)
+        if repetition == int(left):
+            left_index[key] = row
+        elif repetition == int(right):
+            right_index[key] = row
+    if not left_index or not right_index:
+        return {"available": False, "left": int(left), "right": int(right)}
+    compared = same_status = same_output = 0
+    same_decision = decision_compared = 0
+    for key, row in left_index.items():
+        other = right_index.get(key)
+        if other is None:
+            continue
+        compared += 1
+        status = None if row.get("status") is None else str(row.get("status"))
+        decision = None if row.get("decision") is None else str(row.get("decision"))
+        other_status = None if other.get("status") is None else str(other.get("status"))
+        other_decision = (
+            None if other.get("decision") is None else str(other.get("decision"))
+        )
+        if status == other_status:
+            same_status += 1
+        if (status, decision) == (other_status, other_decision):
+            same_output += 1
+        same_raw, usable = _decision_comparison(
+            status, decision, other_status, other_decision
+        )
+        if usable:
+            decision_compared += 1
+            if same_raw:
+                same_decision += 1
+    return {
+        "available": True,
+        "left": int(left),
+        "right": int(right),
+        "n_compared": compared,
+        "n_decision_compared": decision_compared,
+        "share_same_status": same_status / compared if compared else None,
+        "share_same_output": same_output / compared if compared else None,
+        "share_same_decision": (
+            same_decision / decision_compared if decision_compared else None
+        ),
+    }
+
+
+def provenance_diff(
+    base: Mapping[str, Any] | None,
+    repetition: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    """Diferencias de motor y de configuración entre las dos procedencias.
+
+    Si el prompt es idéntico y el motor cambió, la discrepancia se explica antes
+    de culpar al muestreo. Se compara la configuración experimental completa
+    (modelo, temperatura, semilla base, ``num_ctx``, ``max_tokens``…) y la
+    identidad del motor (versión de Ollama y digest del modelo).
+    """
+    payload: dict[str, Any] = {"available": bool(base and repetition)}
+    if not payload["available"]:
+        return payload
+    left = dict(base or {})
+    right = dict(repetition or {})
+    engine = {
+        key: [left.get(key), right.get(key)]
+        for key in ("ollama_version", "model", "model_digest")
+        if left.get(key) != right.get(key)
+    }
+    left_config = left.get("config") or {}
+    right_config = right.get("config") or {}
+    config = {
+        key: [left_config.get(key), right_config.get(key)]
+        for key in sorted(set(left_config) | set(right_config))
+        if left_config.get(key) != right_config.get(key)
+    }
+    payload.update(
+        {
+            "engine": engine,
+            "config": config,
+            "n_engine": len(engine),
+            "n_config": len(config),
+            "identical": not engine and not config,
+        }
+    )
+    return payload
+
+
+def reproducibility_verdict(comparison: Mapping[str, Any]) -> dict[str, str]:
+    """Lectura automática del contraste rep0 ↔ corpus publicado.
+
+    Cinco lecturas, en el orden en que hay que descartarlas:
+
+    - ``prompt_changed``: las dos corporas no vieron el mismo texto; el contraste
+      no mide el motor y las cifras no son comparables.
+    - ``reproduced``: estado + decisión coinciden registro a registro.
+    - ``systematic``: dentro del corpus dos semillas coinciden (también en el
+      formato) y con el corpus publicado no. Lo que cambió está fuera de la
+      muestra: motor, nodo o parámetros de generación.
+    - ``format_volatile``: la decisión es estable cuando hay respuesta usable,
+      pero *haberla* es aleatorio. La pasada única no es reproducible en formato;
+      el brazo se lee con cobertura, no con una sola accuracy.
+    - ``unstable``: la decisión también cambia entre semillas del mismo corpus: la
+      pasada única es una muestra, no una medición reproducible.
+    """
+    prompt_share = comparison.get("share_same_prompt")
+    if prompt_share is not None and prompt_share < 0.999:
+        return {
+            "code": "prompt_changed",
+            "message": (
+                "el prompt no es idéntico entre las dos corporas: el contraste "
+                "no mide el motor"
+            ),
+        }
+    same_output = comparison.get("share_same_output")
+    if same_output is not None and same_output >= 0.95:
+        return {
+            "code": "reproduced",
+            "message": "la repetición 0 reproduce el corpus publicado",
+        }
+    cross = comparison.get("cross_repetition") or {}
+    if not cross.get("available"):
+        return {
+            "code": "unknown",
+            "message": "sin segunda repetición del mismo corpus no hay control",
+        }
+    cross_output = cross.get("share_same_output")
+    cross_decision = cross.get("share_same_decision")
+    if cross_output is not None and cross_output >= 0.95:
+        return {
+            "code": "systematic",
+            "message": (
+                "estable dentro del corpus (semillas distintas) e inestable "
+                "entre corporas: cambio sistemático del entorno, no muestreo"
+            ),
+        }
+    if (
+        cross_decision is not None
+        and cross_decision >= 0.95
+        and (cross_output is None or cross_output < 0.95)
+    ):
+        return {
+            "code": "format_volatile",
+            "message": (
+                "la decisión es estable cuando hay respuesta usable, pero la "
+                "respuesta usable es aleatoria: el corpus no es reproducible en "
+                "formato (leer con cobertura)"
+            ),
+        }
+    return {
+        "code": "unstable",
+        "message": (
+            "la decisión también cambia entre semillas del mismo corpus: la "
+            "pasada única es una muestra, no una medición reproducible"
+        ),
     }
 
 
@@ -665,10 +964,43 @@ def print_report(report: Mapping[str, Any]) -> None:
     if base.get("available"):
         print(
             f"[REP-EXT] rep{base['repetition']} vs corpus publicado: "
-            f"{base['n_compared']} comparables · mismo estado "
-            f"{format_metric(base.get('share_same_status'), 6)} · misma decisión "
-            f"{format_metric(base.get('share_same_decision'), 6)}"
+            f"{base['n_compared']} comparables · prompt idéntico "
+            f"{format_metric(base.get('share_same_prompt'), 6)} "
+            f"({base.get('n_prompt_compared')}) · mismo estado "
+            f"{format_metric(base.get('share_same_status'), 6)} · mismo "
+            f"estado+decisión {format_metric(base.get('share_same_output'), 6)} · "
+            f"misma decisión (usables) "
+            f"{format_metric(base.get('share_same_decision'), 6)} "
+            f"({base.get('n_decision_compared')})"
         )
+        cross = base.get("cross_repetition") or {}
+        if cross.get("available"):
+            print(
+                f"[REP-EXT] control intra-corpus (rep{cross['left']} vs "
+                f"rep{cross['right']}, semillas distintas): "
+                f"{cross['n_compared']} comparables · mismo estado "
+                f"{format_metric(cross.get('share_same_status'), 6)} · mismo "
+                f"estado+decisión {format_metric(cross.get('share_same_output'), 6)} "
+                f"· misma decisión (usables) "
+                f"{format_metric(cross.get('share_same_decision'), 6)} "
+                f"({cross.get('n_decision_compared')})"
+            )
+        provenance = base.get("provenance") or {}
+        if provenance.get("available"):
+            if provenance.get("identical"):
+                print("[REP-EXT] procedencia: motor y configuración idénticos")
+            else:
+                parts = [
+                    f"{key}: {value[0]} → {value[1]}"
+                    for key, value in (provenance.get("config") or {}).items()
+                ] + [
+                    f"{key}: {value[0]} → {value[1]}"
+                    for key, value in (provenance.get("engine") or {}).items()
+                ]
+                print("[REP-EXT] procedencia: " + " · ".join(parts))
+        verdict = base.get("verdict") or {}
+        if verdict.get("code"):
+            print(f"[REP-EXT] veredicto [{verdict['code']}]: {verdict['message']}")
     else:
         print(
             "[REP-EXT] rep0 vs corpus publicado: sin corpus base en el "

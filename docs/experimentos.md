@@ -1133,10 +1133,13 @@ un 1,000 sobre una sola etiqueta no distingue determinismo de salida constante.
 El **estrato estricto** (`share_same_decision_strict`, pares sin recuperación en
 ninguno de los dos lados, con veredicto `format_parsing` si todos los desacuerdos
 tocan una respuesta recuperada) está implementado para separar «cambió la
-decisión» de «cambió el recorte del JSON»; su lectura sobre B3 está pendiente. En
+decisión» de «cambió el recorte del JSON», y su lectura sobre B3 **ya está
+medida**: 0,884 sobre 181 pares limpios frente a 0,870 sobre 269 con
+recuperación, con `n_discordant_label` = **0** — los 21 desacuerdos limpios son
+oscilaciones decidir↔abstenerse, no cambios de etiqueta. En
 PhysioNet el formato **no** es volátil (0,002 de inválidas frente a 0,334–0,496 de
 `medgemma`): la volatilidad del formato es del modelo, no de la tarea. Detalle en
-[`repetitions.md`](repetitions.md) §9.7, §9.10, §9.11.2, §9.11.3 y §9.11.4.
+[`repetitions.md`](repetitions.md) §9.7, §9.10, §9.11.2, §9.11.3 y §9.11.6.
 
 ---
 

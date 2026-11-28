@@ -1258,7 +1258,7 @@ El brazo a re-analizar es B3 (`--base-rep 1`, 16 s, sin LLM); si el estrato
 estricto se queda con muy pocos pares limpios (la guarda exige 10), la lectura
 honesta es que el brazo **no permite separar** las dos causas y se cita con
 cobertura. El sondeo (`--base-rep 3`) sirve de segunda opinión pero tiene 10
-pares usables: no cuantifica nada. **Medido en §9.11.6: fila segunda.** **Medido en §9.11.6: fila segunda.**
+pares usables: no cuantifica nada. **Medido en §9.11.6: fila segunda.**
 
 #### 9.11.5 La primera medición del estrato estricto no medía nada (2026-11-28)
 
@@ -1316,12 +1316,19 @@ contrapartida inclusiva (con recuperación) y el reparto de los desacuerdos, y p
 eso los dos rótulos salían iguales. El re-análisis con el cableado corregido lo
 confirma: estricto `0,884 (181)` frente a inclusivo `0,870 (269)`.
 
-#### 9.11.6 Estrato estricto medido (jobs 16731/16732): el residuo entre jobs es de decisión, no de parseo (2026-11-28)
+#### 9.11.6 Estrato estricto medido (jobs 16731/16732, confirmado en 16735/16736): el residuo entre jobs es de decisión, no de parseo (2026-11-28)
 
 Dos ejecuciones de 16 s, sin LLM, con el cableado corregido: B3 contra el corpus
 publicado (job **16731**) y el sondeo contra su propio corpus de repeticiones
 (job **16732**, `--base-rep 3`, porque la procedencia de `medgemma` en `scale/`
-se perdió).
+se perdió). Los dos se repitieron después en jobs independientes
+(**16733/16734**, mismo commit `503a393`) y devolvieron **los mismos números al
+milésimo**: el analizador es determinista y el corpus no se había movido entre
+medias. Esa segunda pareja corrió con el código **anterior** a esta sección, así
+que sus JSON no llevan `n_discordant_clean`/`n_discordant_label` ni la coletilla
+del veredicto; la pareja definitiva es la de **16735/16736**, ya con el
+instrumento corregido desplegado (commit `63481d8`, 17 s y 16 s), que reproduce
+la tabla **y** añade los campos nuevos.
 
 | Contraste | B3 (`medgemma`, `C3`, R=3) | Sondeo (`S008`, R=2) |
 |---|---:|---:|
@@ -1357,8 +1364,27 @@ ventanas que un job decide y el otro no —el mismo eje que el desglose
 intra-corpus ya situaba en `decide_abstiene` (14 ventanas) con
 `etiqueta_inestable` 0,000—. El residuo entre jobs no es «el modelo etiqueta
 distinto»: es «el modelo **responde o no responde** distinto», y por eso se cita
-con cobertura. El campo `n_discordant_label` que publica el instrumento
-corroborará 0 en el próximo pase; aquí se deduce de `estado` = `estado + decisión`.
+con cobertura. **Medido** (jobs 16735/16736): `n_discordant_label` = **0** en los
+dos contrastes —el veredicto declara los pares limpios sin añadir la coletilla
+«N de ellos cambian la etiqueta»—, así que los 21 desacuerdos de B3 y el único
+del sondeo son todos oscilaciones decidir↔abstenerse, como deducía la igualdad
+`estado` = `estado + decisión`.
+
+Las dos líneas que dejaron los jobs definitivos, con el instrumento al día:
+
+```
+[REP-EXT] pares sin recuperación:  0.884 (181 de 269) · recuperadas base 93 · repetición 87 · desacuerdos que tocan una respuesta recuperada 14/35
+[REP-EXT] veredicto [format_volatile]: … la respuesta usable es aleatoria: el corpus no es reproducible en formato (leer con cobertura); además, la decisión difiere en 21/181 pares limpios entre jobs, que no es atribuible al parseo
+```
+
+```
+[REP-EXT] pares sin recuperación:  0.900 (10 de 23) · recuperadas base 13 · repetición 11 · desacuerdos que tocan una respuesta recuperada 2/3
+[REP-EXT] veredicto [format_volatile]: … además, la decisión difiere en 1/10 pares limpios entre jobs, que no es atribuible al parseo
+```
+
+En los dos casos `strict_stratum_informative` es `True`: **no** aparece el aviso
+de estrato degenerado (§9.11.5), porque hay pares limpios en los dos lados
+(181 y 10, por encima de `MIN_CLEAN_PAIRS`). El estrato ya separa.
 
 Dos matices de contabilidad que conviene no confundir al comparar con §9.11.2:
 

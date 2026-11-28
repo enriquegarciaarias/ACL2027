@@ -253,15 +253,15 @@ detecta la compuerta) o **está a cero** (nadie lo detecta).
    claims y certeza exigen motor único (`run_provenance.json` lo registra).
    **Y ni con motor único dos jobs son idénticos registro a registro**: con
    prompt byte a byte igual (SHA-256) y la misma semilla, la decisión coincide en
-   **0,88–0,90** de los pares decididos (21/181 en B3; 9/10 en el sondeo) frente
-   a **1,000** dentro de un mismo job. Es un límite de reproducibilidad **entre
-   procesos**, no de muestreo, y **no es de parseo**: sobre los pares que no
-   necesitaron recuperación en ninguno de los dos lados el acuerdo es
-   **0,884 (181)** y **0,900 (10)**, y 21 de los 35 desacuerdos de B3 ocurren
-   entre dos respuestas limpias (inclusivo con recuperación: 0,870 sobre 269 y
-   0,870 sobre 23). Lo que cambia es la **frontera decidir/abstenerse**, no la
-   etiqueta: `mismo estado` y `mismo estado + decisión` coinciden al milésimo en
-   los dos contrastes. Está medido en un solo brazo —`medgemma:4b` sobre
+   solo el **87 %** de los pares decididos (0,870 sobre 269 en B3 y sobre 23 en el
+   sondeo) frente a **1,000** dentro de un mismo job. Es un límite de
+   reproducibilidad **entre procesos**, no de muestreo, y **no es de parseo**:
+   sobre los pares que no necesitaron recuperación en ninguno de los dos lados el
+   acuerdo es **0,884 (181)** y **0,900 (10)**, y 21 de los 35 desacuerdos de B3
+   ocurren entre dos respuestas limpias. Lo que cambia es la **frontera
+   decidir/abstenerse**, no la etiqueta: `mismo estado` y `mismo estado +
+   decisión` coinciden al milésimo en los dos contrastes y el instrumento mide
+   **`n_discordant_label` = 0** en los dos. Está medido en un solo brazo —`medgemma:4b` sobre
    DREAMT `C3`, el de **51,6 % de inválidas de formato**— y no en los limpios: en
    PhysioNet con `qwen2.5:7b` la repetición 0 reproduce **402/402** decisiones,
    pero el modelo emite `normal` en todas ellas, así que ese 1,000 no distingue

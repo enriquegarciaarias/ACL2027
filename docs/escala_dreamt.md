@@ -412,8 +412,9 @@ La estructura **cualitativa** replica y el **nivel** no:
   jobs del ruido de semilla **se midió** (job 16726, re-hecho en el 16727 tras
   corregir la base) con un corpus nuevo (`responses_rep2/`, job 16725, 80
   llamadas): payload **idéntico** (40/40), motor y configuración idénticos,
-  decisión **1,000 dentro del job** (11 pares) y **0,900 entre jobs** (9/10), en
-  línea con el 0,884 de B3 (21/181). El residuo entre jobs está medido **solo en
+  decisión **1,000 dentro del job** (21 pares) y **0,870 entre jobs** (23 pares;
+  estricto 0,900 sobre 10 limpios), en línea con el 0,870 inclusivo de B3 (269).
+  El residuo entre jobs está medido **solo en
   este brazo**, el de formato volátil: en PhysioNet con `qwen2.5:7b` la rep 0
   reproduce 402/402 decisiones, pero la salida es `normal` en las 402, así que
   ese 1,000 no distingue determinismo de salida constante. El primer intento
@@ -429,6 +430,8 @@ La estructura **cualitativa** replica y el **nivel** no:
   jobs es de **decisión**, no del parseo, y el veredicto `format_volatile` lo
   declara desde entonces. «Decisión» aquí es la **frontera decidir/abstenerse**
   (`estado` y `estado + decisión` coinciden al milésimo): ninguna etiqueta cambia
-  de un job a otro. Detalle en `repetitions.md` §9.11.4–§9.11.6.
+  de un job a otro —medido, `n_discordant_label` = **0** en los dos contrastes
+  (jobs 16735/16736, con el instrumento al día)—. Detalle en `repetitions.md`
+  §9.11.4–§9.11.6.
 - Heredados de WESAD: `qwen3:8b` en `C0`/`C4`, sensibilidad de temperatura,
   decisión sobre H6 y el mensaje al administrador por `sirius`.

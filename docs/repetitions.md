@@ -467,9 +467,15 @@ el acuerdo modal sale ≥ 0,98 en la ampliación, el brazo se cierra con una not
   1.440 llamadas en 12 min 49 s, **0 inválidas**; acuerdo modal **1,000**,
   `cov1` **0,000** (abstención 1,000, como la publicada) → brazo cerrado con
   nota. Detalle en §9.7.
-- [ ] B3 (`medgemma:4b` `C3_absent_hrv`) y Fase C (PhysioNet) ejecutados en el
-  servidor. **El primer intento de B3 (job 16719) abortó** en la guardia de
-  motor porque la procedencia de DREAMT era un fichero por cohorte: ver §9.8.
+- [x] **B3 generado** (job 16720, 2026-11-28): `medgemma:4b` numérico
+  `C3_absent_hrv`, R=3, **1.440 llamadas en 1 h 36**, **743 inválidas (51,6 %
+  de los registros)**. Análisis **pendiente** con `--recovery`: sin recuperación
+  sus inválidas con decisión (`invalid_output abstain (60)`) se contarían como
+  huecos de formato y la abstención no sería comparable con la publicada (0,565).
+  Detalle en §9.9.
+  (El primer intento, job 16719, abortó en la guardia de motor porque la
+  procedencia de DREAMT era un fichero por cohorte: ver §9.8.)
+- [ ] Fase C (PhysioNet, `--tag srv --repetitions 3`) ejecutada en el servidor.
 
 - [ ] Copia opcional de la repetición 0 desde el corpus base (A2/A4), con
   verificación de prompts.
@@ -556,6 +562,14 @@ publicado). Numérico: 1.440 llamadas, 17 min 34 s, 2 inválidas (0,14 %). Texto
 | numérico | 480 | 0,988 | **0,001** | 0,115 | **0,879** [0,852; 0,908] | 1 |
 | texto | 480 | **1,000** | 0,000 | **0,000** | **1,000** | 1 |
 
+La columna `cov1` es la fracción **decidida sobre las 480 ventanas**, no sobre
+las ventanas usables: una respuesta inválida no es una decisión y, excluyéndola
+del denominador, la cobertura saldría inflada. El informe publica además
+`invál` (ventanas sin decisión ni abstención) con `cov1 + abstención + invál = 1`,
+y `inv` (registros inválidos). En B1 esa diferencia es de 2 registros de 1.440
+(0,115 frente a 0,115 tras redondear); en un brazo con la mitad de inválidas
+—`medgemma` en `C3`— cambia la lectura por completo.
+
 Lectura:
 
 1. **El brazo se cierra con una nota**: el acuerdo (0,988) supera el umbral
@@ -623,3 +637,45 @@ el fichero de respuestas son por tag y mezclar modelos en el mismo fichero sí
 sería un error. 5 tests nuevos (nombres por modelo, guardia que ignora la
 procedencia ajena, guardia que aborta dentro del mismo modelo y resolución del
 analizador).
+
+### 9.9 B3 generado (2026-11-28): en `medgemma`/`C3` el formato falla la mitad de las veces
+
+`medgemma:4b` numérico, `C3_absent_hrv` (bloque cardíaco ausente), 480 ventanas ×
+3 semillas, Ollama 0.40.6, job **16720**: **1.440 llamadas en 1 h 36**,
+`COMPLETED 0:0`, **743 inválidas (51,6 %)**.
+
+Es el único brazo del plan con margen real —la celda publicada tiene 0,565 de
+abstención y 19,9 % de inválidas en el corpus completo— y el recuento confirma
+que el problema se concentra ahí: la mitad de las respuestas no pasan el
+validador estricto cuando falta el bloque cardíaco.
+
+Lo que el log muestra y cambia la lectura:
+
+```
+[DREAMT] S103 numeric 96/120 C3_absent_hrv → valid_abstention abstain (60)
+[DREAMT] S103 numeric 97/120 C3_absent_hrv → invalid_output  (0)
+[DREAMT] S103 numeric 101/120 C3_absent_hrv → valid_abstention abstain (60)
+[DREAMT] S103 numeric 106/120 C3_absent_hrv → invalid_output abstain (60)
+```
+
+Muchas inválidas **llevan decisión** (`invalid_output abstain (60)`): la
+respuesta trae un claim con vocabulario no canónico, pero la decisión y la
+confianza son válidas. Es exactamente el caso que cubre
+`sources/phase3/recovery.py`, y la evaluación de una pasada de `medgemma` se
+publicó con `--recovery` (618 de 1.144 inválidas eran recuperables en el corpus
+completo).
+
+Por eso el analizador externo gana `--recovery` (2026-11-28):
+
+- aplica `apply_recovery` con el vocabulario de la tarea (`sleep4` en DREAMT,
+  `rhythm4` en PhysioNet) **antes** de agrupar, así que una inválida con decisión
+  cuenta como decisión o abstención, no como hueco;
+- el informe declara `recovery.enabled`, `recovery.decision_mode` y
+  `recovery.recovered`, y la consola imprime el número recuperado;
+- `inv` pasa a ser «inválidas **no recuperables**», y `invál` (ventanas sin
+  decisión ni abstención, sobre todas las ventanas del grupo) mide lo que el
+  formato se lleva por delante.
+
+Sin `--recovery` el brazo no es comparable con la pasada única; con él, la
+lectura correcta de B3 es la terna **acuerdo modal / cobertura / inválidas
+irrecuperables**, y no una sola cifra de accuracy.

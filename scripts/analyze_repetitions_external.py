@@ -50,6 +50,7 @@ from sources.common.provenance import (
 )
 from sources.phase2.llm_config import model_slug
 from sources.phase3.records import evaluate_records
+from sources.phase3.recovery import apply_recovery
 from sources.phase3.repetition_stats import (
     DEFAULT_TARGETS,
     USABLE_STATUSES,
@@ -180,15 +181,32 @@ def metrics_for(
     voted: Sequence[Mapping[str, Any]],
     labels: Mapping[str, str],
     label_order: Sequence[str],
+    total_windows: int | None = None,
 ) -> dict[str, float]:
-    """Accuracy, balanced, cobertura y ECE de una lista de registros votados."""
+    """Accuracy, balanced, cobertura y ECE de una lista de registros votados.
+
+    ``total_windows`` fija el denominador de cobertura y abstención: **todas** las
+    ventanas del grupo, no solo las que tienen alguna respuesta usable. Con el
+    denominador de ``voted`` una ventana con las tres repeticiones inválidas
+    desaparecía del cálculo y la cobertura salía inflada — el error que la tabla
+    de `escala_dreamt.md` §7 ya había corregido fijando denominadores (2026-11-27),
+    y que en un brazo con 51,6 % de inválidas como `medgemma`/`C3` cambiaría la
+    lectura por completo.
+
+    Se devuelve además ``unusable_share`` = ventanas que no se decidieron ni se
+    abstuvieron (formato inválido), de modo que cobertura + abstención + inutilizable
+    = 1.
+    """
     metrics = evaluate_records(list(voted), labels, label_order=label_order)
-    total = metrics["n"] or 1
+    total = int(total_windows) if total_windows else (metrics["n"] or 1)
+    coverage = float(metrics["n_decided"]) / total
+    abstention = float(metrics["n_abstain"]) / total
     return {
         "accuracy": float(metrics["accuracy"]),
         "balanced_accuracy": float(metrics["balanced_accuracy"]),
-        "coverage": float(metrics["n_decided"]) / total,
-        "abstention_rate": float(metrics["abstention_rate"]),
+        "coverage": coverage,
+        "abstention_rate": abstention,
+        "unusable_share": max(0.0, 1.0 - coverage - abstention),
         "ece": float(metrics["ece"]),
     }
 
@@ -216,7 +234,11 @@ def analyze_group(
         ]
         if not voted:
             continue
-        metrics = metrics_for(voted, labels, label_order)
+        # Denominador = todas las ventanas del grupo: una respuesta inválida no
+        # es una decisión, y contarla como «no existente» inflaría la cobertura.
+        metrics = metrics_for(
+            voted, labels, label_order, total_windows=len(windows)
+        )
         for key, value in metrics.items():
             per_rep[key].append(value)
 
@@ -290,6 +312,7 @@ def analyze_dreamt(
     repetitions: int,
     draws: int,
     seed: int,
+    recovery: bool = False,
 ) -> dict[str, Any]:
     """Análisis de repeticiones del corpus de sueño."""
     from run_p4_dreamt import CLASS_ORDER
@@ -317,6 +340,7 @@ def analyze_dreamt(
         provenance=read_provenance(
             dreamt_provenance_path(output_dir, repetitions, model)
         ),
+        recovery_mode="sleep4" if recovery else None,
     )
 
 
@@ -352,6 +376,7 @@ def analyze_physionet(
     repetitions: int,
     draws: int,
     seed: int,
+    recovery: bool = False,
 ) -> dict[str, Any]:
     """Análisis de repeticiones del corpus de ritmo en ECG."""
     from run_p3_physionet import RHYTHM_CLASSES
@@ -377,6 +402,7 @@ def analyze_physionet(
             physionet_provenance_path(output_dir, tag, repetitions)
         ),
         model=model,
+        recovery_mode="rhythm4" if recovery else None,
     )
 
 
@@ -392,8 +418,22 @@ def _report(
     seed: int,
     provenance: Mapping[str, Any] | None,
     model: str | None = None,
+    recovery_mode: str | None = None,
 ) -> dict[str, Any]:
-    """Agrupa por ``(representación, condición)`` y calcula la varianza."""
+    """Agrupa por ``(representación, condición)`` y calcula la varianza.
+
+    ``recovery_mode`` aplica la recuperación tolerante del proyecto (decisión y
+    confianza de las respuestas con claims mal formados) antes de agrupar. Es
+    imprescindible para comparar con una pasada única evaluada con
+    ``--recovery``: en `medgemma` la mayoría de las inválidas sí llevan decisión
+    (a menudo ``abstain``), y sin recuperarlas se contarían como «sin
+    respuesta» en lugar de como abstención.
+    """
+    recovered = 0
+    if recovery_mode:
+        records, recovered = apply_recovery(
+            [dict(row) for row in records], decision_mode=recovery_mode
+        )
     grouped: dict[str, dict[str, list[Mapping[str, Any]]]] = defaultdict(
         lambda: defaultdict(list)
     )
@@ -419,8 +459,16 @@ def _report(
         },
         "dir": str(output_dir),
         "repetitions": repetitions,
-        "seeds": [int(seed) + r for r in range(repetitions)],
+        # Semillas reales del corpus (las fijó el runner, ``--seed + r``); las de
+        # este analizador solo mueven el bootstrap.
+        "seeds": (provenance or {}).get("seeds")
+        or [int(seed) + r for r in range(repetitions)],
         "draws": draws,
+        "recovery": {
+            "enabled": bool(recovery_mode),
+            "decision_mode": recovery_mode,
+            "recovered": recovered,
+        },
         "targets": list(DEFAULT_TARGETS),
         "classes": list(label_order),
         "generated_at": utc_now(),
@@ -444,9 +492,19 @@ def print_report(report: Mapping[str, Any]) -> None:
         f"[REP-EXT] {report['n_classes_labelled']} clases etiquetadas · "
         f"{report['draws']} remuestreos"
     )
+    recovery = report.get("recovery") or {}
+    print(
+        "[REP-EXT] recuperación: "
+        + (
+            f"activa ({recovery.get('decision_mode')}), "
+            f"{recovery.get('recovered')} inválidas recuperadas"
+            if recovery.get("enabled")
+            else "desactivada (las inválidas no cuentan como decisión)"
+        )
+    )
     header = (
         f"{'grupo':<28}{'n':>5}{'acuerdo':>9}{'acc1':>8}{'sd1':>7}"
-        f"{'cov1':>7}{'inv':>6}{'k(2pp)':>8}"
+        f"{'cov1':>7}{'invál':>7}{'inv':>6}{'k(2pp)':>8}"
     )
     print(header)
     print("-" * len(header))
@@ -460,19 +518,23 @@ def print_report(report: Mapping[str, Any]) -> None:
         # «accuracy 0 %» describiría un clasificador que falla cuando en realidad
         # no clasificó nada.
         decided = coverage if coverage else None
+        unusable = single.get("unusable_share", {}).get("mean")
         print(
             f"{key:<28}{group['n_windows']:>5}"
             f"{format_metric(group['stability'].get('mean_modal_share'), 9)}"
             f"{format_metric(accuracy.get('mean') if decided else None, 8)}"
             f"{format_metric(accuracy.get('sd') if decided else None, 7)}"
             f"{format_metric(coverage, 7)}"
+            f"{format_metric(unusable, 7)}"
             f"{group['n_invalid']:>6}"
             f"{implied.get('2pp') or 0:>8}"
         )
     print(
         "[REP-EXT] 'acuerdo' = proporción modal media entre repeticiones; "
         "'acc1'/'sd1' = accuracy y su desviación con una sola pasada; "
-        "'cov1' = fracción decidida (1 − abstención) en una pasada; "
+        "'cov1' = fracción decidida y 'invál' = fracción sin decisión ni "
+        "abstención, ambas sobre **todas** las ventanas del grupo "
+        "(cov1 + abstención + invál = 1); 'inv' = registros inválidos; "
         "'—' = sin registros decididos (no hay accuracy que promediar); "
         "'k(2pp)' = repeticiones que pediría la ley sd/sqrt(k) para ±2 puntos."
     )
@@ -491,6 +553,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--draws", type=int, default=400)
     parser.add_argument("--seed", type=int, default=12345)
     parser.add_argument("--output", default=None)
+    parser.add_argument(
+        "--recovery",
+        action="store_true",
+        help=(
+            "recupera decisión y confianza de las inválidas de formato (misma "
+            "recuperación que la evaluación de una pasada)"
+        ),
+    )
     args = parser.parse_args(argv)
 
     if args.repetitions < 2:
@@ -504,7 +574,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not args.model:
             raise SystemExit("[REP-EXT] DREAMT exige --model.")
         report = analyze_dreamt(
-            output_dir, args.model, args.repetitions, args.draws, args.seed
+            output_dir,
+            args.model,
+            args.repetitions,
+            args.draws,
+            args.seed,
+            recovery=bool(args.recovery),
         )
         default_output = output_dir / (
             f"repetitions_rep{args.repetitions}_{model_slug(args.model)}.json"
@@ -518,6 +593,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.repetitions,
             args.draws,
             args.seed,
+            recovery=bool(args.recovery),
         )
         stem = f"_{args.tag}" if args.tag else ""
         default_output = output_dir / (

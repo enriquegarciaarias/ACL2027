@@ -259,6 +259,8 @@ def build_external_repetitions_argv(
     else:
         _append_flag(argv, "--tag", getattr(args, "tag", None))
     _append_flag(argv, "--output", getattr(args, "output", None))
+    if getattr(args, "recovery", False):
+        argv.append("--recovery")
     return argv
 
 

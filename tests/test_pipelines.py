@@ -756,6 +756,20 @@ def test_evaluate_external_repetitions_uses_the_external_analyzer():
         )
 
 
+def test_evaluate_external_repetitions_forwards_recovery():
+    """La recuperación de inválidas también se reenvía al analizador externo.
+
+    Sin ella, las inválidas de formato de `medgemma` (743 en `C3`, casi todas con
+    decisión recuperable) se contarían como huecos y la abstención no sería
+    comparable con la de la pasada única.
+    """
+    argv = pipelines.build_evaluate_argv(
+        "dreamt", _args(experiment="dreamt", repetitions=3, recovery=True)
+    )
+
+    assert "--recovery" in argv
+
+
 def test_evaluate_external_without_repetitions_keeps_task_analyzer():
     argv = pipelines.build_evaluate_argv("physionet", _args(experiment="physionet"))
     assert "--experiment" not in argv

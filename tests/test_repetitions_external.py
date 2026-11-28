@@ -294,6 +294,107 @@ def test_dreamt_analyzer_groups_by_representation_and_condition(tmp_path):
 
 
 # ---------------------------------------------------------------------------
+# Recuperación de inválidas y semillas reales
+# ---------------------------------------------------------------------------
+def _dreamt_corpus_with_invalids(directory, seeds=(42, 43)):
+    """Dos ventanas: una válida en las dos réplicas y otra inválida en las dos.
+
+    La inválida lleva ``raw_output`` con una decisión parseable (``abstain``),
+    que es el caso real de `medgemma` (`invalid_output abstain (60)`).
+    """
+    labels_dir = directory / "labels"
+    labels_dir.mkdir()
+    with (labels_dir / "S001.labels.jsonl").open("w", encoding="utf-8") as fh:
+        fh.write(json.dumps({"window_id": "s1:w1", "klass": "wake"}) + "\n")
+        fh.write(json.dumps({"window_id": "s1:w2", "klass": "n2"}) + "\n")
+    responses = directory / "responses_rep2" / "medgemma_4b"
+    responses.mkdir(parents=True)
+    raw_abstain = json.dumps(
+        {"decision": "abstain", "confidence": 60, "claims": [], "reasoning": "x"}
+    )
+    with (responses / "S001.numeric.jsonl").open("w", encoding="utf-8") as fh:
+        for rep in (0, 1):
+            fh.write(
+                json.dumps(
+                    {
+                        "window_id": "s1:w1",
+                        "window_id_opaque": _opaque_window_id("s1:w1"),
+                        "condition_id": "C3_absent_hrv",
+                        "representation": "numeric",
+                        "repetition": rep,
+                        "status": "valid_response",
+                        "decision": "wake",
+                        "confidence": 80,
+                    }
+                )
+                + "\n"
+            )
+            fh.write(
+                json.dumps(
+                    {
+                        "window_id": "s1:w2",
+                        "window_id_opaque": _opaque_window_id("s1:w2"),
+                        "condition_id": "C3_absent_hrv",
+                        "representation": "numeric",
+                        "repetition": rep,
+                        "status": "invalid_output",
+                        "decision": None,
+                        "confidence": 0,
+                        "raw_output": raw_abstain,
+                    }
+                )
+                + "\n"
+            )
+    (directory / "run_provenance_rep2_medgemma_4b.json").write_text(
+        json.dumps(
+            {
+                "model": "medgemma:4b",
+                "ollama_version": "0.40.6",
+                "model_digest": "abc",
+                "seeds": list(seeds),
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
+def test_dreamt_analyzer_recovers_format_invalids(tmp_path):
+    """Sin recuperación, una inválida con decisión cuenta como «sin respuesta».
+
+    Regresión del 2026-11-28: `medgemma` devolvió 743 inválidas en `C3`, la
+    mayoría con ``decision: abstain`` recuperable. Analizarlas como huecos de
+    formato habría publicado una abstención menor que la de la pasada única
+    (evaluada con ``--recovery``).
+    """
+    _dreamt_corpus_with_invalids(tmp_path)
+
+    raw = reps.analyze_dreamt(tmp_path, "medgemma:4b", 2, 20, 12345)
+    recovered = reps.analyze_dreamt(
+        tmp_path, "medgemma:4b", 2, 20, 12345, recovery=True
+    )
+
+    raw_group = raw["groups"]["numeric|C3_absent_hrv"]
+    rec_group = recovered["groups"]["numeric|C3_absent_hrv"]
+    assert raw["recovery"]["enabled"] is False
+    assert raw_group["n_invalid"] == 2
+    assert rec_group["n_invalid"] == 0
+    assert recovered["recovery"]["recovered"] == 2
+    # La ventana recuperada es una abstención, no un hueco.
+    assert rec_group["single_run"]["abstention_rate"]["mean"] == pytest.approx(0.5)
+    assert rec_group["single_run"]["unusable_share"]["mean"] == pytest.approx(0.0)
+    assert raw_group["single_run"]["unusable_share"]["mean"] == pytest.approx(0.5)
+
+
+def test_dreamt_analyzer_reports_the_generation_seeds(tmp_path):
+    """Las semillas del informe son las del corpus (42+r), no las del bootstrap."""
+    _dreamt_corpus_with_invalids(tmp_path, seeds=(42, 43))
+
+    report = reps.analyze_dreamt(tmp_path, "medgemma:4b", 2, 20, 12345)
+
+    assert report["seeds"] == [42, 43]
+
+
+# ---------------------------------------------------------------------------
 # Presentación: un 0.0 legítimo no es «indefinido»
 # ---------------------------------------------------------------------------
 def test_format_metric_keeps_zero_and_marks_undefined():
@@ -329,6 +430,7 @@ def test_print_report_shows_zero_coverage_instead_of_nan(capsys):
                 "single_run": {
                     "accuracy": {"mean": 0.0, "sd": 0.0},
                     "coverage": {"mean": 0.0},
+                    "unusable_share": {"mean": 0.0},
                 },
                 "implied_k": {"implied_k": {"2pp": 1}},
             }
@@ -344,6 +446,8 @@ def test_print_report_shows_zero_coverage_instead_of_nan(capsys):
     assert cells[2] == "1.000"  # acuerdo modal
     assert cells[3] == "—"      # accuracy sin registros decididos
     assert cells[5] == "0.000"  # cobertura: 0, no nan
+    assert cells[6] == "0.000"  # inválidas: tampoco hay, todo son abstenciones
+    assert cells[7] == "0"      # registros inválidos
 
 
 # ---------------------------------------------------------------------------
@@ -427,3 +531,32 @@ def test_dreamt_provenance_path_ignores_a_foreign_legacy_file(tmp_path):
 
     assert path.name == "run_provenance_rep3_medgemma_4b.json"
     assert not path.exists()
+
+
+# ---------------------------------------------------------------------------
+# Denominadores: una respuesta inválida no es una ventana que no existe
+# ---------------------------------------------------------------------------
+def test_metrics_for_counts_invalid_windows_in_the_denominator():
+    """Cobertura sobre **todas** las ventanas del grupo, no sobre las usables.
+
+    Regresión del 2026-11-28: con 51,6 % de inválidas (`medgemma:4b`, `C3`), un
+    denominador de ventanas usables habría inflado la cobertura frente a la
+    abstención publicada (0,565 sobre las 480 ventanas).
+    """
+    labels = {"w1": "wake", "w2": "wake", "w3": "n2", "w4": "n2"}
+    voted = [
+        {"window_id_opaque": "w1", "true_label": "wake", "predicted": "wake",
+         "decision": "wake", "confidence": 80},
+        {"window_id_opaque": "w2", "true_label": "wake", "predicted": "abstain",
+         "decision": "abstain", "confidence": 60},
+    ]
+
+    # ``voted`` trae dos ventanas usables; el grupo tiene cuatro.
+    metrics = reps.metrics_for(
+        voted, labels, ("wake", "n1", "n2", "rem"), total_windows=4
+    )
+
+    assert metrics["coverage"] == pytest.approx(0.25)
+    assert metrics["abstention_rate"] == pytest.approx(0.25)
+    assert metrics["unusable_share"] == pytest.approx(0.5)
+    assert metrics["coverage"] + metrics["abstention_rate"] + metrics["unusable_share"] == pytest.approx(1.0)

@@ -1056,6 +1056,10 @@ def test_strict_stratum_does_not_excuse_a_clean_disagreement():
 
     assert comparison["n_discordant"] == 2
     assert comparison["n_discordant_with_recovery"] == 1
+    assert comparison["n_discordant_clean"] == 1
+    # Las dos respuestas del par invertido son `valid_response`: es un cambio de
+    # etiqueta, no de la frontera decidir/abstenerse.
+    assert comparison["n_discordant_label"] == 1
     assert comparison["share_same_decision_strict"] == pytest.approx(11 / 12)
     assert comparison["verdict"]["code"] != "format_parsing"
 
@@ -1069,6 +1073,59 @@ def test_strict_verdict_requires_enough_clean_pairs():
     assert comparison["n_decision_compared_strict"] == 4
     assert comparison["share_same_decision_strict"] == pytest.approx(1.0)
     assert comparison["verdict"]["code"] != "format_parsing"
+
+
+def test_format_volatile_verdict_declares_clean_disagreement():
+    """El formato volátil no puede sugerir que la decisión se reproduce.
+
+    Regresión de B3 (job 16731): con el estrato estricto ya informativo, 21 de
+    181 pares limpios deciden distinto entre jobs. El mensaje de
+    ``format_volatile`` decía solo «la decisión es estable cuando hay respuesta
+    usable», que es cierto **dentro** del corpus y falso entre jobs.
+    """
+    stable = {
+        "available": True,
+        "share_same_output": 0.669,
+        "share_same_decision": 1.0,
+    }
+    comparison = {
+        "share_same_prompt": 1.0,
+        "share_same_output": 0.662,
+        "share_same_decision": 0.870,
+        "share_same_decision_strict": 0.884,
+        "n_decision_compared_strict": 181,
+        "n_discordant": 35,
+        "n_discordant_with_recovery": 14,
+        "n_discordant_clean": 21,
+        "cross_repetition": stable,
+    }
+
+    verdict = reps.reproducibility_verdict(comparison)
+
+    assert verdict["code"] == "format_volatile"
+    assert "21/181" in verdict["message"]
+    assert "pares limpios" in verdict["message"]
+    # Sin cambios de etiqueta el mensaje no insinúa que la etiqueta cambie.
+    assert "cambian la etiqueta" not in verdict["message"]
+
+    # Con cambios de etiqueta entre los desacuerdos limpios, el mensaje los
+    # separa de la oscilación decidir/abstenerse.
+    comparison["n_discordant_label"] = 7
+    assert "7 de ellos cambian la etiqueta" in reps.reproducibility_verdict(comparison)[
+        "message"
+    ]
+
+    # Con pocos pares limpios la guarda de n impide concluir nada nuevo: el
+    # mensaje se queda en la lectura de formato.
+    comparison.update(
+        {
+            "share_same_decision_strict": 0.6,
+            "n_decision_compared_strict": 5,
+        }
+    )
+    assert "no es atribuible al parseo" not in reps.reproducibility_verdict(comparison)[
+        "message"
+    ]
 
 
 def test_a_format_failure_is_not_decision_instability():

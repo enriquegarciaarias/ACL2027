@@ -72,6 +72,9 @@ PHYSIONET_CONDITION = "C0_eval"
 # Repetición del corpus de base que se contrasta: la 0 comparte semilla con el
 # corpus publicado, así que es la única que puede reproducirlo.
 BASE_REPETITION = 0
+# Pares limpios mínimos para concluir algo sobre el estrato estricto: por debajo,
+# la tasa que se publica es un artefacto de muestra pequeña.
+MIN_CLEAN_PAIRS = 10
 
 
 # ---------------------------------------------------------------------------
@@ -672,7 +675,7 @@ def compare_with_base(
     same_status = same_decision_raw = same_decision_usable = compared = 0
     same_output = decision_compared = prompt_compared = same_prompt = 0
     same_decision_strict = strict_compared = 0
-    discordant = discordant_recovered = 0
+    discordant = discordant_recovered = discordant_clean = discordant_label = 0
     recovered_base = recovered_repetition = recovered_pairs = 0
     examples: list[dict[str, Any]] = []
     for row in records:
@@ -714,6 +717,18 @@ def compare_with_base(
                 discordant += 1
                 if left_recovered or right_recovered:
                     discordant_recovered += 1
+                else:
+                    discordant_clean += 1
+                    # Un desacuerdo limpio en el que las dos respuestas son
+                    # `valid_response` es un cambio de **etiqueta**; el resto son
+                    # ventanas que un job decide y el otro abstiene. Se separan
+                    # para no leer «la etiqueta cambia» donde cambia la frontera
+                    # decidir/abstenerse.
+                    if (
+                        status == "valid_response"
+                        and base_status == "valid_response"
+                    ):
+                        discordant_label += 1
             if left_recovered or right_recovered:
                 recovered_pairs += 1
             if not left_recovered and not right_recovered:
@@ -753,6 +768,8 @@ def compare_with_base(
         "n_decision_compared_strict": strict_compared,
         "n_discordant": discordant,
         "n_discordant_with_recovery": discordant_recovered,
+        "n_discordant_clean": discordant_clean,
+        "n_discordant_label": discordant_label,
         "n_recovered_base": recovered_base,
         "n_recovered_repetition": recovered_repetition,
         "n_recovered_pairs": recovered_pairs,
@@ -929,7 +946,9 @@ def reproducibility_verdict(comparison: Mapping[str, Any]) -> dict[str, str]:
       Exige al menos 10 pares limpios para no concluirlo de la nada.
     - ``format_volatile``: la decisión es estable cuando hay respuesta usable,
       pero *haberla* es aleatorio. La pasada única no es reproducible en formato;
-      el brazo se lee con cobertura, no con una sola accuracy.
+      el brazo se lee con cobertura, no con una sola accuracy. Si el estrato
+      limpio conserva desacuerdos propios, el mensaje los declara: el formato
+      volátil no absorbe un cambio de decisión entre jobs.
     - ``unstable``: la decisión también cambia entre semillas del mismo corpus: la
       pasada única es una muestra, no una medición reproducible.
     """
@@ -971,7 +990,7 @@ def reproducibility_verdict(comparison: Mapping[str, Any]) -> dict[str, str]:
     if (
         strict_share is not None
         and strict_share >= 0.999
-        and strict_n >= 10
+        and strict_n >= MIN_CLEAN_PAIRS
         and discordant > 0
         and discordant_recovered == discordant
     ):
@@ -989,14 +1008,32 @@ def reproducibility_verdict(comparison: Mapping[str, Any]) -> dict[str, str]:
         and cross_decision >= 0.95
         and (cross_output is None or cross_output < 0.95)
     ):
-        return {
-            "code": "format_volatile",
-            "message": (
-                "la decisión es estable cuando hay respuesta usable, pero la "
-                "respuesta usable es aleatoria: el corpus no es reproducible en "
-                "formato (leer con cobertura)"
-            ),
-        }
+        message = (
+            "la decisión es estable cuando hay respuesta usable, pero la "
+            "respuesta usable es aleatoria: el corpus no es reproducible en "
+            "formato (leer con cobertura)"
+        )
+        # El formato volátil no exime de leer el estrato limpio: si la decisión
+        # también difiere entre jobs sin que la recuperación intervenga, el
+        # residuo no es de parseo y el mensaje no puede sugerir lo contrario.
+        discordant_clean = int(comparison.get("n_discordant_clean") or 0)
+        if (
+            strict_n >= MIN_CLEAN_PAIRS
+            and strict_share is not None
+            and strict_share < 0.98
+            and discordant_clean > 0
+        ):
+            message += (
+                f"; además, la decisión difiere en {discordant_clean}/{strict_n} "
+                "pares limpios entre jobs, que no es atribuible al parseo"
+            )
+            label_discordant = int(comparison.get("n_discordant_label") or 0)
+            if label_discordant:
+                message += (
+                    f" ({label_discordant} de ellos cambian la etiqueta; el resto "
+                    "oscilan entre decidir y abstenerse)"
+                )
+        return {"code": "format_volatile", "message": message}
     return {
         "code": "unstable",
         "message": (

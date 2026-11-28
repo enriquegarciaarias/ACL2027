@@ -422,7 +422,13 @@ La estructura **cualitativa** replica y el **nivel** no:
   (`base_repetition = 0`). Para separar «cambió la decisión» de «cambió el
   recorte del JSON y por tanto lo que lee la recuperación tolerante» el
   analizador publica el **estrato estricto** (pares usables sin recuperación en
-  ninguno de los dos lados) y el veredicto `format_parsing`; ver
-  `repetitions.md` §9.11.3–§9.11.4.
+  ninguno de los dos lados) y el veredicto `format_parsing`. **Medido con el
+  cableado corregido** (jobs 16731/16732): estricto **0,884 (181)** en B3 y
+  **0,900 (10)** en el sondeo, inclusivo **0,870 (269)** y **0,870 (23)**, con
+  **21 de los 35 desacuerdos de B3 entre respuestas limpias** → el residuo entre
+  jobs es de **decisión**, no del parseo, y el veredicto `format_volatile` lo
+  declara desde entonces. «Decisión» aquí es la **frontera decidir/abstenerse**
+  (`estado` y `estado + decisión` coinciden al milésimo): ninguna etiqueta cambia
+  de un job a otro. Detalle en `repetitions.md` §9.11.4–§9.11.6.
 - Heredados de WESAD: `qwen3:8b` en `C0`/`C4`, sensibilidad de temperatura,
   decisión sobre H6 y el mensaje al administrador por `sirius`.

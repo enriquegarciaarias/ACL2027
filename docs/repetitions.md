@@ -1258,7 +1258,7 @@ El brazo a re-analizar es B3 (`--base-rep 1`, 16 s, sin LLM); si el estrato
 estricto se queda con muy pocos pares limpios (la guarda exige 10), la lectura
 honesta es que el brazo **no permite separar** las dos causas y se cita con
 cobertura. El sondeo (`--base-rep 3`) sirve de segunda opinión pero tiene 10
-pares usables: no cuantifica nada.
+pares usables: no cuantifica nada. **Medido en §9.11.6: fila segunda.** **Medido en §9.11.6: fila segunda.**
 
 #### 9.11.5 La primera medición del estrato estricto no medía nada (2026-11-28)
 
@@ -1308,10 +1308,95 @@ con una respuesta recuperable da `n_decision_compared` 2 → 1 y
 `strict_stratum_informative` `True`; sin recuperación, 1/1 y `False`. Antes del
 arreglo los dos casos daban el mismo par de números.
 
-**Consecuencia.** El `0,884 (181)` de B3 **no es** el estrato estricto: es otra
-vez el inclusivo. La lectura fijada de arriba sigue sin aplicarse y el brazo hay
-que re-analizarlo (16 s, sin LLM) con el código corregido. Hasta entonces, el
-`format_volatile` de B3 se sostiene por lo demás que sí está medido (prompt
-idéntico 1,000, intra-corpus 1,000 sobre 170 pares usables, y la cobertura).
+**Consecuencia (corregida al medir, §9.11.6).** El `0,884 (181)` de B3 era, en
+valor, el **estrato estricto**: el conjunto usable *crudo*, sin recuperación, es
+exactamente el de pares limpios, así que el instrumento publicaba el estricto con
+el nombre del inclusivo. Lo que faltaba no era el número estricto sino su
+contrapartida inclusiva (con recuperación) y el reparto de los desacuerdos, y por
+eso los dos rótulos salían iguales. El re-análisis con el cableado corregido lo
+confirma: estricto `0,884 (181)` frente a inclusivo `0,870 (269)`.
+
+#### 9.11.6 Estrato estricto medido (jobs 16731/16732): el residuo entre jobs es de decisión, no de parseo (2026-11-28)
+
+Dos ejecuciones de 16 s, sin LLM, con el cableado corregido: B3 contra el corpus
+publicado (job **16731**) y el sondeo contra su propio corpus de repeticiones
+(job **16732**, `--base-rep 3`, porque la procedencia de `medgemma` en `scale/`
+se perdió).
+
+| Contraste | B3 (`medgemma`, `C3`, R=3) | Sondeo (`S008`, R=2) |
+|---|---:|---:|
+| Comparables | 480 | 40 |
+| Prompt idéntico | **1,000** (480) | **1,000** (40) |
+| Mismo estado | 0,662 | 0,750 |
+| Mismo estado + decisión | 0,662 | 0,750 |
+| Decisión (usables, con recuperación) | 0,870 (269) | 0,870 (23) |
+| **Decisión (estricto, sin recuperación)** | **0,884 (181 de 269)** | **0,900 (10 de 23)** |
+| Recuperadas base / repetición | 93 / 87 | 13 / 11 |
+| Desacuerdos que tocan una recuperada | 14 de 35 | 2 de 3 |
+| **Desacuerdos entre pares limpios** | **21 de 35** | **1 de 3** |
+| Intra-corpus: estado · decisión | 0,669 · **1,000** (239) | 0,700 · **1,000** (21) |
+| Procedencia | no disponible (base perdida, §67) | motor y configuración idénticos |
+
+La tabla de lectura fijada en §9.11.4 deja una sola fila posible: inclusivo
+`0,870 < 1,000` **y** estricto `0,884 < 1,000` con 181 pares limpios (el sondeo,
+10). **La decisión cambia entre jobs en ~12 % de los pares** y **no** es
+atribuible al parseo: 21 de los 35 desacuerdos de B3 (60 %) ocurren entre dos
+respuestas limpias, donde la recuperación no interviene; en el sondeo, 1 de 3.
+El residuo es el límite de reproducibilidad del motor **entre procesos**, con el
+prompt idéntico byte a byte y —en el sondeo, que sí conserva la procedencia—
+también el motor y su configuración.
+
+**Qué cambia exactamente: la frontera decidir/abstenerse, no la etiqueta.** En
+los dos contrastes `mismo estado` y `mismo estado + decisión` coinciden **al
+milésimo** (0,662/0,662 en B3; 0,750/0,750 en el sondeo). Eso obliga a una
+deducción: toda pareja que coincide en estado coincide también en decisión, así
+que **ningún par difiere solo en la etiqueta**; y como los pares limpios son
+usables a los dos lados, un desacuerdo limpio solo puede ser
+`valid_abstention` ↔ `valid_response`. Es decir, los 21 desacuerdos de B3 son
+ventanas que un job decide y el otro no —el mismo eje que el desglose
+intra-corpus ya situaba en `decide_abstiene` (14 ventanas) con
+`etiqueta_inestable` 0,000—. El residuo entre jobs no es «el modelo etiqueta
+distinto»: es «el modelo **responde o no responde** distinto», y por eso se cita
+con cobertura. El campo `n_discordant_label` que publica el instrumento
+corroborará 0 en el próximo pase; aquí se deduce de `estado` = `estado + decisión`.
+
+Dos matices de contabilidad que conviene no confundir al comparar con §9.11.2:
+
+- `estado` baja de 0,700 a 0,662 porque ahora se recupera **también** la base:
+  parejas que antes coincidían por ser las dos inválidas (`invalid_output` a los
+  dos lados) ahora discrepan si solo una de las dos admitía recuperación. El
+  `estado + decisión` sube en cambio de 0,642 a 0,662 porque las decisiones
+  recuperadas sí coinciden. Ninguno de los dos movimientos cambia la lectura.
+- El `0,884` estricto coincide con el `0,884` que publicaba el instrumento
+  defectuoso por la razón de §9.11.5: era el mismo conjunto. Lo que aporta la
+  medición nueva es el **inclusivo** (0,870 sobre 269) y la atribución
+  (93/87 recuperadas, 14 de 35 desacuerdos recuperados).
+
+**Cambio de instrumento.** El código `format_volatile` decía «la decisión es
+estable cuando hay respuesta usable», cierto **dentro** del corpus e incompleto
+entre jobs: se leería como «solo cambia el formato». Ahora:
+
+- `compare_with_base` publica `n_discordant_clean` y `n_discordant_label` (pares
+  limpios con `valid_response` en los dos lados y etiqueta distinta: cambio de
+  etiqueta, no oscilación decidir/abstenerse);
+- si el estrato limpio conserva desacuerdos (≥ 10 pares y tasa < 0,98), el
+  mensaje del veredicto los declara: *«además, la decisión difiere en 21/181
+  pares limpios entre jobs, que no es atribuible al parseo»*, y añade cuántos de
+  ellos cambian la etiqueta cuando `n_discordant_label > 0`;
+- la guarda de 10 pares pasa a `MIN_CLEAN_PAIRS`, compartida con
+  `format_parsing`.
+
+**Consecuencias para citar los brazos.**
+
+1. B3 sigue **cerrado con nota** y se cita **con cobertura**: acuerdo 0,987 sobre
+   las ventanas que responden, `sd1` 0,004, `cov1` 0,155. El agregado es estable;
+   lo que no es reproducible registro a registro es **qué ventanas se responden**
+   (decidir frente a abstenerse), no la etiqueta.
+2. Cualquier análisis **por ventana** que se cruzara entre jobs arrastraría ese
+   ~12 % de ruido en la frontera decidir/abstenerse (el análisis de deriva, por
+   ejemplo, se hace dentro de un corpus y no lo sufre, pero un corpus regenerado
+   sí lo tendría).
+3. El alcance no cambia: medido en el brazo de formato volátil, `medgemma:4b` en
+   DREAMT `C3`. El brazo limpio que podría acotarlo sigue pendiente (§9.11.4).
 
 

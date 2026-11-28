@@ -1444,13 +1444,18 @@ corrección cara —recalcular E1 con referencia de desarrollo— **no** se ejec
    (huella SHA-256) y la misma semilla, la decisión coincide en ~0,88–0,90 de
    los pares decididos (21/181 en B3 y 9/10 en el sondeo de `medgemma`/`C3`),
    mientras que dentro de un job coincide 1,000. Es un límite de
-   reproducibilidad **entre procesos**, no de semilla, y está medido en un solo
+   reproducibilidad **entre procesos**, no de semilla, y **no es de parseo**: el
+   estrato sin recuperación en ninguna de las dos corporas da 0,884 (181) y 0,900
+   (10), y 21 de los 35 desacuerdos de B3 son entre respuestas limpias; lo que
+   cambia es la frontera decidir/abstenerse, no la etiqueta (`estado` y
+   `estado + decisión` coinciden al milésimo). Está
+   medido en un solo
    brazo: el de **formato volátil**. En PhysioNet con `qwen2.5:7b` la repetición
    0 reproduce 402/402 decisiones, pero la salida es `normal` en las 402, de modo
    que ese 1,000 no distingue determinismo de salida constante; el brazo limpio
    que podría refutarlo está pendiente. Por eso un brazo de una pasada se cita
    con cobertura y no con accuracy por registro
-   ([`repetitions.md`](repetitions.md) §9.11.2–§9.11.4).
+   ([`repetitions.md`](repetitions.md) §9.11.2–§9.11.6).
 10. **n efectivo = 12 sujetos** en WESAD y en la escala de DREAMT: los IC son
    bootstrap agrupado por sujeto, no por ventana. PhysioNet usa registros (no
    sujetos) con muestreo balanceado por clase.

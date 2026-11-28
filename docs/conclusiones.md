@@ -255,14 +255,20 @@ detecta la compuerta) o **está a cero** (nadie lo detecta).
    prompt byte a byte igual (SHA-256) y la misma semilla, la decisión coincide en
    **0,88–0,90** de los pares decididos (21/181 en B3; 9/10 en el sondeo) frente
    a **1,000** dentro de un mismo job. Es un límite de reproducibilidad **entre
-   procesos**, no de muestreo. Está medido en un solo brazo —`medgemma:4b` sobre
+   procesos**, no de muestreo, y **no es de parseo**: sobre los pares que no
+   necesitaron recuperación en ninguno de los dos lados el acuerdo es
+   **0,884 (181)** y **0,900 (10)**, y 21 de los 35 desacuerdos de B3 ocurren
+   entre dos respuestas limpias (inclusivo con recuperación: 0,870 sobre 269 y
+   0,870 sobre 23). Lo que cambia es la **frontera decidir/abstenerse**, no la
+   etiqueta: `mismo estado` y `mismo estado + decisión` coinciden al milésimo en
+   los dos contrastes. Está medido en un solo brazo —`medgemma:4b` sobre
    DREAMT `C3`, el de **51,6 % de inválidas de formato**— y no en los limpios: en
    PhysioNet con `qwen2.5:7b` la repetición 0 reproduce **402/402** decisiones,
    pero el modelo emite `normal` en todas ellas, así que ese 1,000 no distingue
    determinismo de salida constante y **no** descarta el residuo (§9.11.4 de
    [`repetitions.md`](repetitions.md)). Mientras no se mida el brazo concreto, los
    brazos de una pasada se citan con cobertura, nunca con accuracy por registro
-   (§9.11.2–§9.11.4 de [`repetitions.md`](repetitions.md)).
+   (§9.11.2–§9.11.6 de [`repetitions.md`](repetitions.md)).
 2. **Unidad de generalización.** Las 424–480 ventanas vienen de **12 sujetos**; los
    IC son bootstrap agrupado por sujeto. El n efectivo es ≈12, no ≈500.
 3. **Diseño no completamente preregistrado.** El endpoint binario, la jerarquía

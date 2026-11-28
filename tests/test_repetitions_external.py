@@ -907,6 +907,67 @@ def test_base_index_can_read_another_repetition_corpus(tmp_path):
     assert reps.dreamt_base_index(tmp_path, "medgemma:4b", 7) is None
 
 
+def test_base_index_from_a_repetition_corpus_keeps_repetition_0(tmp_path):
+    """Regresión: la última fila leída no debe ganarle a la rep 0.
+
+    Un corpus de ``R = 3`` tiene tres filas por ``(vista, ventana, condición)``.
+    La primera versión de ``--base-rep`` no filtraba por repetición, así que el
+    índice se quedaba con la última leída (rep 2, semilla 44) y el contraste de
+    la rep 0 medía **jobs + semillas** a la vez: el número publicado (0,900 sobre
+    10 pares) no separaba las dos causas que el control debía separar.
+    """
+    slug = reps.model_slug("medgemma:4b") or ""
+    target = tmp_path / "responses_rep3" / slug
+    target.mkdir(parents=True)
+    rows = []
+    for repetition, decision in enumerate(("wake", "n1", "n2")):
+        rows.append(
+            {
+                "representation": "numeric",
+                "window_id_opaque": "w1",
+                "condition_id": "C3_absent_hrv",
+                "status": "valid_response",
+                "decision": decision,
+                "repetition": repetition,
+            }
+        )
+    (target / "S008.numeric.jsonl").write_text(
+        "\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8"
+    )
+
+    base = reps.dreamt_base_index(tmp_path, "medgemma:4b", 3)
+
+    # La rep 0 comparte semilla con el corpus publicado: es la única que puede
+    # reproducirlo y, por tanto, la que sirve de base.
+    assert base[("numeric", "w1", "C3_absent_hrv")]["decision"] == "wake"
+    assert reps.dreamt_base_index(tmp_path, "medgemma:4b", 3, 2)[
+        ("numeric", "w1", "C3_absent_hrv")
+    ]["decision"] == "n2"
+
+
+def test_report_declares_which_base_repetition_was_contrasted():
+    """``base_rep`` dice qué corpus; ``base_repetition``, qué repetición.
+
+    Sin esta clave el informe de un ``--base-rep 3`` no permite saber si la base
+    fue la rep 0 (misma semilla que el corpus publicado) o la última escrita.
+    """
+    report = reps._report(
+        experiment="dreamt",
+        output_dir="x",
+        records=[],
+        labels={},
+        label_order=("wake",),
+        repetitions=2,
+        draws=10,
+        seed=1,
+        provenance=None,
+        base_rep=3,
+    )
+
+    assert report["base_rep"] == 3
+    assert report["base_repetition"] == reps.BASE_REPETITION == 0
+
+
 def test_base_rep_cannot_equal_repetitions(tmp_path):
     """Contrastar un corpus consigo mismo no mide nada: se rechaza explícito."""
     with pytest.raises(SystemExit) as excinfo:

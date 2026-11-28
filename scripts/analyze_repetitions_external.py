@@ -69,6 +69,9 @@ from sources.phase3.repetition_stats import distribution as _distribution
 DREAMT_OUTPUT = REPO_ROOT / "results" / "output" / "DREAMT" / "PHASE2"
 PHYSIONET_OUTPUT = REPO_ROOT / "results" / "output" / "PHYSIONET2017" / "P3"
 PHYSIONET_CONDITION = "C0_eval"
+# Repetición del corpus de base que se contrasta: la 0 comparte semilla con el
+# corpus publicado, así que es la única que puede reproducirlo.
+BASE_REPETITION = 0
 
 
 # ---------------------------------------------------------------------------
@@ -348,7 +351,7 @@ def analyze_dreamt(
     base_provenance = read_provenance(base_provenance_path)
     base = compare_with_base(
         records,
-        dreamt_base_index(output_dir, model, base_rep),
+        dreamt_base_index(output_dir, model, base_rep, BASE_REPETITION),
         base_provenance=base_provenance,
         repetition_provenance=repetition_provenance,
         provenance_paths={
@@ -481,7 +484,7 @@ def _base_entry(row: Mapping[str, Any]) -> BaseEntry:
 
 
 def dreamt_base_index(
-    output_dir: Path, model: str, repetitions: int = 1
+    output_dir: Path, model: str, repetitions: int = 1, repetition: int = 0
 ) -> dict[BaseKey, BaseEntry] | None:
     """``(representación, ventana, condición) → (estado, decisión, prompt)``.
 
@@ -498,6 +501,12 @@ def dreamt_base_index(
     que el corpus publicado no puede responder cuando su procedencia se perdió:
     ¿dos **jobs** distintos, con el mismo prompt y la misma semilla, producen la
     misma respuesta?
+
+    ``repetition`` elige **qué repetición** de ese corpus es la base. Un corpus
+    de ``R > 1`` tiene R filas por clave y sin filtrar la última leída (la
+    semilla más alta) sobrescribía a la rep 0: el contraste de la rep 0 habría
+    mezclado *jobs* y *semillas* en el mismo número, que es justo lo que el
+    control debe separar.
     """
     folder = "responses" if repetitions <= 1 else f"responses_rep{repetitions}"
     base_dir = output_dir / folder / (model_slug(model) or "")
@@ -506,6 +515,8 @@ def dreamt_base_index(
     index: dict[BaseKey, BaseEntry] = {}
     for path in sorted(base_dir.glob("*.jsonl")):
         for row in read_jsonl(path):
+            if int(row.get("repetition") or 0) != int(repetition):
+                continue
             key = (
                 str(row.get("representation") or "numeric"),
                 str(row.get("window_id_opaque") or row.get("window_id") or ""),
@@ -518,18 +529,27 @@ def dreamt_base_index(
 def physionet_base_index(
     output_dir: Path, tag: str | None
 ) -> dict[BaseKey, BaseEntry] | None:
-    """Igual que :func:`dreamt_base_index` para el corpus de una pasada."""
+    """Igual que :func:`dreamt_base_index` para el corpus de una pasada.
+
+    Se filtra por ``BASE_REPETITION`` aunque el fichero base sea de una pasada
+    (sus filas no llevan ``repetition`` y cuentan como 0): si alguien apunta aquí
+    un corpus con repeticiones, la última fila no debe ganarle a la primera.
+    """
     path = physionet_paths(output_dir, tag, 1)[0]
     if not path.is_file():
         return None
-    return {
-        (
-            str(row.get("representation") or "numeric"),
-            str(row.get("record_id") or ""),
-            str(row.get("condition_id") or PHYSIONET_CONDITION),
-        ): _base_entry(row)
-        for row in read_jsonl(path)
-    }
+    index: dict[BaseKey, BaseEntry] = {}
+    for row in read_jsonl(path):
+        if int(row.get("repetition") or 0) != int(BASE_REPETITION):
+            continue
+        index[
+            (
+                str(row.get("representation") or "numeric"),
+                str(row.get("record_id") or ""),
+                str(row.get("condition_id") or PHYSIONET_CONDITION),
+            )
+        ] = _base_entry(row)
+    return index
 
 
 def _decision_comparison(
@@ -934,6 +954,10 @@ def _report(
         },
         "base_comparison": dict(base_comparison or {"available": False}),
         "base_rep": int(base_rep),
+        # De un corpus de R repeticiones se usa siempre la 0 (la de la semilla
+        # del corpus publicado); ``base_rep`` dice *qué corpus*, esto dice *qué
+        # repetición*, para que el informe diga contra qué se contrastó.
+        "base_repetition": int(BASE_REPETITION),
         "targets": list(DEFAULT_TARGETS),
         "classes": list(label_order),
         "generated_at": utc_now(),

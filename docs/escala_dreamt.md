@@ -408,10 +408,14 @@ La estructura **cualitativa** replica y el **nivel** no:
   determinista entre semillas del mismo corpus (**1,000**, 170 pares usables) y
   el formato falla al azar (estado 0,700 entre corporas vs 0,725 intra-corpus).
   Lo aleatorio es *haber* de respuesta usable, no la decisión: el brazo se cita
-  con cobertura. Queda un residuo de 0,884 en la decisión sobre usables
-  (21/181) entre jobs, atribuible a heterogeneidad entre procesos y no a la
-  semilla; el corpus que lo contrasta (`responses_rep2/medgemma_4b`, 80
-  llamadas, job 16725) ya está generado y el contraste es `EVALUATE … --base-rep
-  3`; ver `repetitions.md` §9.11.3.
+  con cobertura. El contraste que debía separar el residuo entre jobs del ruido
+  de semilla **se midió** (job 16726) con un corpus nuevo (`responses_rep2/`,
+  job 16725, 80 llamadas): payload **idéntico** (40/40), motor y configuración
+  idénticos, decisión estable dentro del job (`acuerdo 1.000`, intra-corpus
+  1,000 sobre 11 pares) y formato aleatorio (`cov1` 0,125, `invál` 0,325). Los
+  tres números del contraste con la base (estado 0,675, decisión 0,900 sobre 10
+  pares) **no son citables**: el índice de base no filtraba por repetición y
+  comparaba la semilla 42 con la 44. Corregido con test (`base_repetition = 0`),
+  pendiente re-ejecutar el análisis de 16 s; ver `repetitions.md` §9.11.3.
 - Heredados de WESAD: `qwen3:8b` en `C0`/`C4`, sensibilidad de temperatura,
   decisión sobre H6 y el mensaje al administrador por `sirius`.

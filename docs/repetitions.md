@@ -497,8 +497,13 @@ el acuerdo modal sale ≥ 0,98 en la ampliación, el brazo se cierra con una not
   brazo se cita con cobertura. Detalle en §9.11.2.
 - [~] Probar si el residuo 0,884 es **entre jobs**: el corpus está generado
   (job 16725, `responses_rep2/medgemma_4b/S008.numeric.jsonl`, 80 llamadas
-  porque `--max-windows` se perdía); falta el `EVALUATE … --repetitions 2
-  --base-rep 3 --recovery`. §9.11.3.
+  porque `--max-windows` se perdía) y **comparado** (job 16726, 16 s). El
+  payload es idéntico (`prompt 1.000`), la decisión es estable dentro del job
+  (`acuerdo 1.000`, intra-corpus 1,000) y el formato no lo es (`cov1 0.125`,
+  `invál 0.325`). Los tres números del contraste con la base quedaron
+  invalidados por un defecto del índice (no filtraba por repetición y comparaba
+  semillas distintas): corregido, **pendiente re-ejecutar el `EVALUATE`**.
+  §9.11.3.
 - [ ] Repetir B3 con R mayor: **no**, cerrado con nota (acuerdo 0,987, 0
   etiquetas inestables; el límite es la tasa de formato, no el muestreo).
 
@@ -530,7 +535,9 @@ Los dos runners externos replican el diseño del barrido de WESAD:
 - **corpus base del control de la rep 0**: `--base-rep R` en el analizador
   (por defecto 1 = corpus publicado). Con `R > 1` la base es otro corpus de
   repeticiones, que es la única forma de contrastar **dos jobs** con la misma
-  semilla cuando la procedencia del publicado se perdió (§9.11.3);
+  semilla cuando la procedencia del publicado se perdió (§9.11.3). De ese corpus
+  se usa siempre su **repetición 0** (`base_repetition` en el informe): es la
+  única que comparte semilla con el corpus publicado;
 - **procedencia**: `repetitions` y `seeds` quedan en el JSON de procedencia, y
   cada registro guarda `repetition`, `seed` y `model`.
 
@@ -975,7 +982,7 @@ Consecuencias declaradas:
    de procedencia **declarada**, no un fallo del analizador; el digest del corpus
    de repeticiones (`9fe4e9a6…`, 0.40.6) sí queda registrado.
 
-#### 9.11.3 Prueba que zanja (4): generada (job 16725), pendiente de comparar
+#### 9.11.3 Prueba que zanja (4): generada (job 16725) y comparada (job 16726)
 
 Se regeneró con un job **nuevo**, el mismo código, modelo y semilla, para
 comparar su repetición 0 con la repetición 0 del corpus de repeticiones (no con
@@ -1037,4 +1044,67 @@ causas distintas):
 En los dos casos finales la conclusión práctica es la misma y ya está aplicada:
 el brazo se cita **con cobertura** (`cov1`/`invál`), no con una accuracy puntual,
 y `R = 3` se justifica por el formato y no por la decisión.
+
+##### Medido (job 16726, 16 s, sin LLM)
+
+```
+[REP-EXT] 4 clases etiquetadas · 400 remuestreos
+[REP-EXT] recuperación: activa (sleep4), 23 inválidas recuperadas
+grupo                           n  acuerdo    acc1    sd1   cov1  invál   inv  k(2pp)
+numeric|C3_absent_hrv          40    1.000   0.400  0.000  0.125  0.325    26       1
+[REP-EXT] desglose: decidida_estable 0.125 · abstencion_estable 0.400
+  · decide_abstiene 0.000 · etiqueta_inestable 0.000 · formato 0.300
+  · sin_uso 0.175 · acuerdo exacto 0.850
+[REP-EXT] rep0 vs corpus de rep3: 40 comparables · prompt idéntico 1.000 (40)
+  · mismo estado 0.675 · mismo estado+decisión 0.550
+  · misma decisión (usables) 0.900 (10)
+[REP-EXT] control intra-corpus (rep0 vs rep1, semillas distintas): 40 comparables
+  · mismo estado 0.775 · mismo estado+decisión 0.700
+  · misma decisión (usables) 1.000 (11)
+[REP-EXT] procedencia: motor y configuración idénticos
+[REP-EXT] veredicto [format_volatile]
+```
+
+Lo que **sí** queda medido con este job (y no depende del defecto de abajo):
+
+| Lectura | Dato |
+|---|---|
+| Payload idéntico entre jobs | `prompt idéntico 1.000 (40)` |
+| Motor y configuración registrados idénticos | `procedencia: motor y configuración idénticos` (ahora **disponible**: la base es la procedencia por modelo de `rep3`, que sí es de `medgemma`) |
+| Decisión estable dentro de un job | `acuerdo 1.000` sobre las 33 ventanas que responden; `etiqueta_inestable 0.000`; intra-corpus `decisión (usables) 1.000 (11)` |
+| Lo aleatorio es el formato | `cov1 0.125` + `invál 0.325` + `sin_uso 0.175`; `decide_abstiene 0.000` |
+| Mismo mecanismo que B3 | 61,3 % de inválidas por llamada (B3: 51,6 %), 26 registros inválidos de 80 |
+
+Con esto el candidato «la configuración declarada cambió» se descarta: el motor,
+el `model_digest` y la configuración experimental son idénticos en los dos jobs.
+
+##### Defecto del instrumento: la base no filtraba por repetición (corregido)
+
+Los tres números de la comparación con la base (`estado 0,675`,
+`estado+decisión 0,550`, `decisión (usables) 0,900`) **no son citables**.
+`dreamt_base_index` construía el índice con la clave
+`(representación, ventana, condición)` y `index[key] = entrada`: un corpus de
+`R = 3` tiene **tres filas por clave**, así que la última leída (rep 2, semilla
+44) sobrescribía a la rep 0 (semilla 42). El contraste de la rep 0 comparaba
+entonces **semillas distintas entre jobs**, que es justo la pareja de causas que
+el control tiene que separar (es la misma familia de error que la representación
+fuera de la clave, §9.11.1, y que contar dos inválidas como acuerdo, §9.11.2).
+
+Arreglo (2026-11-28, con test):
+
+- `dreamt_base_index(output_dir, model, repetitions, repetition=BASE_REPETITION)`
+  filtra las filas por `repetition`; `base_repetition` es **0** (la única que
+  comparte semilla con el corpus publicado).
+- `physionet_base_index` aplica el mismo filtro (su base es de una pasada y sus
+  filas sin `repetition` cuentan como 0), para que apuntar ahí un corpus con
+  repeticiones no repita el fallo.
+- El informe publica `base_repetition` junto a `base_rep`: el primero dice **qué
+  repetición**, el segundo **qué corpus**.
+- Tests: `test_base_index_from_a_repetition_corpus_keeps_repetition_0` y
+  `test_report_declares_which_base_repetition_was_contrasted` → **776/776**.
+
+La comparación con la base hay que **re-ejecutarla** (16 s, sin LLM) con el
+código corregido; la tabla de lectura de arriba no cambia. El contraste de B3
+(§9.11.2) **no** se ve afectado: su base es el corpus publicado de una pasada,
+que tiene una sola fila por clave.
 

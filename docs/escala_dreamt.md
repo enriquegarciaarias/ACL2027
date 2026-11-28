@@ -403,19 +403,26 @@ La estructura **cualitativa** replica y el **nivel** no:
   1,000. El contraste se amplió con huella SHA-256 del prompt, decisión solo
   sobre pares usables, control intra-corpus (rep0 vs rep1) y diff de procedencia,
   y emite un veredicto (`prompt_changed` / `reproduced` / `systematic` /
-  `format_volatile` / `unstable`). **Veredicto leído (job 16724)**:
-  **`format_volatile`** — el prompt es **idéntico** (480/480), la decisión es
-  determinista entre semillas del mismo corpus (**1,000**, 170 pares usables) y
-  el formato falla al azar (estado 0,700 entre corporas vs 0,725 intra-corpus).
-  Lo aleatorio es *haber* de respuesta usable, no la decisión: el brazo se cita
-  con cobertura. El contraste que debía separar el residuo entre jobs del ruido
-  de semilla **se midió** (job 16726) con un corpus nuevo (`responses_rep2/`,
-  job 16725, 80 llamadas): payload **idéntico** (40/40), motor y configuración
-  idénticos, decisión estable dentro del job (`acuerdo 1.000`, intra-corpus
-  1,000 sobre 11 pares) y formato aleatorio (`cov1` 0,125, `invál` 0,325). Los
-  tres números del contraste con la base (estado 0,675, decisión 0,900 sobre 10
-  pares) **no son citables**: el índice de base no filtraba por repetición y
-  comparaba la semilla 42 con la 44. Corregido con test (`base_repetition = 0`),
-  pendiente re-ejecutar el análisis de 16 s; ver `repetitions.md` §9.11.3.
+  `format_volatile` / `format_parsing` / `unstable`). **Veredicto leído (job
+  16724)**: **`format_volatile`** — el prompt es **idéntico** (480/480), la
+  decisión es determinista entre semillas del mismo corpus (**1,000**, 170 pares
+  usables) y el formato falla al azar (estado 0,700 entre corporas vs 0,725
+  intra-corpus). Lo aleatorio es *haber* de respuesta usable, no la decisión: el
+  brazo se cita con cobertura. El contraste que debía separar el residuo entre
+  jobs del ruido de semilla **se midió** (job 16726, re-hecho en el 16727 tras
+  corregir la base) con un corpus nuevo (`responses_rep2/`, job 16725, 80
+  llamadas): payload **idéntico** (40/40), motor y configuración idénticos,
+  decisión **1,000 dentro del job** (11 pares) y **0,900 entre jobs** (9/10), en
+  línea con el 0,884 de B3 (21/181). El residuo entre jobs está medido **solo en
+  este brazo**, el de formato volátil: en PhysioNet con `qwen2.5:7b` la rep 0
+  reproduce 402/402 decisiones, pero la salida es `normal` en las 402, así que
+  ese 1,000 no distingue determinismo de salida constante. El primer intento
+  publicó 0,675/0,550/0,900 con la base en la rep 2 (semilla 44) en vez de la rep
+  0 (semilla 42): el índice no filtraba por repetición y quedó corregido con test
+  (`base_repetition = 0`). Para separar «cambió la decisión» de «cambió el
+  recorte del JSON y por tanto lo que lee la recuperación tolerante» el
+  analizador publica el **estrato estricto** (pares usables sin recuperación en
+  ninguno de los dos lados) y el veredicto `format_parsing`; ver
+  `repetitions.md` §9.11.3–§9.11.4.
 - Heredados de WESAD: `qwen3:8b` en `C0`/`C4`, sensibilidad de temperatura,
   decisión sobre H6 y el mensaje al administrador por `sirius`.

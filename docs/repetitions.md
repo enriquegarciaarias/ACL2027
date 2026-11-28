@@ -435,9 +435,11 @@ para DREAMT; esa condición **no existe** en esta tarea: su matriz es C0–C4 +
 
 **Fase C — PhysioNet, ya implementado** (`scripts/run_p3_physionet.py
 --repetitions R`, ficheros `physionet2017[_tag]_rep{R}.*`; 400 registros × 3 =
-1.200 llamadas, 800 nuevas sobre la pasada base, ~20 min). El reparto por
-registro (no por llamada) garantiza que un registro conserve sus tres réplicas
-aunque se use `--max-records`.
+1.200 llamadas, 800 nuevas sobre la pasada base). El reparto por registro (no
+por llamada) garantiza que un registro conserve sus tres réplicas aunque se use
+`--max-records`. **Ejecutada** (job 16728): 1.209 llamadas (403 registros × 3,
+el reparto incluye los 3 de desarrollo), **0 inválidas**, 48 min 58 s, muy por
+encima de los ~20 min estimados (≈2,4 s/llamada frente a 1,5).
 
 Coste total de las tres fases ≈ **9.300 llamadas**, ~6–7 h de GPU. Orden
 sugerido: A1 → A2 → B3 → A3 → A4 → B1/B2 → C. Criterio de parada por brazo: si
@@ -479,7 +481,21 @@ el acuerdo modal sale ≥ 0,98 en la ampliación, el brazo se cierra con una not
   nunca responden. Detalle en §9.9, §9.10 y §9.10.1.
   (El primer intento, job 16719, abortó en la guardia de motor porque la
   procedencia de DREAMT era un fichero por cohorte: ver §9.8.)
-- [ ] Fase C (PhysioNet, `--tag srv --repetitions 3`) ejecutada en el servidor.
+- [x] **Fase C ejecutada y cerrada con nota** (jobs 16728 y 16729, 2026-11-28):
+  `qwen2.5:7b` numérico `C0_eval`, R=3, **1.209 llamadas en 48 min 58 s**,
+  **0 inválidas**. `acuerdo` **1,000**, `acc1` 0,241, `sd1` **0,001**, `cov1`
+  0,998, `invál` 0,002, `k(2pp)=1`; desglose `decidida_estable` 0,995 · `formato`
+  0,005 · `sin_uso` 0,000. Control de la rep 0 contra la pasada `srv` (otro
+  job): **403 comparables · prompt idéntico 1,000 (403) · mismo estado 0,998 ·
+  estado+decisión 0,998 · misma decisión (usables) 1,000 (402)**; intra-corpus
+  1,000 (403); `procedencia: motor y configuración idénticos`; veredicto
+  **`reproduced`**. Es la primera vez que el control sale `reproduced`, pero **no
+  refuta el residuo de §9.11.3**: el modelo emite `normal` en las 402 respuestas
+  usables de las dos corporas, así que con una sola etiqueta el acuerdo es alto
+  por construcción. Lo que sí establece es que **el formato no es volátil con
+  `qwen2.5:7b`** (0,002 de inválidas frente a 0,334–0,496 de `medgemma`/`C3`),
+  es decir, que la volatilidad del formato es del **modelo** y no de la tarea.
+  El residuo entre jobs sigue medido solo en `medgemma:4b`/`C3`; ver §9.11.4.
 
 - [x] Control de reproducibilidad rep 0 ↔ corpus publicado, dentro del
   analizador (`base_comparison`): compara `(estado, decisión)` registro a
@@ -495,27 +511,37 @@ el acuerdo modal sale ≥ 0,98 en la ampliación, el brazo se cierra con una not
   **0,884 entre corporas (181)**. La entrada no cambió y la decisión es
   determinista entre semillas: lo aleatorio es *haber* de respuesta usable. El
   brazo se cita con cobertura. Detalle en §9.11.2.
-- [~] Probar si el residuo 0,884 es **entre jobs**: el corpus está generado
+- [x] Probar si el residuo 0,884 es **entre jobs**: el corpus está generado
   (job 16725, `responses_rep2/medgemma_4b/S008.numeric.jsonl`, 80 llamadas
-  porque `--max-windows` se perdía) y **comparado** (job 16726, 16 s). El
-  payload es idéntico (`prompt 1.000`), la decisión es estable dentro del job
-  (`acuerdo 1.000`, intra-corpus 1,000) y el formato no lo es (`cov1 0.125`,
-  `invál 0.325`). Los tres números del contraste con la base quedaron
-  invalidados por un defecto del índice (no filtraba por repetición y comparaba
-  semillas distintas): corregido, **pendiente re-ejecutar el `EVALUATE`**.
-  §9.11.3.
+  porque `--max-windows` se perdía) y **medido** (jobs 16726 y 16727, 16 s). El
+  payload es idéntico (`prompt 1.000`), el motor y la configuración registrados
+  también, y la decisión coincide **1,000 dentro del job** (11 pares) frente a
+  **0,900 entre jobs** (9/10), en línea con el 0,884 de B3 (21/181). El primer
+  intento publicó 0,675/0,550/0,900 con una base mal elegida (no filtraba por
+  repetición: comparaba la semilla 42 con la 44); corregido, el veredicto es el
+  mismo. §9.11.3.
 - [ ] Repetir B3 con R mayor: **no**, cerrado con nota (acuerdo 0,987, 0
   etiquetas inestables; el límite es la tasa de formato, no el muestreo).
 
 ### 9.5 Qué NO se puede afirmar con el plan actual
 
 - La varianza de la **representación textual** en WESAD (no auditada). En DREAMT
-  están cerrados los tres brazos B (B1 numérico, B2 texto y B3 `medgemma`); en
-  PhysioNet está el mecanismo listo pero la Fase C aún no se ha ejecutado.
+  están cerrados los tres brazos B (B1 numérico, B2 texto y B3 `medgemma`) y en
+  PhysioNet la Fase C (numérico `C0_eval`, la única vista que tiene esa tarea).
 - La tasa de inestabilidad con precisión: A1 la mejora (6 sujetos, 60 ventanas
   aprox.), pero el n efectivo sigue siendo de sujetos, no de ventanas.
 - Nada de un brazo ejecutado con otro motor: la guardia impide reanudar, y el
   `R` medido en Ollama 0.40.6 no se traslada a otro build.
+- **Que un corpus de una pasada se reproduzca registro a registro entre jobs
+  como regla general.** Lo medido es dependiente del par modelo–tarea: en
+  PhysioNet con `qwen2.5:7b` la rep 0 reproduce **402/402** decisiones del corpus
+  publicado (§9.11.4), y en DREAMT con `medgemma:4b` solo **0,884** (181 pares) y
+  **0,900** (10 pares), justo donde el 51,6 % de las respuestas son inválidas de
+  formato (§9.11.2–§9.11.3). Cuál de las dos cosas ocurre en un brazo nuevo hay
+  que medirlo, no suponerlo.
+- **Del sondeo, ni accuracy ni balanced**: `acc1` 0,400 sale de 5 ventanas
+  decididas de 40. Sirve para la comparación de estados y decisiones, no para
+  describir el rendimiento de `medgemma` en `C3`.
 
 ### 9.6 Cómo se ejecuta (DREAMT y PhysioNet, código listo desde 2026-11-28)
 
@@ -973,6 +999,11 @@ Consecuencias declaradas:
    kernels numéricos distintos por nodo/threads (los dos nodos A5000,
    `inf-004-gpu-3` y `-4`), ruta de carga del modelo (`num_ctx` distinto cambia
    el troceado a CPU) o parámetros de generación distintos.
+   **Corroborado** por el sondeo de §9.11.3 (dos jobs distintos, misma semilla,
+   `0,900` sobre 10 pares) y por la procedencia: el motor y la configuración
+   registrados son **idénticos**, así que lo que queda no es una diferencia
+   declarada. La lectura definitiva es que la reproducibilidad del motor es
+   **dentro del job**, no entre jobs.
 4. **No se puede descartar (4) con la procedencia**: el `run_provenance.json` del
    corpus base de `medgemma` en `scale/` **fue sobrescrito** por el job 16712
    (§9.8 y AGENTS §67) y ahora declara `qwen2.5:7b`, así que
@@ -1103,8 +1134,127 @@ Arreglo (2026-11-28, con test):
 - Tests: `test_base_index_from_a_repetition_corpus_keeps_repetition_0` y
   `test_report_declares_which_base_repetition_was_contrasted` → **776/776**.
 
-La comparación con la base hay que **re-ejecutarla** (16 s, sin LLM) con el
-código corregido; la tabla de lectura de arriba no cambia. El contraste de B3
-(§9.11.2) **no** se ve afectado: su base es el corpus publicado de una pasada,
-que tiene una sola fila por clave.
+La comparación con la base se **re-ejecutó** (16 s, sin LLM) con el código
+corregido; la tabla de lectura de arriba no cambia. El contraste de B3 (§9.11.2)
+**no** se ve afectado: su base es el corpus publicado de una pasada, que tiene
+una sola fila por clave.
+
+##### Medido con la base en la rep 0 (job 16727, 16 s, sin LLM)
+
+```
+[REP-EXT] rep0 vs corpus de rep3: 40 comparables · prompt idéntico 1.000 (40)
+  · mismo estado 0.750 · mismo estado+decisión 0.725
+  · misma decisión (usables) 0.900 (10)
+[REP-EXT] control intra-corpus (rep0 vs rep1, semillas distintas): 40 comparables
+  · mismo estado 0.775 · mismo estado+decisión 0.700
+  · misma decisión (usables) 1.000 (11)
+[REP-EXT] procedencia: motor y configuración idénticos
+[REP-EXT] veredicto [format_volatile]
+```
+
+El arreglo mueve lo que tenía que mover: `estado` **0,675 → 0,750** y
+`estado+decisión` **0,550 → 0,725**; con la base ya en la rep 0, el estado entre
+jobs (0,750) es casi el intra-corpus (0,775). La **decisión sobre pares usables
+sigue en 0,900** (9 de 10), que es la fila tercera de la tabla fijada: en **este**
+brazo el motor no reproduce entre procesos aunque sí entre semillas del mismo
+proceso.
+
+| Contraste | Pares usables | Coincidencia |
+|---|---:|---:|
+| B3: rep0 vs corpus publicado (dos jobs) | 181 | **0,884** |
+| Sondeo: rep0 de `rep2` vs rep0 de `rep3` (dos jobs) | 10 | **0,900** |
+| B3: intra-corpus (rep0 vs rep1, mismo job) | 170 | **1,000** |
+| Sondeo: intra-corpus (rep0 vs rep1, mismo job) | 11 | **1,000** |
+
+Los dos contrastes entre jobs coinciden en dirección **y** en magnitud
+(≈0,88–0,90); el sondeo no la cuantifica (9/10 tiene IC de Wilson
+[0,596; 0,982], compatible con hasta 4 desacuerdos).
+
+Con solo estos dos brazos la lectura parecía general. La Fase C (§9.11.4) **no
+la confirma ni la refuta**: en PhysioNet con `qwen2.5:7b` dos jobs coinciden en
+402/402 decisiones (veredicto `reproduced`), pero el modelo emite `normal` en
+**todas** las respuestas usables de las dos corporas, así que ese 1,000 no
+distingue determinismo de salida constante. Lo que se puede sostener hoy es:
+
+> El residuo entre jobs está **medido** en un solo brazo —`medgemma:4b` sobre
+> DREAMT `C3`, con **51,6 % de respuestas inválidas de formato**— y vale
+> 0,88–0,90 sobre pares usables, frente a 1,000 dentro del job. No está medido en
+> ningún brazo con salida limpia ni en ningún brazo con espacio de decisión
+> efectivo de más de una etiqueta. Es compatible con dos mecanismos —no
+> excluyentes—: no determinismo del motor entre procesos en ese régimen, o que
+> la **recuperación tolerante** lea distinto un JSON que se recortó de otra
+> manera. El estrato estricto de §9.11.4 (pares sin recuperación en ninguno de
+> los dos lados) es lo que permite separarlos.
+
+Es un límite del registro a registro, no del agregado: la cobertura y la
+accuracy de una pasada se reproducen (0,125 vs 0,155 de `cov1` en B3; en
+PhysioNet `acuerdo 1,000` y `sd1 0,001`). Mientras no se mida el brazo concreto,
+un corpus de una sola pasada se cita **con cobertura**. Se declara en
+[`conclusiones.md`](conclusiones.md) §9 (amenaza 1) y en
+[`experimentos.md`](experimentos.md) (limitación 9).
+
+#### 9.11.4 Fase C (jobs 16728/16729): el formato estable no prueba el determinismo
+
+**Generación** (job 16728, `--tag srv --repetitions 3`, `qwen2.5:7b`): 403
+registros × 3 semillas (42–44) = **1.209 llamadas**, `COMPLETED 0:0` en
+**48 min 58 s**, **0 inválidas, 0 abstenciones**, `run_provenance_srv_rep3.json`
+con Ollama 0.40.6 y digest `845dbda0…`. El ritmo real fue ≈2,4 s/llamada frente
+a los 1,5 s/llamada estimados en §9.3 (el corpus bueno duplica la estimación).
+
+**Análisis** (job 16729, 16 s, sin LLM):
+
+```
+[REP-EXT] physionet · modelo qwen2.5:7b · R=3 · semillas [42, 43, 44]
+grupo                           n  acuerdo    acc1    sd1   cov1  invál   inv  k(2pp)
+numeric|C0_eval               403    1.000   0.241  0.001  0.998  0.002     2       1
+[REP-EXT] desglose: decidida_estable 0.995 · formato 0.005 · sin_uso 0.000 · acuerdo exacto 0.998
+[REP-EXT] rep0 vs corpus publicado: 403 comparables · prompt idéntico  1.000 (403)
+  · mismo estado  0.998 · mismo estado+decisión  0.998 · misma decisión (usables)  1.000 (402)
+[REP-EXT] control intra-corpus (rep0 vs rep1, semillas distintas): 1.000 / 1.000 / 1.000 (403)
+[REP-EXT] procedencia: motor y configuración idénticos
+[REP-EXT] veredicto [reproduced]: la repetición 0 reproduce el corpus publicado
+```
+
+| Lectura | Dato |
+|---|---|
+| Varianza de la métrica agregada con una pasada | `acc1` 0,241 con `sd1` **0,001**; `k(2pp) = 1`: una pasada basta |
+| Reparto de ventanas | `decidida_estable` 0,995 (401) · `formato` 0,005 (2) · `sin_uso` 0 · `etiqueta_inestable` 0 |
+| Formato | **0,002** de inválidas (2 registros) frente a 0,334–0,496 de `medgemma`/`C3`: la **volatilidad del formato es del modelo**, no de la tarea |
+| Control entre jobs | `prompt idéntico` 1,000 (403) · `mismo estado` 0,998 · `decisión (usables)` **1,000 (402)** → `reproduced` |
+| Cierre | Acuerdo 1,000 sobre las 403 ventanas → **≥ 0,98**: brazo **cerrado con nota** |
+
+**Por qué ese 1,000 no zanja nada.** El modelo predice `normal` en **todas** las
+respuestas usables de las dos corporas: `acc1` 0,241 es la **prevalencia de
+`normal`** (97 de 403), que **no** es la clase mayoritaria (`other-rhythm`, 106),
+y `balanced` 0,250 es azar. Con una sola etiqueta emitida, el acuerdo
+entre jobs es alto **por construcción**: no hay dos decisiones que puedan
+discrepar. La Fase C establece dos cosas —el formato no es volátil con
+`qwen2.5:7b` y una pasada basta para la métrica agregada— y **no** establece que
+el motor reproduzca la decisión: para eso hace falta un brazo con más de una
+etiqueta en la salida, que es justo `medgemma`/`C3`.
+
+**Lo que se mide a continuación (estrato estricto, ya implementado).**
+`compare_with_base` publica ahora, además de `share_same_decision` (pares
+usables), tres campos nuevos:
+
+| Campo | Qué separa |
+|---|---|
+| `n_recovered_base` / `n_recovered_repetition` | cuántos pares usables de cada lado vienen de la recuperación tolerante |
+| `n_discordant_with_recovery` / `n_discordant` | cuántos de los desacuerdos tocan una respuesta recuperada |
+| `share_same_decision_strict` (`n_decision_compared_strict`) | acuerdo sobre pares usables **sin recuperación en ninguno de los dos lados** |
+
+y un veredicto nuevo, `format_parsing`, que se emite solo si el estrato estricto
+coincide al 1,000 con **≥ 10 pares limpios** y **todos** los desacuerdos tocan
+una respuesta recuperada. Lectura fijada antes de medir:
+
+| `decisión (usables)` | `share_same_decision_strict` | Lectura |
+|---|---|---|
+| < 1,000 | **1,000** | El residuo es del **formato y de su lectura**: la decisión reproduce cuando el JSON viene limpio (`format_parsing`) |
+| < 1,000 | < 1,000 | La decisión **sí** cambia entre jobs: se mantiene el límite de reproducibilidad del motor, sin atribuirlo al parseo |
+
+El brazo a re-analizar es B3 (`--base-rep 1`, 16 s, sin LLM); si el estrato
+estricto se queda con muy pocos pares limpios (la guarda exige 10), la lectura
+honesta es que el brazo **no permite separar** las dos causas y se cita con
+cobertura. El sondeo (`--base-rep 3`) sirve de segunda opinión pero tiene 10
+pares usables: no cuantifica nada.
 

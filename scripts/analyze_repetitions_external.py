@@ -455,8 +455,8 @@ def analyze_physionet(
 BaseKey = tuple[str, str, str]
 """``(representación, ventana, condición)``: la unidad de comparación."""
 
-BaseEntry = dict[str, str | None]
-"""Estado, decisión y huella del prompt de un registro publicado."""
+BaseEntry = dict[str, Any]
+"""Estado, decisión, huella del prompt y marca de recuperación del registro."""
 
 
 def prompt_fingerprint(prompt: Any) -> str | None:
@@ -473,13 +473,21 @@ def prompt_fingerprint(prompt: Any) -> str | None:
 
 
 def _base_entry(row: Mapping[str, Any]) -> BaseEntry:
-    """Resumen comparable de un registro publicado."""
+    """Resumen comparable de un registro publicado.
+
+    ``recovered`` distingue una decisión **leída tal cual** del JSON de una
+    respuesta que necesitó la recuperación tolerante. En el contraste entre
+    corporas esa diferencia importa: la recuperación depende del texto crudo,
+    así que un desacuerdo entre dos jobs puede venir del recorte del formato y
+    no de la decisión.
+    """
     status = row.get("status")
     decision = row.get("decision")
     return {
         "status": None if status is None else str(status),
         "decision": None if decision is None else str(decision),
         "prompt_sha256": prompt_fingerprint(row.get("prompt")),
+        "recovered": bool(row.get("recovered")),
     }
 
 
@@ -596,6 +604,11 @@ def compare_with_base(
     - ``share_same_output``: ¿coinciden estado **y** decisión registro a registro?
     - ``share_same_decision``: **solo** sobre registros usables en las dos
       corporas; ``share_same_decision_incl_invalid`` conserva la lectura antigua.
+    - ``share_same_decision_strict``: solo sobre pares usables **sin
+      recuperación** en ninguno de los dos lados. Separa «la decisión cambió» de
+      «el formato se recortó de otra manera y la recuperación leyó otra cosa»:
+      cuando la tasa de inválidas es alta (``medgemma`` en `C3`), la mayoría de
+      los pares usables vienen de la recuperación.
     - ``cross_repetition``: acuerdo entre dos repeticiones del **mismo** corpus
       (semillas distintas). Es el control que separa «el motor no es
       determinista» de «las dos corporas no son la misma entrada»: si dentro del
@@ -607,6 +620,9 @@ def compare_with_base(
         return {"available": False}
     same_status = same_decision_raw = same_decision_usable = compared = 0
     same_output = decision_compared = prompt_compared = same_prompt = 0
+    same_decision_strict = strict_compared = 0
+    discordant = discordant_recovered = 0
+    recovered_base = recovered_repetition = 0
     examples: list[dict[str, Any]] = []
     for row in records:
         if int(row.get("repetition", 0) or 0) != int(repetition):
@@ -624,6 +640,12 @@ def compare_with_base(
         decision = None if row.get("decision") is None else str(row.get("decision"))
         base_status = base.get("status")
         base_decision = base.get("decision")
+        left_recovered = bool(row.get("recovered"))
+        right_recovered = bool(base.get("recovered"))
+        if left_recovered:
+            recovered_repetition += 1
+        if right_recovered:
+            recovered_base += 1
         if status == base_status:
             same_status += 1
         if (status, decision) == (base_status, base_decision):
@@ -637,6 +659,14 @@ def compare_with_base(
             decision_compared += 1
             if same_raw:
                 same_decision_usable += 1
+            else:
+                discordant += 1
+                if left_recovered or right_recovered:
+                    discordant_recovered += 1
+            if not left_recovered and not right_recovered:
+                strict_compared += 1
+                if same_raw:
+                    same_decision_strict += 1
         fingerprint = prompt_fingerprint(row.get("prompt"))
         base_fingerprint = base.get("prompt_sha256")
         prompt_same: bool | None = None
@@ -666,12 +696,21 @@ def compare_with_base(
         "n_same_decision": same_decision_usable,
         "n_same_decision_incl_invalid": same_decision_raw,
         "n_decision_compared": decision_compared,
+        "n_same_decision_strict": same_decision_strict,
+        "n_decision_compared_strict": strict_compared,
+        "n_discordant": discordant,
+        "n_discordant_with_recovery": discordant_recovered,
+        "n_recovered_base": recovered_base,
+        "n_recovered_repetition": recovered_repetition,
         "n_prompt_compared": prompt_compared,
         "n_same_prompt": same_prompt,
         "share_same_status": same_status / compared if compared else None,
         "share_same_output": same_output / compared if compared else None,
         "share_same_decision": (
             same_decision_usable / decision_compared if decision_compared else None
+        ),
+        "share_same_decision_strict": (
+            same_decision_strict / strict_compared if strict_compared else None
         ),
         "share_same_decision_incl_invalid": (
             same_decision_raw / compared if compared else None
@@ -828,6 +867,11 @@ def reproducibility_verdict(comparison: Mapping[str, Any]) -> dict[str, str]:
     - ``systematic``: dentro del corpus dos semillas coinciden (también en el
       formato) y con el corpus publicado no. Lo que cambió está fuera de la
       muestra: motor, nodo o parámetros de generación.
+    - ``format_parsing``: los desacuerdos entre corporas aparecen **solo** en
+      pares donde una de las dos respuestas necesitó la recuperación tolerante, y
+      sobre los pares limpios la decisión coincide. La decisión reproduce; lo que
+      cambia es el recorte del formato y, con él, lo que la recuperación lee.
+      Exige al menos 10 pares limpios para no concluirlo de la nada.
     - ``format_volatile``: la decisión es estable cuando hay respuesta usable,
       pero *haberla* es aleatorio. La pasada única no es reproducible en formato;
       el brazo se lee con cobertura, no con una sola accuracy.
@@ -863,6 +907,26 @@ def reproducibility_verdict(comparison: Mapping[str, Any]) -> dict[str, str]:
             "message": (
                 "estable dentro del corpus (semillas distintas) e inestable "
                 "entre corporas: cambio sistemático del entorno, no muestreo"
+            ),
+        }
+    strict_share = comparison.get("share_same_decision_strict")
+    strict_n = int(comparison.get("n_decision_compared_strict") or 0)
+    discordant = int(comparison.get("n_discordant") or 0)
+    discordant_recovered = int(comparison.get("n_discordant_with_recovery") or 0)
+    if (
+        strict_share is not None
+        and strict_share >= 0.999
+        and strict_n >= 10
+        and discordant > 0
+        and discordant_recovered == discordant
+    ):
+        return {
+            "code": "format_parsing",
+            "message": (
+                "la decisión reproduce sobre los pares limpios "
+                f"({strict_n}): todos los desacuerdos vienen de respuestas que "
+                "necesitaron recuperación, así que el residuo es del formato y "
+                "de su lectura, no de la decisión"
             ),
         }
     if (
@@ -1045,6 +1109,14 @@ def print_report(report: Mapping[str, Any]) -> None:
             f"{format_metric(base.get('share_same_decision'), 6)} "
             f"({base.get('n_decision_compared')})"
         )
+        strict_n = base.get("n_decision_compared_strict")
+        if strict_n is not None:
+            print(
+                "[REP-EXT] pares sin recuperación: "
+                f"{format_metric(base.get('share_same_decision_strict'), 6)} "
+                f"({strict_n}) · desacuerdos que tocan una respuesta recuperada "
+                f"{base.get('n_discordant_with_recovery')}/{base.get('n_discordant')}"
+            )
         cross = base.get("cross_repetition") or {}
         if cross.get("available"):
             print(

@@ -577,9 +577,8 @@ prompt se construye una vez por registro, la reanudación se indexa por
 con el corpus de una pasada (con `R = 1` las rutas son las de siempre).
 
 ```bash
-# 403 registros x 3 repeticiones = 1.209 llamadas (desde la base: 806 nuevas)
-python main.py --proc GENERATE --experiment physionet --subject PHYSIONET2017 \
-  --per-class 150 --model qwen2.5:7b --tag srv --repetitions 3
+# 403 registros × 3 repeticiones = 1.209 llamadas (desde la base: 806 nuevas)
+python main.py --proc GENERATE --experiment physionet --subject PHYSIONET2017 --per-class 150 --model qwen2.5:7b --tag srv --repetitions 3
 
 # Análisis: acuerdo modal, confianza, convergencia y k implícito (sin LLM)
 python main.py --proc EVALUATE --experiment physionet --tag srv --subject PHYSIONET2017 --repetitions 3
@@ -591,3 +590,34 @@ tarea no entiende de réplicas y contaría cada registro `R` veces, así que el
 despachador lo enruta aparte cuando `R > 1`. Diseño y criterio de parada
 (acuerdo modal ≥ 0,98 cierra el brazo) en
 [`repetitions.md`](repetitions.md) §3 y §9.6.
+
+**Medido en el servidor (jobs 16728 y 16729, 2026-11-28).** Generación: 1.209
+llamadas (403 × 3, semillas 42–44), `COMPLETED 0:0` en **48 min 58 s**, **0
+inválidas y 0 abstenciones**; `run_provenance_srv_rep3.json` registra Ollama
+0.40.6 y el digest del modelo. Análisis (16 s, sin LLM):
+
+| Lectura | Valor |
+|---|---|
+| `acuerdo` modal | **1,000** sobre las 403 ventanas (`decidida_estable` 0,995; `formato` 0,005; `sin_uso` 0) |
+| `acc1` / `sd1` | 0,241 / **0,001**; `k(2pp) = 1` → una pasada basta para el agregado |
+| `cov1` / `invál` | 0,998 / **0,002** (2 registros) |
+| Rep 0 vs corpus `srv` publicado (otro job) | prompt idéntico **1,000** (403) · mismo estado 0,998 · misma decisión (usables) **1,000** (402) |
+| Control intra-corpus (rep0 vs rep1) | 1,000 / 1,000 / 1,000 (403) |
+| Procedencia | motor y configuración idénticos |
+| Veredicto | **`reproduced`**: la repetición 0 reproduce el corpus publicado |
+
+Brazo **cerrado con nota** (acuerdo ≥ 0,98). Dos matices que sí importan:
+
+1. **El 1,000 no prueba el determinismo del motor.** El modelo predice `normal`
+   en las **402** respuestas usables de las dos corporas: `acc1` 0,241 es la
+   **prevalencia de `normal`** (97 de 403), que no es la clase mayoritaria
+   (`other-rhythm`, 106), y `balanced` 0,250 es azar. Con una sola
+   etiqueta emitida, el acuerdo entre jobs es alto por construcción. Lo que sí
+   queda establecido es que **el formato no es volátil aquí** (0,002 de inválidas
+   frente a 0,334–0,496 de `medgemma` en DREAMT `C3`): la volatilidad del formato
+   es del **modelo**, no de la tarea. El estrato estricto del analizador
+   (`share_same_decision_strict`, §9.11.4 de [`repetitions.md`](repetitions.md))
+   es el instrumento que separa «cambió la decisión» de «cambió el parseo» donde
+   el formato **sí** falla.
+2. **El coste real duplica la estimación**: ≈2,4 s/llamada frente a los 1,5
+   s/llamada presupuestados en `repetitions.md` §9.3.

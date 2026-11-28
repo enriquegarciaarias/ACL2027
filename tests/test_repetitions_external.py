@@ -848,6 +848,130 @@ def test_compare_with_base_without_base_corpus_is_declared_not_guessed():
     assert reps.compare_with_base([], None) == {"available": False}
 
 
+def _strict_arm(n_clean: int = 12, recovered_discordant: bool = True):
+    """Corpus mínimo con pares limpios y uno que necesita recuperación.
+
+    Reproduce la forma de B3: el formato falla al azar, así que la mayoría de los
+    pares usables vienen de la recuperación tolerante.
+    """
+    condition = "C3_absent_hrv"
+    base: dict = {}
+    records: list[dict] = []
+    for index in range(n_clean):
+        key = ("numeric", f"w{index}", condition)
+        base[key] = {
+            "status": "valid_response",
+            "decision": "n2",
+            "prompt_sha256": None,
+            "recovered": False,
+        }
+        records.append(
+            {
+                "representation": "numeric",
+                "window_id_opaque": f"w{index}",
+                "condition_id": condition,
+                "repetition": 0,
+                "status": "valid_response",
+                "decision": "n2",
+                "recovered": False,
+            }
+        )
+    # El par que discrepa: la respuesta de la repetición 0 se recuperó de un
+    # formato inválido y por eso la decisión leída no es la del corpus publicado.
+    key = ("numeric", "w_rec", condition)
+    base[key] = {
+        "status": "valid_response",
+        "decision": "n2",
+        "prompt_sha256": None,
+        "recovered": False,
+    }
+    for repetition in (0, 1):
+        records.append(
+            {
+                "representation": "numeric",
+                "window_id_opaque": "w_rec",
+                "condition_id": condition,
+                "repetition": repetition,
+                "status": "valid_response" if recovered_discordant else "invalid_output",
+                "decision": "wake" if recovered_discordant else None,
+                "recovered": recovered_discordant,
+            }
+        )
+    # El control intra-corpus necesita que el formato varíe entre semillas.
+    for index in range(0, n_clean, 2):
+        records.append(
+            {
+                "representation": "numeric",
+                "window_id_opaque": f"w{index}",
+                "condition_id": condition,
+                "repetition": 1,
+                "status": "invalid_output",
+                "decision": None,
+                "recovered": False,
+            }
+        )
+    for index in range(1, n_clean, 2):
+        records.append(
+            {
+                "representation": "numeric",
+                "window_id_opaque": f"w{index}",
+                "condition_id": condition,
+                "repetition": 1,
+                "status": "valid_response",
+                "decision": "n2",
+                "recovered": False,
+            }
+        )
+    return records, base
+
+
+def test_compare_with_base_separates_recovered_pairs():
+    """Un desacuerdo que pasa por la recuperación no es un cambio de decisión.
+
+    En `medgemma`/`C3` el 51,6 % de las respuestas son inválidas de formato: si
+    todos los desacuerdos entre corporas caen en pares recuperados y los pares
+    limpios coinciden, lo que no se reproduce es el recorte del JSON, no la
+    decisión. El estrato estricto es lo que permite afirmarlo.
+    """
+    records, base = _strict_arm()
+
+    comparison = reps.compare_with_base(records, base, repetition=0)
+
+    assert comparison["n_decision_compared"] == 13
+    assert comparison["n_discordant"] == 1
+    assert comparison["n_discordant_with_recovery"] == 1
+    assert comparison["n_decision_compared_strict"] == 12
+    assert comparison["share_same_decision_strict"] == pytest.approx(1.0)
+    assert comparison["share_same_decision"] == pytest.approx(12 / 13)
+    assert comparison["verdict"]["code"] == "format_parsing"
+
+
+def test_strict_stratum_does_not_excuse_a_clean_disagreement():
+    """Si el desacuerdo es limpio, el estrato estricto lo delata: no se excusa."""
+    records, base = _strict_arm()
+    for row in records:
+        if row["window_id_opaque"] == "w3" and row["repetition"] == 0:
+            row["decision"] = "wake"
+
+    comparison = reps.compare_with_base(records, base, repetition=0)
+
+    assert comparison["n_discordant"] == 2
+    assert comparison["n_discordant_with_recovery"] == 1
+    assert comparison["share_same_decision_strict"] == pytest.approx(11 / 12)
+    assert comparison["verdict"]["code"] != "format_parsing"
+
+
+def test_strict_verdict_requires_enough_clean_pairs():
+    """Con pocos pares limpios no se concluye reproducibilidad (guarda de n)."""
+    records, base = _strict_arm(n_clean=4)
+
+    comparison = reps.compare_with_base(records, base, repetition=0)
+
+    assert comparison["n_decision_compared_strict"] == 4
+    assert comparison["share_same_decision_strict"] == pytest.approx(1.0)
+    assert comparison["verdict"]["code"] != "format_parsing"
+
+
 def test_a_format_failure_is_not_decision_instability():
     """Regresión de B3: 53 ventanas sin respuesta no hunden el acuerdo.
 

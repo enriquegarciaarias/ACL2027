@@ -621,16 +621,19 @@ def test_outcome_breakdown_counts_an_invalid_as_an_outcome():
 def test_compare_with_base_flags_changed_records(tmp_path):
     """La repetición 0 comparte semilla con el corpus publicado: debe reproducirlo."""
     base = {
-        ("w1", "C3_absent_hrv"): ("valid_response", "n2"),
-        ("w2", "C3_absent_hrv"): ("valid_response", "wake"),
+        ("numeric", "w1", "C3_absent_hrv"): ("valid_response", "n2"),
+        ("numeric", "w2", "C3_absent_hrv"): ("valid_response", "wake"),
     }
     records = [
-        {"window_id_opaque": "w1", "condition_id": "C3_absent_hrv", "repetition": 0,
+        {"representation": "numeric", "window_id_opaque": "w1",
+         "condition_id": "C3_absent_hrv", "repetition": 0,
          "status": "valid_response", "decision": "n2"},
-        {"window_id_opaque": "w2", "condition_id": "C3_absent_hrv", "repetition": 0,
+        {"representation": "numeric", "window_id_opaque": "w2",
+         "condition_id": "C3_absent_hrv", "repetition": 0,
          "status": "invalid_output", "decision": "None"},
         # Otra repetición no entra en la comparación.
-        {"window_id_opaque": "w2", "condition_id": "C3_absent_hrv", "repetition": 1,
+        {"representation": "numeric", "window_id_opaque": "w2",
+         "condition_id": "C3_absent_hrv", "repetition": 1,
          "status": "valid_response", "decision": "wake"},
     ]
 
@@ -640,6 +643,39 @@ def test_compare_with_base_flags_changed_records(tmp_path):
     assert comparison["n_same_decision"] == 1
     assert comparison["share_same_status"] == pytest.approx(0.5)
     assert comparison["examples"][0]["window_id_opaque"] == "w2"
+
+
+def test_base_index_keeps_numeric_and_text_rows_apart(tmp_path):
+    """Regresión: el fichero textual no debe sobrescribir al numérico.
+
+    DREAMT guarda las dos vistas en ficheros distintos (``S008.numeric.jsonl`` y
+    ``S008.text.jsonl``) con el **mismo** ``window_id_opaque`` y la misma
+    condición. Con una clave sin representación, el índice se quedaba con la
+    última leída (texto) y el contraste de la rep 0 comparaba la vista numérica
+    contra la textual: publicaba ~35 % de coincidencia en un corpus que debería
+    reproducirse registro a registro.
+    """
+    base_dir = tmp_path / "responses" / (reps.model_slug("medgemma:4b") or "")
+    base_dir.mkdir(parents=True)
+    for representation, decision in (("numeric", "n2"), ("text", "wake")):
+        rows = [
+            {
+                "representation": representation,
+                "window_id_opaque": "w1",
+                "condition_id": "C3_absent_hrv",
+                "status": "valid_response",
+                "decision": decision,
+            }
+        ]
+        path = base_dir / f"S008.{representation}.jsonl"
+        path.write_text(
+            "\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8"
+        )
+
+    index = reps.dreamt_base_index(tmp_path, "medgemma:4b")
+
+    assert index[("numeric", "w1", "C3_absent_hrv")] == ("valid_response", "n2")
+    assert index[("text", "w1", "C3_absent_hrv")] == ("valid_response", "wake")
 
 
 def test_compare_with_base_without_base_corpus_is_declared_not_guessed():

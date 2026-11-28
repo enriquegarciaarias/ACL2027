@@ -1117,8 +1117,11 @@ tres runners (WESAD, DREAMT y PhysioNet) con el mismo diseño —prompt una vez,
 semillas `--seed + r`, reanudación por `(ventana/registro, condición, rep)`,
 salida aislada `_rep{R}`, guardia de motor y procedencia— y los tres comparten
 la estadística de `sources/phase3/repetition_stats.py`; DREAMT y PhysioNet se
-analizan con `scripts/analyze_repetitions_external.py`. Los brazos B1–B3 y C
-(≈9.300 llamadas) están planificados pero **no ejecutados**.
+analizan con `scripts/analyze_repetitions_external.py`. Los brazos **B1, B2 y B3
+están ejecutados y cerrados con nota** (acuerdo modal 0,988, 1,000 y 0,987 —
+todos ≥ 0,98 sobre las ventanas que responden; en B3 la varianza es del
+**formato**, con 0 cambios de etiqueta) y la **Fase C** (PhysioNet) sigue
+pendiente. Detalle en [`repetitions.md`](repetitions.md) §9.7 y §9.10.
 
 ---
 
@@ -1396,8 +1399,9 @@ corrección cara —recalcular E1 con referencia de desarrollo— **no** se ejec
    C5 (30 ventanas, R=20) y para el 14b en C0/C5 (10 ventanas, R=5). El corpus
    principal sigue siendo de una sola semilla; la extrapolación a 424 ventanas
    es del orden de ±1 pp, no medida directamente. El mecanismo de repeticiones
-   ya existe para DREAMT y PhysioNet (2026-11-28), pero sus brazos (B1–B3 y C de
-   [`repetitions.md`](repetitions.md) §9.3) **no se han ejecutado**.
+   ya existe para DREAMT y PhysioNet (2026-11-28); **B1, B2 y B3 están ejecutados
+   y cerrados con nota** (acuerdo 0,988 / 1,000 / 0,987 ≥ 0,98), y la Fase C
+   (PhysioNet) sigue pendiente de lanzar.
 3. **Etiquetas de WESAD y de PhysioNet** provienen de un único protocolo/experto;
    `amusement` es fisiológicamente casi idéntica a `baseline` (AUROC 0,621).
 4. **Umbral SCR** (0,05 µS) calibrado empíricamente sobre S3, no con literatura ni

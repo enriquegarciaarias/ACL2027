@@ -467,29 +467,34 @@ el acuerdo modal sale ≥ 0,98 en la ampliación, el brazo se cierra con una not
   1.440 llamadas en 12 min 49 s, **0 inválidas**; acuerdo modal **1,000**,
   `cov1` **0,000** (abstención 1,000, como la publicada) → brazo cerrado con
   nota. Detalle en §9.7.
-- [x] **B3 generado y analizado** (jobs 16720 y 16721, 2026-11-28):
+- [x] **B3 generado y analizado** (jobs 16720 y 16722, 2026-11-28):
   `medgemma:4b` numérico `C3_absent_hrv`, R=3, **1.440 llamadas en 1 h 36**,
   **743 inválidas (51,6 %)**, 262 recuperadas con `--recovery`. El acuerdo
-  impreso (0,890) era un artefacto de promediar las ventanas sin respuesta como
-  acuerdo 0: **entre las 427 ventanas que responden el acuerdo es 1,000** →
-  brazo **cerrado con nota**. Lo que fluctúa es la existencia de la respuesta
-  (53 ventanas nunca responden; 322 fallos de una sola repetición). Detalle en
-  §9.9 y §9.10.
+  impreso primero (0,890) era un artefacto de promediar las ventanas sin
+  respuesta como acuerdo 0; con el analizador corregido el brazo da
+  **acuerdo 0,987** sobre las 433 ventanas que responden, **0 cambios de
+  etiqueta** y 14 ventanas que oscilan entre decidir y abstenerse →
+  **cerrado con nota** (0,987 ≥ 0,98). Desglose: 59 decidida estable, 122
+  abstención estable, 14 decide↔abstiene, 238 con fallo de formato parcial y 47
+  nunca responden. Detalle en §9.9, §9.10 y §9.10.1.
   (El primer intento, job 16719, abortó en la guardia de motor porque la
   procedencia de DREAMT era un fichero por cohorte: ver §9.8.)
 - [ ] Fase C (PhysioNet, `--tag srv --repetitions 3`) ejecutada en el servidor.
 
 - [x] Control de reproducibilidad rep 0 ↔ corpus publicado, dentro del
   analizador (`base_comparison`): compara `(estado, decisión)` registro a
-  registro con la misma semilla.
-- [ ] Repetir B3 con R mayor **solo si** se decide escalar la inestabilidad de
-  `medgemma`/`C3` (acuerdo 0,890); el resto de brazos B está cerrado.
+  registro con la misma semilla. **La primera lectura (0,356 / 0,329) era un
+  bug de la clave** (faltaba la representación: el fichero textual tapaba al
+  numérico), corregido el 2026-11-28; hay que re-ejecutar el análisis para
+  leerlo. Ver §9.11.
+- [ ] Repetir B3 con R mayor: **no**, cerrado con nota (acuerdo 0,987, 0
+  etiquetas inestables; el límite es la tasa de formato, no el muestreo).
 
 ### 9.5 Qué NO se puede afirmar con el plan actual
 
-- La varianza de la **representación textual** en WESAD (no auditada) ni la de
-  DREAMT/PhysioNet (el mecanismo está implementado, pero no hay corpus de
-  repeticiones todavía).
+- La varianza de la **representación textual** en WESAD (no auditada). En DREAMT
+  están cerrados los tres brazos B (B1 numérico, B2 texto y B3 `medgemma`); en
+  PhysioNet está el mecanismo listo pero la Fase C aún no se ha ejecutado.
 - La tasa de inestabilidad con precisión: A1 la mejora (6 sujetos, 60 ventanas
   aprox.), pero el n efectivo sigue siendo de sujetos, no de ventanas.
 - Nada de un brazo ejecutado con otro motor: la guardia impide reanudar, y el
@@ -697,50 +702,83 @@ numeric|C3_absent_hrv   480    0.890   0.440  0.004  0.155  0.334   481       1
 
 `recuperación: activa (sleep4), 262 inválidas recuperadas`.
 
-#### La aritmética decide la lectura antes que el acuerdo
+#### La aritmética acota el producto, no cada factor
 
 `acuerdo = 0,890` **no puede** ser inestabilidad de decisión, y la cota lo
 demuestra sin necesidad de mirar las respuestas:
 
 - `mean_modal_share` se promediaba sobre las **480** ventanas, puntuando **0,0**
   a una ventana sin ninguna repetición usable.
-- Si `u` ventanas nunca responden, el máximo alcanzable es `(480 − u)/480`.
-  `0,890 → 480 × 0,110 = 52,8`, así que `u ≈ 53` y el acuerdo de las **427
-  restantes tiene que ser exactamente 1,000**.
+- Si `u` ventanas nunca responden y `a` es el acuerdo de las restantes, el valor
+  publicado es `(480 − u) · a / 480`. Con `0,890` hay infinitas parejas
+  compatibles: `u = 53, a = 1,000` (la primera lectura), `u = 47, a = 0,987`
+  (la medida, §9.10.1), etc.
+- Lo que la aritmética **sí** fija es que `u` es del orden del 10-11 % y que `a`
+  no puede bajar de ≈0,95: el déficit es mayoritariamente de formato.
 
-Es decir: **todas las ventanas que respondieron dieron la misma decisión en
-todas sus repeticiones usables**; el déficit es de formato, no de criterio. Se
-verificó reconstruyendo la forma del brazo (53 ventanas 3/3 inválidas + 427
-consistentes de 3 repeticiones): acuerdo sobre respondidas **1,000**, sobre las
-480 **0,890** — el mismo número impreso, al milésimo.
+La primera lectura concreta (`u ≈ 53`, `a = 1,000`) era una **hipótesis**
+sencilla, no el único valor posible; se comprobó reconstruyendo la forma del
+brazo (53 ventanas 3/3 inválidas + 427 consistentes): daba el mismo 0,890 al
+milésimo. La medición posterior la corrigió en los dos factores sin cambiar la
+conclusión.
+
+#### 9.10.1 Medido (job 16722): 47 ventanas sin respuesta y acuerdo 0,987
+
+Con el analizador corregido (acuerdo solo sobre ventanas que responden) y
+`--recovery`, el mismo corpus de B3 da:
+
+```
+numeric|C3_absent_hrv   480    0.987   0.440  0.004  0.155  0.334   481       1
+desglose: decidida_estable 0.123 · abstencion_estable 0.254 ·
+          decide_abstiene 0.029 · etiqueta_inestable 0.000 ·
+          formato 0.496 · sin_uso 0.098 · acuerdo exacto 0.824
+```
+
+| Categoría | Fracción | Ventanas | Lectura |
+|---|---:|---:|---|
+| `decidida_estable` | 0,123 | 59 | decide lo mismo en las 3 semillas |
+| `abstencion_estable` | 0,254 | 122 | se abstiene en las 3 |
+| `decide_abstiene` | 0,029 | **14** | **la única variación**: decide en unas semillas y se abstiene en otras |
+| `etiqueta_inestable` | 0,000 | **0** | nunca cambia de clase |
+| `formato` | 0,496 | 238 | responde al menos una vez y falla alguna otra |
+| `sin_uso` | 0,098 | **47** | ninguna de las 3 respuestas es utilizable |
+
+- `0,902 × 0,987 = 0,890`: el número viejo es exactamente el producto del
+  acuerdo real por la fracción de ventanas que respondieron.
+- **Cero cambios de etiqueta.** Lo que oscila son 14 ventanas en la frontera
+  decidir ↔ abstenerse, no el juicio sobre la evidencia.
+- `acuerdo exacto 0,824` cuenta la inválida como resultado: mide «cuántas veces
+  las tres réplicas escribieron lo mismo», no estabilidad de decisión. Es la
+  cifra que se leería si el formato fuera parte de la respuesta; se publica al
+  lado para no confundirlas.
 
 #### Dónde están los 481 inválidos irrecuperables
 
 | Componente | Registros | Ventanas |
 |---|---:|---:|
-| Ventanas que nunca responden (3/3 inválidas) | 159 | **53** (11,0 %) |
-| Fallos de formato de **una** repetición, dispersos | 322 | ~0,75 por ventana de las 427 |
+| Ventanas que nunca responden (3/3 inválidas) | 141 | **47** (9,8 %) |
+| Fallos de formato de **una** repetición, dispersos | 340 | ~0,79 por ventana de las 433 que responden |
 | Total | **481** | — |
 
-Por pasada eso da `53 + 322/3 ≈ 160` ventanas sin decisión ni abstención, que es
-exactamente el `invál` 0,334 × 480 = 160 que imprime la tabla. La coherencia
-entre las tres cifras (481 registros, 160 ventanas por pasada, 53 ventanas
-siempre vacías) cierra el diagnóstico.
+Por pasada eso da `47 + 340/3 ≈ 160` ventanas sin decisión ni abstención, que es
+exactamente el `invál` 0,334 × 480 = 160 que imprime la tabla.
 
 #### Consecuencias
 
-1. **El criterio de parada se cumple** una vez medido donde corresponde: el
-   acuerdo **entre ventanas que responden** es 1,000 → B3 se cierra con nota,
-   como B1 y B2. `sd1` 0,004 ya apuntaba ahí.
+1. **El criterio de parada se cumple** una vez medido donde corresponde: acuerdo
+   **0,987 ≥ 0,98** → B3 se cierra con nota, como B1 (0,988) y B2 (1,000).
+   `sd1` 0,004 ya apuntaba ahí.
 2. Lo que **sí** fluctúa es la **existencia** de la respuesta: ~1 de cada 4
    respuestas de una ventana que responde es inválida en una semilla dada, y el
-   11 % de las ventanas no produce ninguna en las tres. Eso mueve la cobertura
+   9,8 % de las ventanas no produce ninguna en las tres. Eso mueve la cobertura
    entre semillas (abstención **0,511** de media frente a **0,565** publicada;
-   `invál` **0,334** frente a **0,279**) y no lo arregla repetir: las 53
+   `invál` **0,334** frente a **0,279**) y no lo arregla repetir: las 47
    ventanas siempre vacías son estructurales.
 3. Cobertura (0,155 vs 0,156) y accuracy sobre decididas (0,440 vs ≈0,43)
    reproducen la celda publicada; lo que se desplaza es el reparto
    abstención ↔ inválidas, que es precisamente la parte sensible al formato.
+4. El brazo **no se escala**: `R = 3` basta para una cifra agregada (§4) y el
+   límite no es el muestreo sino la tasa de formato de `medgemma` en esta celda.
 
 #### Corregido en el analizador
 
@@ -784,4 +822,34 @@ sistemática aquí invalida la comparación entre pasadas) y, en B3, cerrar la
 pregunta de las ~26 ventanas que cambian de lado entre abstención e inválida
 (134 ventanas perdidas por formato en la pasada publicada frente a 160 de media
 en las tres semillas).
+
+#### La clave necesita la representación (bug corregido el 2026-11-28)
+
+El primer uso real del control (job 16722, B3) devolvió `mismo estado 0,356` y
+`misma decisión 0,329` sobre 480 comparables. Con la misma semilla, el mismo
+motor y el mismo `model_digest`, una coincidencia del 35 % no es ruido de
+muestreo: es un cruce de datos.
+
+Causa: el índice del corpus publicado se construía con
+`(window_id_opaque, condition_id)`. En DREAMT las dos vistas se guardan en
+ficheros distintos (`S008.numeric.jsonl`, `S008.text.jsonl`) **con el mismo
+`window_id_opaque` y la misma condición**, y el índice se recorre en orden
+alfabético: `text` sobrescribía a `numeric`. El contraste comparaba entonces una
+fila numérica contra su gemela textual.
+
+- **Arreglo**: la clave es `(representación, ventana, condición)` en
+  `dreamt_base_index`, `physionet_base_index` y `compare_with_base`; los
+  ejemplos de discrepancia publican también la representación.
+- **Comprobación en local**: con el corpus de `scale` (5.760 filas), la clave
+  corregida da **5.760/5.760** idénticas al contrastarlo consigo mismo, y el
+  índice **colapsa de 5.760 a 2.880 entradas** si se quita la representación —
+  es decir, la mitad de las filas quedaba tapada.
+- Las cifras de `mismo estado`/`misma decisión` **publicadas antes del arreglo
+  no valen**: hay que re-ejecutar el `EVALUATE` (16 s, sin LLM) para leer el
+  control de verdad.
+
+Lo que quede tras el arreglo ya mide otra cosa: si la rep 0 no reproduce el
+registro a registro el corpus publicado, hay no determinismo del motor con
+semilla fija (prompt caching, lotes distintos) y hay que declararlo antes de
+citar cualquier brazo de repeticiones.
 

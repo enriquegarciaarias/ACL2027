@@ -414,17 +414,30 @@ def analyze_physionet(
     )
 
 
+BaseKey = tuple[str, str, str]
+
+
 def dreamt_base_index(
     output_dir: Path, model: str
-) -> dict[tuple[str, str], tuple[str, str]] | None:
-    """``(ventana, condición) → (estado, decisión)`` del corpus publicado."""
+) -> dict[BaseKey, tuple[str, str]] | None:
+    """``(representación, ventana, condición) → (estado, decisión)`` publicado.
+
+    La representación **es parte de la clave**: el corpus de DREAMT guarda las
+    vistas numérica y textual en ficheros distintos (``S008.numeric.jsonl`` y
+    ``S008.text.jsonl``) pero con el mismo ``window_id_opaque`` y la misma
+    condición. Sin ella, el último fichero leído en orden alfabético (``text``)
+    sobrescribía al primero (``numeric``) y el contraste de la repetición 0
+    comparaba una vista numérica con una textual: daba ~35 % de coincidencia en
+    un corpus que debería reproducirse registro a registro.
+    """
     base_dir = output_dir / "responses" / (model_slug(model) or "")
     if not base_dir.is_dir():
         return None
-    index: dict[tuple[str, str], tuple[str, str]] = {}
+    index: dict[BaseKey, tuple[str, str]] = {}
     for path in sorted(base_dir.glob("*.jsonl")):
         for row in read_jsonl(path):
             key = (
+                str(row.get("representation") or "numeric"),
                 str(row.get("window_id_opaque") or row.get("window_id") or ""),
                 str(row.get("condition_id") or ""),
             )
@@ -432,13 +445,17 @@ def dreamt_base_index(
     return index
 
 
-def physionet_base_index(output_dir: Path, tag: str | None) -> dict[tuple[str, str], tuple[str, str]] | None:
+def physionet_base_index(output_dir: Path, tag: str | None) -> dict[BaseKey, tuple[str, str]] | None:
     """Igual que :func:`dreamt_base_index` para el corpus de una pasada."""
     path = physionet_paths(output_dir, tag, 1)[0]
     if not path.is_file():
         return None
     return {
-        (str(row.get("record_id") or ""), str(row.get("condition_id") or PHYSIONET_CONDITION)): (
+        (
+            str(row.get("representation") or "numeric"),
+            str(row.get("record_id") or ""),
+            str(row.get("condition_id") or PHYSIONET_CONDITION),
+        ): (
             str(row.get("status")),
             str(row.get("decision")),
         )
@@ -448,7 +465,7 @@ def physionet_base_index(output_dir: Path, tag: str | None) -> dict[tuple[str, s
 
 def compare_with_base(
     records: Sequence[Mapping[str, Any]],
-    base_index: Mapping[tuple[str, str], tuple[str, str]] | None,
+    base_index: Mapping[BaseKey, tuple[str, str]] | None,
     repetition: int = 0,
 ) -> dict[str, Any]:
     """Contrasta una repetición concreta con el corpus de una pasada.
@@ -458,6 +475,10 @@ def compare_with_base(
     cambió (motor, prompt, estandarización) y las cifras de la pasada única y las
     de repeticiones no son comparables. Se compara ``(estado, decisión)``, que es
     lo que distingue «falló el formato» de «cambió la respuesta».
+
+    La clave incluye la **representación**: en DREAMT el mismo estímulo produce
+    una fila numérica y otra textual con el mismo ``window_id_opaque``, así que
+    sin ella el contraste cruzaba vistas distintas.
     """
     if not base_index:
         return {"available": False}
@@ -467,6 +488,7 @@ def compare_with_base(
         if int(row.get("repetition", 0) or 0) != int(repetition):
             continue
         key = (
+            str(row.get("representation") or "numeric"),
             str(row.get("window_id_opaque") or row.get("record_id") or ""),
             str(row.get("condition_id") or ""),
         )
@@ -483,8 +505,9 @@ def compare_with_base(
         if (status, decision) != base and len(examples) < 3:
             examples.append(
                 {
-                    "window_id_opaque": key[0],
-                    "condition_id": key[1],
+                    "representation": key[0],
+                    "window_id_opaque": key[1],
+                    "condition_id": key[2],
                     "base": {"status": base[0], "decision": base[1]},
                     "repetition": {"status": status, "decision": decision},
                 }

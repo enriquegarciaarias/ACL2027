@@ -390,7 +390,12 @@ La estructura **cualitativa** replica y el **nivel** no:
   **1,000**, `cov1` **0,000** (abstención 1,000, como la publicada) y 0
   inválidas. Las dos vistas son **deterministas** en esta condición, así que los
   dos brazos se cierran con nota y la diferencia 0,885 vs 1,000 entre formatos
-  no es varianza de muestreo. Falta B3 (`medgemma` `C3`). Detalle en
-  [`repetitions.md`](repetitions.md) §9.7.
+  no es varianza de muestreo. **B3 medido** (`medgemma` `C3_absent_hrv`, R=3):
+  acuerdo **0,987** sobre las 433 de 480 ventanas que responden, **0 cambios de
+  etiqueta**, 14 ventanas que oscilan entre decidir y abstenerse y 47 que nunca
+  responden → **cerrado con nota**. Lo que fluctúa es la **existencia** de la
+  respuesta (51,6 % de registros inválidos, 0,334 de `invál` por pasada), no el
+  criterio; cobertura 0,155 y accuracy 0,440 reproducen la celda publicada.
+  Detalle en [`repetitions.md`](repetitions.md) §9.7 y §9.10.1.
 - Heredados de WESAD: `qwen3:8b` en `C0`/`C4`, sensibilidad de temperatura,
   decisión sobre H6 y el mensaje al administrador por `sirius`.

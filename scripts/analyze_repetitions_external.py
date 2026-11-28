@@ -340,9 +340,12 @@ def analyze_dreamt(
             "Lanza antes: GENERATE --experiment dreamt --repetitions R."
         )
     labels = dreamt_labels(output_dir)
-    records = normalize_records(
-        [row for path in paths for row in read_jsonl(path)]
+    recovery_mode = "sleep4" if recovery else None
+    records = _recover_rows(
+        normalize_records([row for path in paths for row in read_jsonl(path)]),
+        recovery_mode,
     )
+    recovered_count = sum(1 for row in records if row.get("recovered"))
     repetition_provenance_path = dreamt_provenance_path(
         output_dir, repetitions, model
     )
@@ -351,7 +354,9 @@ def analyze_dreamt(
     base_provenance = read_provenance(base_provenance_path)
     base = compare_with_base(
         records,
-        dreamt_base_index(output_dir, model, base_rep, BASE_REPETITION),
+        dreamt_base_index(
+            output_dir, model, base_rep, BASE_REPETITION, recovery_mode
+        ),
         base_provenance=base_provenance,
         repetition_provenance=repetition_provenance,
         provenance_paths={
@@ -369,7 +374,8 @@ def analyze_dreamt(
         draws=draws,
         seed=seed,
         provenance=repetition_provenance,
-        recovery_mode="sleep4" if recovery else None,
+        recovery_mode=recovery_mode,
+        recovery_count=recovered_count,
         base_comparison=base,
         base_rep=base_rep,
     )
@@ -418,7 +424,11 @@ def analyze_physionet(
             f"[REP-EXT] No existe {responses_path}. Lanza antes: "
             "GENERATE --experiment physionet --repetitions R."
         )
-    records = normalize_records(read_jsonl(responses_path))
+    records = _recover_rows(
+        normalize_records(read_jsonl(responses_path)),
+        "rhythm4" if recovery else None,
+    )
+    recovered_count = sum(1 for row in records if row.get("recovered"))
     repetition_provenance_path = physionet_provenance_path(
         output_dir, tag, repetitions
     )
@@ -427,7 +437,9 @@ def analyze_physionet(
     base_provenance = read_provenance(base_provenance_path)
     base = compare_with_base(
         records,
-        physionet_base_index(output_dir, tag),
+        physionet_base_index(
+            output_dir, tag, "rhythm4" if recovery else None
+        ),
         base_provenance=base_provenance,
         repetition_provenance=repetition_provenance,
         provenance_paths={
@@ -448,6 +460,7 @@ def analyze_physionet(
         provenance=repetition_provenance,
         model=model,
         recovery_mode="rhythm4" if recovery else None,
+        recovery_count=recovered_count,
         base_comparison=base,
     )
 
@@ -491,8 +504,30 @@ def _base_entry(row: Mapping[str, Any]) -> BaseEntry:
     }
 
 
+def _recover_rows(
+    rows: Sequence[Mapping[str, Any]], recovery_mode: str | None
+) -> list[dict[str, Any]]:
+    """Aplica la recuperación tolerante a las filas de un corpus base.
+
+    Sin esto el estrato estricto no distingue **nada**: la repetición lleva
+    ``recovered=True`` y la base no, así que un par cuya base se recuperó se
+    contaba como limpio y el estrato estricto publicaba exactamente el mismo
+    número que el inclusivo. La recuperación es idempotente (solo toca
+    ``invalid_output``/``timeout``), pero se aplica una sola vez por corpus.
+    """
+    copies = [dict(row) for row in rows]
+    if not recovery_mode:
+        return copies
+    recovered, _ = apply_recovery(copies, decision_mode=recovery_mode)
+    return recovered
+
+
 def dreamt_base_index(
-    output_dir: Path, model: str, repetitions: int = 1, repetition: int = 0
+    output_dir: Path,
+    model: str,
+    repetitions: int = 1,
+    repetition: int = 0,
+    recovery_mode: str | None = None,
 ) -> dict[BaseKey, BaseEntry] | None:
     """``(representación, ventana, condición) → (estado, decisión, prompt)``.
 
@@ -515,27 +550,37 @@ def dreamt_base_index(
     semilla más alta) sobrescribía a la rep 0: el contraste de la rep 0 habría
     mezclado *jobs* y *semillas* en el mismo número, que es justo lo que el
     control debe separar.
+
+    ``recovery_mode`` aplica la recuperación **también a la base**, con el mismo
+    vocabulario de la tarea. Es imprescindible para el estrato estricto: si la
+    base no se marca, los pares cuyas dos mitades se recuperaron se cuentan como
+    limpios.
     """
     folder = "responses" if repetitions <= 1 else f"responses_rep{repetitions}"
     base_dir = output_dir / folder / (model_slug(model) or "")
     if not base_dir.is_dir():
         return None
+    rows = [
+        row
+        for path in sorted(base_dir.glob("*.jsonl"))
+        for row in read_jsonl(path)
+        if int(row.get("repetition") or 0) == int(repetition)
+    ]
     index: dict[BaseKey, BaseEntry] = {}
-    for path in sorted(base_dir.glob("*.jsonl")):
-        for row in read_jsonl(path):
-            if int(row.get("repetition") or 0) != int(repetition):
-                continue
-            key = (
-                str(row.get("representation") or "numeric"),
-                str(row.get("window_id_opaque") or row.get("window_id") or ""),
-                str(row.get("condition_id") or ""),
-            )
-            index[key] = _base_entry(row)
+    for row in _recover_rows(rows, recovery_mode):
+        key = (
+            str(row.get("representation") or "numeric"),
+            str(row.get("window_id_opaque") or row.get("window_id") or ""),
+            str(row.get("condition_id") or ""),
+        )
+        index[key] = _base_entry(row)
     return index
 
 
 def physionet_base_index(
-    output_dir: Path, tag: str | None
+    output_dir: Path,
+    tag: str | None,
+    recovery_mode: str | None = None,
 ) -> dict[BaseKey, BaseEntry] | None:
     """Igual que :func:`dreamt_base_index` para el corpus de una pasada.
 
@@ -546,10 +591,13 @@ def physionet_base_index(
     path = physionet_paths(output_dir, tag, 1)[0]
     if not path.is_file():
         return None
+    rows = [
+        row
+        for row in read_jsonl(path)
+        if int(row.get("repetition") or 0) == int(BASE_REPETITION)
+    ]
     index: dict[BaseKey, BaseEntry] = {}
-    for row in read_jsonl(path):
-        if int(row.get("repetition") or 0) != int(BASE_REPETITION):
-            continue
+    for row in _recover_rows(rows, recovery_mode):
         index[
             (
                 str(row.get("representation") or "numeric"),
@@ -608,7 +656,10 @@ def compare_with_base(
       recuperación** en ninguno de los dos lados. Separa «la decisión cambió» de
       «el formato se recortó de otra manera y la recuperación leyó otra cosa»:
       cuando la tasa de inválidas es alta (``medgemma`` en `C3`), la mayoría de
-      los pares usables vienen de la recuperación.
+      los pares usables vienen de la recuperación. Para que el estrato sea
+      informativo, **las dos corporas deben leerse con recuperación**: si la base
+      no se marca, el estrato coincide con el inclusivo y
+      ``strict_stratum_informative`` queda en ``False``.
     - ``cross_repetition``: acuerdo entre dos repeticiones del **mismo** corpus
       (semillas distintas). Es el control que separa «el motor no es
       determinista» de «las dos corporas no son la misma entrada»: si dentro del
@@ -622,7 +673,7 @@ def compare_with_base(
     same_output = decision_compared = prompt_compared = same_prompt = 0
     same_decision_strict = strict_compared = 0
     discordant = discordant_recovered = 0
-    recovered_base = recovered_repetition = 0
+    recovered_base = recovered_repetition = recovered_pairs = 0
     examples: list[dict[str, Any]] = []
     for row in records:
         if int(row.get("repetition", 0) or 0) != int(repetition):
@@ -663,6 +714,8 @@ def compare_with_base(
                 discordant += 1
                 if left_recovered or right_recovered:
                     discordant_recovered += 1
+            if left_recovered or right_recovered:
+                recovered_pairs += 1
             if not left_recovered and not right_recovered:
                 strict_compared += 1
                 if same_raw:
@@ -702,6 +755,8 @@ def compare_with_base(
         "n_discordant_with_recovery": discordant_recovered,
         "n_recovered_base": recovered_base,
         "n_recovered_repetition": recovered_repetition,
+        "n_recovered_pairs": recovered_pairs,
+        "strict_stratum_informative": recovered_pairs > 0,
         "n_prompt_compared": prompt_compared,
         "n_same_prompt": same_prompt,
         "share_same_status": same_status / compared if compared else None,
@@ -964,6 +1019,7 @@ def _report(
     provenance: Mapping[str, Any] | None,
     model: str | None = None,
     recovery_mode: str | None = None,
+    recovery_count: int | None = None,
     base_comparison: Mapping[str, Any] | None = None,
     base_rep: int = 1,
 ) -> dict[str, Any]:
@@ -975,12 +1031,20 @@ def _report(
     ``--recovery``: en `medgemma` la mayoría de las inválidas sí llevan decisión
     (a menudo ``abstain``), y sin recuperarlas se contarían como «sin
     respuesta» en lugar de como abstención.
+
+    ``recovery_count`` evita recuperar dos veces: los analizadores aplican la
+    recuperación **antes** del contraste con el corpus base (si no, el estrato
+    estricto no vería las marcas ``recovered`` y publicaría el mismo número que
+    el inclusivo) y pasan aquí el recuento ya obtenido.
     """
-    recovered = 0
-    if recovery_mode:
-        records, recovered = apply_recovery(
-            [dict(row) for row in records], decision_mode=recovery_mode
-        )
+    if recovery_count is None:
+        recovered = 0
+        if recovery_mode:
+            records, recovered = apply_recovery(
+                [dict(row) for row in records], decision_mode=recovery_mode
+            )
+    else:
+        recovered = int(recovery_count)
     grouped: dict[str, dict[str, list[Mapping[str, Any]]]] = defaultdict(
         lambda: defaultdict(list)
     )
@@ -1114,9 +1178,18 @@ def print_report(report: Mapping[str, Any]) -> None:
             print(
                 "[REP-EXT] pares sin recuperación: "
                 f"{format_metric(base.get('share_same_decision_strict'), 6)} "
-                f"({strict_n}) · desacuerdos que tocan una respuesta recuperada "
+                f"({strict_n} de {base.get('n_decision_compared')}) · "
+                f"recuperadas base {base.get('n_recovered_base')} · "
+                f"repetición {base.get('n_recovered_repetition')} · "
+                "desacuerdos que tocan una respuesta recuperada "
                 f"{base.get('n_discordant_with_recovery')}/{base.get('n_discordant')}"
             )
+            if not base.get("strict_stratum_informative"):
+                print(
+                    "[REP-EXT] aviso: el estrato estricto coincide con el "
+                    "conjunto completo (ningún par usable viene de una "
+                    "respuesta recuperada): no separa decisión de formato"
+                )
         cross = base.get("cross_repetition") or {}
         if cross.get("available"):
             print(

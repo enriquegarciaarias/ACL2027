@@ -1245,7 +1245,9 @@ usables), tres campos nuevos:
 
 y un veredicto nuevo, `format_parsing`, que se emite solo si el estrato estricto
 coincide al 1,000 con **≥ 10 pares limpios** y **todos** los desacuerdos tocan
-una respuesta recuperada. Lectura fijada antes de medir:
+una respuesta recuperada. Para que el estrato signifique algo, **las dos corporas
+deben leerse con recuperación**: si la base no se marca, el estrato coincide con
+el inclusivo (§9.11.5). Lectura fijada antes de medir:
 
 | `decisión (usables)` | `share_same_decision_strict` | Lectura |
 |---|---|---|
@@ -1257,4 +1259,59 @@ estricto se queda con muy pocos pares limpios (la guarda exige 10), la lectura
 honesta es que el brazo **no permite separar** las dos causas y se cita con
 cobertura. El sondeo (`--base-rep 3`) sirve de segunda opinión pero tiene 10
 pares usables: no cuantifica nada.
+
+#### 9.11.5 La primera medición del estrato estricto no medía nada (2026-11-28)
+
+Job **16730** (`EVALUATE --experiment dreamt --cohort scale --model medgemma:4b
+--repetitions 3 --recovery`, 17 s) devolvió:
+
+```
+pares sin recuperación:  0.884 (181) · desacuerdos que tocan una respuesta recuperada 0/21
+```
+
+Los dos números del estrato **coinciden exactamente** con el contraste inclusivo
+(`misma decisión (usables) 0.884 (181)`). No era una coincidencia: era un
+defecto de cableado.
+
+- La recuperación se aplicaba **después** del contraste (`_report`), así que los
+  registros llegaban crudos a `compare_with_base` y `recovered` no estaba en
+  ninguna fila de la repetición.
+- `dreamt_base_index` leía el JSON de la base **sin recuperar**, así que la mitad
+  base tampoco llevaba la marca.
+- Resultado: `left_recovered` y `right_recovered` eran siempre `False`, el
+  estrato «sin recuperación» era el conjunto completo y `n_discordant_with_recovery`
+  solo podía ser 0. El `0/21` no decía «los desacuerdos no tocan recuperación»:
+  decía «no hay marcas de recuperación».
+
+Es la cuarta variante del mismo error en esta línea de trabajo (contar un hueco
+como acuerdo, §69/§71; la clave sin representación, §70; la clave sin repetición,
+§74): **una métrica degenerada con aspecto informativo**.
+
+**Arreglo.** La recuperación se aplica una sola vez por corpus, **antes** del
+contraste, con el vocabulario de la tarea: `_recover_rows()` la aplica a la
+repetición en `analyze_dreamt`/`analyze_physionet`, y `dreamt_base_index`/
+`physionet_base_index` la aplican a la base recibiendo `recovery_mode`. `_report`
+acepta `recovery_count` para no recuperar dos veces. Y el instrumento ahora
+**se niega a pasar por informativo**: publica `n_recovered_pairs` y
+`strict_stratum_informative`, y la consola añade
+
+```
+aviso: el estrato estricto coincide con el conjunto completo (ningún par usable
+viene de una respuesta recuperada): no separa decisión de formato
+```
+
+junto a los recuentos de los dos lados (`recuperadas base N · repetición M`).
+
+**Prueba de regresión** (`tests/test_repetitions_external.py`): un corpus base
+con una respuesta recuperable da `n_decision_compared` 2 → 1 y
+`n_decision_compared_strict` 2 → 1 con recuperación, `n_recovered_pairs` 1 y
+`strict_stratum_informative` `True`; sin recuperación, 1/1 y `False`. Antes del
+arreglo los dos casos daban el mismo par de números.
+
+**Consecuencia.** El `0,884 (181)` de B3 **no es** el estrato estricto: es otra
+vez el inclusivo. La lectura fijada de arriba sigue sin aplicarse y el brazo hay
+que re-analizarlo (16 s, sin LLM) con el código corregido. Hasta entonces, el
+`format_volatile` de B3 se sostiene por lo demás que sí está medido (prompt
+idéntico 1,000, intra-corpus 1,000 sobre 170 pares usables, y la cobertura).
+
 

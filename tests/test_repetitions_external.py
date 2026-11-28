@@ -394,6 +394,105 @@ def test_dreamt_analyzer_reports_the_generation_seeds(tmp_path):
     assert report["seeds"] == [42, 43]
 
 
+def _dreamt_base_corpus_with_recoverable(directory):
+    """Corpus publicado (R=1) con una respuesta recuperable.
+
+    ``w2`` llega como ``invalid_output`` con ``abstain`` en el texto crudo, que es
+    el caso real de `medgemma`. Es la mitad que faltaba para que el estrato
+    estricto pudiera distinguir decisión de formato: sin marcar la base,
+    ``recovered`` solo existía en la repetición.
+    """
+    base = directory / "responses" / "medgemma_4b"
+    base.mkdir(parents=True)
+    raw_abstain = json.dumps(
+        {"decision": "abstain", "confidence": 60, "claims": [], "reasoning": "x"}
+    )
+    with (base / "S001.numeric.jsonl").open("w", encoding="utf-8") as fh:
+        fh.write(
+            json.dumps(
+                {
+                    "window_id": "s1:w1",
+                    "window_id_opaque": _opaque_window_id("s1:w1"),
+                    "condition_id": "C3_absent_hrv",
+                    "representation": "numeric",
+                    "status": "valid_response",
+                    "decision": "wake",
+                    "confidence": 80,
+                }
+            )
+            + "\n"
+        )
+        fh.write(
+            json.dumps(
+                {
+                    "window_id": "s1:w2",
+                    "window_id_opaque": _opaque_window_id("s1:w2"),
+                    "condition_id": "C3_absent_hrv",
+                    "representation": "numeric",
+                    "status": "invalid_output",
+                    "decision": None,
+                    "confidence": 0,
+                    "raw_output": raw_abstain,
+                }
+            )
+            + "\n"
+        )
+
+
+def test_dreamt_base_index_marks_recovered_rows(tmp_path):
+    """La base se recupera con el vocabulario de la tarea, igual que la repetición."""
+    _dreamt_corpus_with_invalids(tmp_path)
+    _dreamt_base_corpus_with_recoverable(tmp_path)
+
+    raw = reps.dreamt_base_index(tmp_path, "medgemma:4b")
+    recovered = reps.dreamt_base_index(
+        tmp_path, "medgemma:4b", 1, 0, "sleep4"
+    )
+
+    raw_w2 = raw[("numeric", _opaque_window_id("s1:w2"), "C3_absent_hrv")]
+    rec_w2 = recovered[("numeric", _opaque_window_id("s1:w2"), "C3_absent_hrv")]
+    assert raw_w2["recovered"] is False
+    assert raw_w2["status"] == "invalid_output"
+    assert rec_w2["recovered"] is True
+    assert rec_w2["decision"] == "abstain"
+    assert rec_w2["status"] == "valid_abstention"
+
+
+def test_dreamt_analyzer_recovers_the_base_before_contrasting(tmp_path):
+    """Regresión del 2026-11-28: el estrato estricto publicaba el número inclusivo.
+
+    La comparación se hacía con los registros **crudos**, antes de la
+    recuperación, así que ningún par llevaba ``recovered``: el estrato
+    «sin recuperación» era el conjunto completo y no separaba nada. Con la base
+    marcada, los pares recuperados se excluyen del estrato y el informe lo dice.
+    """
+    _dreamt_corpus_with_invalids(tmp_path)
+    _dreamt_base_corpus_with_recoverable(tmp_path)
+
+    report = reps.analyze_dreamt(
+        tmp_path, "medgemma:4b", 2, 20, 12345, recovery=True
+    )
+    base = report["base_comparison"]
+
+    assert base["n_compared"] == 2
+    # Las dos ventanas son usables cuando se recupera (w2 es una abstención).
+    assert base["n_decision_compared"] == 2
+    assert base["n_recovered_base"] == 1
+    assert base["n_recovered_repetition"] == 1
+    assert base["n_recovered_pairs"] == 1
+    assert base["strict_stratum_informative"] is True
+    # El estrato estricto deja fuera el par recuperado: solo queda w1.
+    assert base["n_decision_compared_strict"] == 1
+    assert base["share_same_decision_strict"] == pytest.approx(1.0)
+
+    raw_report = reps.analyze_dreamt(tmp_path, "medgemma:4b", 2, 20, 12345)
+    raw_base = raw_report["base_comparison"]
+    assert raw_base["n_decision_compared"] == 1
+    assert raw_base["n_recovered_pairs"] == 0
+    assert raw_base["strict_stratum_informative"] is False
+    assert raw_base["n_decision_compared_strict"] == 1
+
+
 # ---------------------------------------------------------------------------
 # Presentación: un 0.0 legítimo no es «indefinido»
 # ---------------------------------------------------------------------------

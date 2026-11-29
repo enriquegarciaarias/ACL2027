@@ -941,7 +941,10 @@ few-shot. Referencia logística entrenada en desarrollo.
   en `noisy` se pierde 7,0 % de cobertura limpia. La compuerta de E3, sin
   aprender, detecta el 23,3 % de `noisy` con 2,7 % de falsos.
 - Few-shot en desarrollo: mueve el colapso de `normal` a `af` (0,282 → 0,375;
-  McNemar p = 0,481) y baja el respaldo de claims.
+  McNemar p = 0,481) y baja el respaldo de claims. **Regenerado con 0.40.6
+  (2026-11-29)**: reproduce **40/40** decisiones en cada brazo y el mismo
+  p = 0,481; el lenguaje cambia con el motor (claims 0,549, certeza −0,80 en
+  lugar de 0,503/−1,78) y la dirección del efecto se mantiene.
 
 **Lectura.** Replica el diagnóstico con otro sensor y otra tarea: **la
 información existe** (AUROC univariante 0,73–0,82 por clase) y el modelo está en

@@ -301,21 +301,30 @@ respiración; solo dos de sus ocho comprobaciones son evaluables
 
 Se ejecutaron los mismos 40 registros de desarrollo (13 `af`, 11 `normal`,
 10 `noisy`, 6 `other-rhythm`) con y sin ejemplos construidos con medianas de
-desarrollo.
+desarrollo. La ablación se ha **regenerado con el motor 0.40.6** (`--tag
+dev_nofs_srv` / `dev_fs_srv`, job de 2026-11-29), así que las dos corridas son
+comparables entre sí y con §5.11.
 
-| Ejecución | Accuracy | Balanced | Decisiones | Inválidas | Claims resp. | Certeza |
-|---|---:|---:|---|---:|---:|---:|
-| Sin few-shot | 0,282 | 0,250 | 39 `normal` | 1 | 0,503 | −1,78 |
-| Con few-shot | 0,375 | 0,302 | 29 `af`, 11 `normal` | 0 | 0,401 | −0,44 |
+| Ejecución | Motor | Accuracy | Balanced | Decisiones | Inválidas | Claims resp. | Certeza |
+|---|---|---:|---:|---|---:|---:|---:|
+| Sin few-shot (histórica) | 0.30.7 | 0,282 | 0,250 | 39 `normal` | 1 | 0,503 | −1,78 |
+| Con few-shot (histórica) | 0.30.7 | 0,375 | 0,302 | 29 `af`, 11 `normal` | 0 | 0,401 | −0,44 |
+| Sin few-shot (`dev_nofs_srv`) | **0.40.6** | 0,275 | 0,250 | 40 `normal` | 0 | 0,549 | −0,80 |
+| Con few-shot (`dev_fs_srv`) | **0.40.6** | 0,375 | 0,302 | 29 `af`, 11 `normal` | 0 | 0,404 | −0,10 |
 
-- Acuerdo entre ambas: **0,275** (11/40). El few-shot **cambia el colapso de
-  clase** (`normal` → `af`) más que arreglarlo: nunca predice `noisy` ni
-  `other-rhythm` en ninguno de los dos casos.
-- Pares discordantes: 7 aciertan solo sin few-shot, 11 solo con few-shot;
-  McNemar exacto **p = 0,481** (n = 40, sin evidencia de mejora).
-- El few-shot **reduce el respaldo de claims** (0,503 → 0,401) y **sube la
-  certeza** (−1,78 → −0,44): más seguridad con menos respaldo, el patrón
-  contrario al deseable.
+- **La ablación se reproduce registro a registro entre motores**: 40/40
+  decisiones idénticas en el brazo sin few-shot y 40/40 en el brazo con
+  few-shot. El único cambio de accuracy (0,282 → 0,275) es el denominador: la
+  corrida histórica tenía 1 inválida (39 válidas) y la nueva ninguna.
+- Acuerdo entre brazos **0,275** (11/40); pares discordantes **7 / 11** y
+  McNemar exacto **p = 0,481** en los dos motores. El few-shot **cambia el
+  colapso de clase** (`normal` → `af`) más que arreglarlo: nunca predice `noisy`
+  ni `other-rhythm` en ninguno de los dos casos.
+- **El lenguaje sí depende del motor** (misma decisión, otra prosa): claims
+  respaldados 0,503 → 0,549 y certeza −1,78 → −0,80 en el brazo sin few-shot. La
+  **dirección** del efecto del few-shot se mantiene en los dos motores —baja el
+  respaldo (→ 0,401 / 0,404) y sube la certeza (→ −0,44 / −0,10)—, que es lo que
+  se cita; el **nivel** se cita con su motor, como en §5.11.
 - **Aviso metodológico:** los ejemplares son medianas por clase y el de `af`
   tiene `ecg_sdnn_ms` = +0,07 SD y `ecg_rmssd_ms` = +0,12 SD, pero su
   razonamiento fijo dice «intervalos RR marcadamente irregulares con SDNN/RMSSD
@@ -323,9 +332,9 @@ desarrollo.
   no como patrón numérico. La ablación mide, por tanto, el efecto de la etiqueta
   más que el del patrón; una versión corregida debería usar registros
   prototípicos o varios ejemplos por clase.
-- **Procedencia**: esta ablación se generó con Ollama **0.30.7** y el informe de
-  la corrida `srv` la reutiliza tal cual (los ficheros `physionet2017_dev_*` no
-  se regeneraron). No es comparable con §5.11 y se cita con su motor.
+- **Conclusión**: pocas llamadas (40) y McNemar no significativo → la ablación
+  **no demuestra** que el few-shot mejore la corrección; demuestra que mueve la
+  etiqueta que el modelo colapsa, y que lo hace igual en los dos motores.
 
 ### 5.10 Respuestas inválidas y recuperación
 
@@ -450,18 +459,18 @@ con su motor y su `model_digest`.
   28 en local. **Resuelto por la corrida `srv`** (§5.11): las cifras citables son
   las de 0.40.6, con procedencia registrada, y el histórico queda como contraste
   de motor.
-- **La ablación few-shot de §5.9 sigue siendo del motor 0.30.7.** El analizador
-  reutiliza `physionet2017_dev_{fs,nofs}.responses.jsonl`, que no se regeneraron
-  con `--tag`, así que sus cifras no son comparables con el brazo `srv` y hay que
-  citarlas con su motor (o regenerarlas: 2 × 40 llamadas, los mismos 40
-  registros de desarrollo, ~10 min).
+- **La ablación few-shot de §5.9 ya no está atada al motor 0.30.7.** Se
+  regeneró con `--tag dev_nofs_srv`/`dev_fs_srv` (0.40.6) y el analizador lee
+  `physionet2017_dev_{nofs,fs}<sufijo>.responses.jsonl` antes que la histórica,
+  declarando qué ficheros y qué motor usó (`few_shot_ablation(..., suffix)`).
+  Reproduce 40/40 decisiones por brazo y el mismo McNemar p = 0,481; el lenguaje
+  cambia con el motor (claims 0,503 → 0,549, certeza −1,78 → −0,80).
 - **Las métricas de lenguaje (H2b, H5) dependen del motor**: la tasa de claims
   respaldados cambia +6,4 pp y el índice de certeza +0,57 entre 0.30.7 y 0.40.6
   con la misma entrada y las mismas decisiones. Ninguna cifra de claims o de
   hedges debe citarse sin su motor y su `model_digest`.
 
 ## 8. Reproducción
-
 Los datos viven **dentro del proyecto** en
 `results/input/EXTERNAL/physionet2017/training2017/` (~211 MB: 8.528 `.mat` +
 `.hea` + `REFERENCE.csv`). Se puede reubicar con `--data-dir` o con
@@ -621,3 +630,30 @@ Brazo **cerrado con nota** (acuerdo ≥ 0,98). Dos matices que sí importan:
    el formato **sí** falla.
 2. **El coste real duplica la estimación**: ≈2,4 s/llamada frente a los 1,5
    s/llamada presupuestados en `repetitions.md` §9.3.
+
+### 8.4 Ablación few-shot con su motor
+
+La ablación tiene sus propios `--tag`, así que no toca el corpus de evaluación
+ni la ablación histórica. `--eval-split dev` es obligatorio (evalúa registros de
+desarrollo y **no** se publica como resultado) y `--max-records 40` fija los 40
+registros del diseño original.
+
+```bash
+# Sin few-shot (40 llamadas, ~5 min)
+~/data/launch_lsi.sh --proc run_ACL.sh --time 00:30:00 -- --proc GENERATE --experiment physionet --subject PHYSIONET2017 --model qwen2.5:7b --eval-split dev --max-records 40 --tag dev_nofs_srv
+
+# Con few-shot (40 llamadas, ~5 min)
+~/data/launch_lsi.sh --proc run_ACL.sh --time 00:30:00 -- --proc GENERATE --experiment physionet --subject PHYSIONET2017 --model qwen2.5:7b --eval-split dev --max-records 40 --few-shot --tag dev_fs_srv
+```
+
+Cada corrida escribe `physionet2017_dev_{nofs,fs}_srv.responses.jsonl`, su
+`_summary.json` y su `run_provenance_dev_*_srv.json` (donde queda la versión de
+Ollama y el digest). El análisis los encuentra con
+`python main.py --proc EVALUATE --experiment physionet --subject PHYSIONET2017
+--tag srv`: `few_shot_ablation()` busca primero la corrida con sufijo y, si no
+existe, cae a la histórica declarando cuál leyó y con qué motor.
+
+**Medido (2026-11-29, `COMPLETED 0:0`, 40 llamadas por brazo, 0 inválidas,
+motor 0.40.6).** 40/40 decisiones idénticas a la corrida histórica en **cada**
+brazo; el bloque de la corrida `srv` publica la tabla de §5.9 con las dos
+procedencias.

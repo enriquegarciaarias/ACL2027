@@ -282,6 +282,14 @@ def manageArgs():
         help="Sufijo de los ficheros de salida (experimentos externos).",
     )
     parser.add_argument(
+        '--eval-split',
+        dest='eval_split',
+        choices=['dev', 'test'],
+        default=None,
+        help="PhysioNet: conjunto que evalúa el LLM. 'dev' es solo para la "
+        "ablación few-shot (no se publica como resultado).",
+    )
+    parser.add_argument(
         '--raw-decisions',
         action='store_true',
         help="EVALUATE controls: usar decision_llm (modelo crudo, sin compuerta).",

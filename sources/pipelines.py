@@ -171,6 +171,9 @@ def build_generate_argv(
         _append_flag(argv, "--per-class", getattr(args, "per_class", None))
         _append_flag(argv, "--max-records", getattr(args, "max_records", None))
         _append_flag(argv, "--tag", getattr(args, "tag", None))
+        # ``--eval-split dev`` es la ablación few-shot: se evalúan registros de
+        # desarrollo con y sin ejemplo (nunca se publican como resultado).
+        _append_flag(argv, "--eval-split", getattr(args, "eval_split", None))
         # ``--model`` debe reenviarse: el plan de ``--dry-run`` ya lo muestra y,
         # sin esto, un ``--model`` explícito se ignoraba en silencio y el corpus
         # quedaba generado con el modelo por defecto del runner.
@@ -705,6 +708,7 @@ def _plan(phase: str) -> dict[str, Any]:
         "repetitions": max(int(getattr(args, "repetitions", None) or 1), 1),
         "sample_windows": getattr(args, "sample_windows", None),
         "tag": getattr(args, "tag", None) or None,
+        "eval_split": getattr(args, "eval_split", None) or None,
     }
     if experiment == "dreamt":
         plan["windows_per_class"] = int(

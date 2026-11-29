@@ -785,15 +785,32 @@ def composite_system(
 def few_shot_ablation(
     base_dir: Path,
     labels: Mapping[str, str],
+    suffix: str = "",
 ) -> dict[str, Any]:
-    """Compara las dos ejecuciones de desarrollo (mismos registros)."""
+    """Compara las dos ejecuciones de desarrollo (mismos registros).
+
+    ``suffix`` permite ablacionar una corrida posterior a la histórica: el
+    runner escribe ``physionet2017_dev_fs{suffix}.responses.jsonl`` con
+    ``--tag dev_fs{suffix}``. Sin sufijo, o si no existe, se usa la ablación
+    histórica (motor 0.30.7) y se declara cuál se leyó.
+    """
     from scipy.stats import binomtest
 
     runs = {}
+    files: dict[str, str] = {}
+    engine: dict[str, Any] = {}
     for tag in ("dev_nofs", "dev_fs"):
-        path = base_dir / f"physionet2017_{tag}.responses.jsonl"
+        path = base_dir / f"physionet2017_{tag}{suffix}.responses.jsonl"
+        if not path.is_file() and suffix:
+            fallback = base_dir / f"physionet2017_{tag}.responses.jsonl"
+            if fallback.is_file():
+                path = fallback
         if not path.is_file():
             return {"available": False, "missing": path.name}
+        files[tag] = path.name
+        engine[tag] = engine_from_provenance(
+            base_dir / f"run_provenance_{tag}{suffix}.json"
+        )
         rows = load_jsonl(path)
         rows = [r for r in rows if r["record_id"] in labels]
         metrics = llm_metrics(rows, labels)
@@ -833,6 +850,10 @@ def few_shot_ablation(
     )
 
     return {
+        "available": True,
+        "suffix": suffix or None,
+        "files": files,
+        "engine": engine,
         "no_few_shot": {
             key: value
             for key, value in runs["dev_nofs"]["metrics"].items()
@@ -956,7 +977,9 @@ def analyze(base_dir: Path, tag: str = "") -> dict[str, Any]:
         "composite_system": composite_system(
             rows, labels_test, set(consistency["vetoed_ids"])
         ),
-        "few_shot_ablation": few_shot_ablation(base_dir, labels_dev),
+        "few_shot_ablation": few_shot_ablation(
+            base_dir, labels_dev, suffix=f"_{tag}" if tag else ""
+        ),
     }
 
 

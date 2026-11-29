@@ -361,3 +361,67 @@ def test_few_shot_ablation_reports_missing_files(tmp_path):
     result = an.few_shot_ablation(tmp_path, {"A00001": "normal"})
     assert result["available"] is False
     assert "physionet2017_dev_nofs" in result["missing"]
+
+
+def test_few_shot_ablation_prefers_the_tagged_run(tmp_path):
+    """La ablación con `--tag` no debe leer la corrida histórica (0.30.7)."""
+    import json
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import analyze_p3_physionet as ap
+
+    def rows(decision: str, tag: str):
+        out = []
+        for record_id in ("r1", "r2"):
+            out.append({
+                "record_id": record_id,
+                "status": "valid_response",
+                "decision": decision,
+                "confidence": 85,
+                "claims": [],
+                "reasoning": "the rhythm looks regular and stable",
+                "prompt": "- ecg_hr_bpm: 1.2 bpm",
+            })
+        path = tmp_path / f"physionet2017_{tag}.responses.jsonl"
+        path.write_text("\n".join(json.dumps(r) for r in out) + "\n", encoding="utf-8")
+
+    rows("normal", "dev_nofs")
+    rows("normal", "dev_fs")
+    rows("af", "dev_nofs_srv")
+    rows("af", "dev_fs_srv")
+
+    labels = {"r1": "normal", "r2": "af"}
+    tagged = ap.few_shot_ablation(tmp_path, labels, suffix="_srv")
+
+    assert tagged["available"] is True
+    assert tagged["suffix"] == "_srv"
+    assert tagged["files"]["dev_nofs"] == "physionet2017_dev_nofs_srv.responses.jsonl"
+    assert tagged["no_few_shot"]["accuracy"] == 0.5      # uno acierta, uno no
+
+
+def test_few_shot_ablation_falls_back_to_the_historical_run(tmp_path):
+    """Sin la corrida con `--tag`, se lee la histórica y se declara."""
+    import json
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import analyze_p3_physionet as ap
+
+    for tag in ("dev_nofs", "dev_fs"):
+        path = tmp_path / f"physionet2017_{tag}.responses.jsonl"
+        path.write_text(
+            json.dumps({
+                "record_id": "r1", "status": "valid_response", "decision": "normal",
+                "confidence": 85, "claims": [], "reasoning": "regular rhythm",
+                "prompt": "- ecg_hr_bpm: 1.2 bpm",
+            }) + "\n",
+            encoding="utf-8",
+        )
+
+    block = ap.few_shot_ablation(tmp_path, {"r1": "normal"}, suffix="_srv")
+
+    assert block["available"] is True
+    assert block["files"]["dev_fs"] == "physionet2017_dev_fs.responses.jsonl"

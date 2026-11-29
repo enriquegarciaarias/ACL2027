@@ -828,3 +828,15 @@ def test_evaluate_external_forwards_base_rep_for_dreamt():
         "dreamt", _args(experiment="dreamt", repetitions=3, base_rep=1)
     )
     assert "--base-rep" not in argv
+
+
+def test_generate_physionet_forwards_eval_split():
+    """`--eval-split dev` es la ablación few-shot y debe llegar al runner."""
+    argv = pipelines.build_generate_argv(
+        "physionet", _args(eval_split="dev", tag="dev_fs_srv", few_shot=True)
+    )
+    assert argv[argv.index("--eval-split") + 1] == "dev"
+    assert argv[argv.index("--tag") + 1] == "dev_fs_srv"
+    assert "--few-shot" in argv
+    # Sin la bandera no se envía un valor por defecto que cambie el corpus.
+    assert "--eval-split" not in pipelines.build_generate_argv("physionet", _args())

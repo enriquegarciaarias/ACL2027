@@ -247,11 +247,25 @@ selectiva.
 - **PhysioNet**: aquí la calidad **sí** deja rastro. Un detector multivariante de
   5 features, entrenado en desarrollo, alcanza **AUROC 0,873** (AP 0,692) para
   separar `noisy`; un umbral con recall 0,5 pierde 7,0 % de cobertura limpia.
-- **DREAMT**: no hay indicador de calidad propio todavía; H6 no es evaluable.
+- **DREAMT (medido el 2026-11-29)**: el indicador propio —cobertura de las cuatro
+  modalidades, plausibilidad y coherencia— **detecta la manipulación** (score
+  0,997 en `C0` → 0,899 en `C1` → 0,700 en `C4` → 0,600 en `NC`) pero **no ordena
+  los aciertos**: AUROC de la calidad sola 0,494–0,541 y ΔAUROC al añadirla a la
+  confianza entre **−0,008 y +0,031**. En `C4`/`NC` no es evaluable (calidad
+  constante) y en `C0`/`C1`/`C3` solo toma **dos valores**. **H6 no se replica.**
 
 El contraste es la lección: un score de calidad vale cuando la corrupción tiene
-**firma medible** (ruido en ECG) y no cuando el canal simplemente **falta** (lo
-detecta la compuerta) o **está a cero** (nadie lo detecta).
+**firma medible** (ruido en ECG) y **varianza dentro de la condición**; no cuando
+el canal simplemente **falta** (lo detecta la compuerta), **está a cero** (nadie
+lo detecta) o la manipulación es **uniforme** (DREAMT: todas las ventanas de una
+condición pierden lo mismo, así que no hay nada que ordenar).
+
+**Techo de DREAMT (mismo análisis).** En las 5.041 ventanas de la cohorte **no
+hay HRV** (`ecg_sdnn_ms` nulo en todas, método `device_hr_1hz`), `RR = 60000/HR`
+y `rate = count` son redundancias exactas: de las 18 features quedan **16
+efectivas** y el bloque cardíaco es **un solo número**. La referencia supervisada
+no pasa de 0,494 porque la evidencia no lleva la señal de los estadios, no porque
+el modelo no sepa leerla.
 
 ---
 

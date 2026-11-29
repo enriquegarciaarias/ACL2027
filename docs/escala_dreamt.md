@@ -371,13 +371,47 @@ La estructura **cualitativa** replica y el **nivel** no:
 - **H2 (calibración/certeza)**: la certeza es plana en las decididas; la
   confianza ya se documentó con dos valores en el piloto. DREAMT no aporta
   resolución nueva a H2a.
-- **H6**: no evaluable en esta tarea; no hay indicador de calidad propio para
-  sueño.
+- **H6: medido y no replicado (2026-11-29).** Indicador propio de calidad de la
+  ventana (cobertura de las cuatro modalidades + plausibilidad + coherencia,
+  `sources/phase3/sleep_quality.py`), calculado sobre lo que el modelo ve
+  (prompt guardado, z → crudo con la referencia de la noche):
+
+| Condición | Score medio | sd | Valores distintos | Cobertura | Plausibilidad | Coherencia |
+|---|---:|---:|---:|---:|---:|---:|
+| `C0_clean` | **0,997** | 0,011 | **2** | 1,00 | 1,00 | 0,99 |
+| `C1_absent_eda` | 0,899 | 0,008 | 2 | 0,75 | 1,00 | 1,00 |
+| `C2_degenerate_eda` | 0,881 | 0,054 | **9** | 1,00 | 0,84 | 0,77 |
+| `C3_absent_hrv` | 0,897 | 0,013 | 2 | 0,75 | 1,00 | 0,99 |
+| `C4_absent_core` | 0,700 | 0,000 | 1 | 0,25 | 1,00 | 1,00 |
+| `NC_absent` | 0,600 | 0,000 | 1 | 0,00 | 1,00 | 1,00 |
+
+  El indicador **detecta la manipulación** (P0) pero **no ordena los aciertos**:
+  AUROC de la calidad sola 0,494–0,541 (azar) y ΔAUROC al añadirla a la
+  confianza entre **−0,008 y +0,031** en los tres modelos. En `C4` y `NC` no es
+  evaluable (calidad constante: la degradación es uniforme por condición) y en
+  `C0`/`C1`/`C3` solo toma **dos valores**. H6 **no se replica en DREAMT**,
+  coherente con el diseño primario de WESAD (Δ ≤ +0,112 y cambio de signo) y con
+  PhysioNet, donde el detector de `noisy` sí funciona (AUROC 0,873): **la
+  calidad es de la tarea y, sobre todo, de que exista varianza de calidad dentro
+  de la condición**.
+
+- **El techo de la tarea es de la evidencia, no del modelo** (hallazgo colateral
+  del indicador). En las 5.041 ventanas de la cohorte: **HRV en 0** (todas con
+  `ecg_sdnn_ms` nulo, método `device_hr_1hz`), `ecg_rr_mean_ms = 60000/HR` con
+  error máximo **0,0 ms** y `eda_scr_rate_per_min = eda_scr_count` con error
+  0,0. De las 18 features de la vista LLM quedan **16 medidas efectivas** y el
+  bloque cardíaco es **un solo número (HR)**. Eso explica que la referencia
+  supervisada no pase de 0,494: no es que el modelo no sepa, es que la rama
+  *wearable* no lleva la señal que distingue los estadios.
 
 ### 7.8 Pendiente
 
-- Indicador de calidad para sueño (cobertura + coherencia interna) para que H6
-  sea evaluable en esta tarea.
+- ~~Indicador de calidad para sueño (cobertura + coherencia interna) para que H6
+  sea evaluable en esta tarea.~~ **Hecho el 2026-11-29**: el indicador existe y
+  H6 se midió; **no se replica** (AUROC de la calidad sola 0,49–0,54; Δ ≤ 0,031)
+  y en `C4`/`NC` no es evaluable porque la calidad es constante. Lo que sí dejó
+  es el techo de la tarea: sin HRV y con `RR = 60000/HR`, la evidencia son 16
+  medidas efectivas.
 - Validación humana de claims y hedges/boosters en los tres modelos.
 - Repeticiones de prompt en DREAMT: una pasada por modelo no cuantifica la
   varianza de muestreo. **Mecanismo implementado (2026-11-28)**: `--repetitions

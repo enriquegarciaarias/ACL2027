@@ -1362,10 +1362,12 @@ def incremental_quality_auroc(
     quality_scores: dict[str, float],
     decision_mode: str = "affective",
 ) -> dict[str, Any]:
-    """AUROC de confianza vs confianza+gate con CV agrupada por sujeto (H6)."""
-    from sklearn.linear_model import LogisticRegression
-    from sklearn.metrics import roc_auc_score
-    from sklearn.model_selection import GroupKFold
+    """AUROC de confianza vs confianza+calidad con CV agrupada por sujeto (H6).
+
+    Construye las filas con el vocabulario de WESAD y delega el ajuste en
+    :func:`sources.phase3.quality.incremental_auroc`, compartido con DREAMT.
+    """
+    from sources.phase3.quality import incremental_auroc
 
     binary = is_binary_mode(decision_mode)
     valid_decisions = ("stress", "non-stress") if binary else (
@@ -1396,29 +1398,15 @@ def incremental_quality_auroc(
                 record["subject"],
             )
         )
-    if len(rows) < 30 or len({r[3] for r in rows}) < 2:
-        return {}
-    confidence = np.array([[r[0]] for r in rows])
-    combined = np.array([[r[0], r[1]] for r in rows])
-    y = np.array([r[2] for r in rows])
-    groups = np.array([r[3] for r in rows])
-
-    splitter = GroupKFold(n_splits=min(5, len(set(groups))))
-    auroc_conf, auroc_comb = [], []
-    for train_idx, test_idx in splitter.split(confidence, y, groups):
-        if len(set(y[train_idx])) < 2 or len(set(y[test_idx])) < 2:
-            continue
-        for matrix, target in ((confidence, auroc_conf), (combined, auroc_comb)):
-            model = LogisticRegression(max_iter=1000, class_weight="balanced")
-            model.fit(matrix[train_idx], y[train_idx])
-            target.append(roc_auc_score(y[test_idx], model.decision_function(matrix[test_idx])))
-    if not auroc_conf:
+    block = incremental_auroc(rows)
+    if not block:
         return {}
     return {
-        "auroc_confidence": float(np.mean(auroc_conf)),
-        "auroc_confidence_plus_quality": float(np.mean(auroc_comb)),
-        "delta_auroc": float(np.mean(auroc_comb) - np.mean(auroc_conf)),
-        "n": len(rows),
+        "auroc_confidence": block["auroc_confidence"],
+        "auroc_confidence_plus_quality": block["auroc_confidence_plus_quality"],
+        "delta_auroc": block["delta_auroc"],
+        "n": block["n"],
+        "n_subjects": block["n_subjects"],
     }
 
 

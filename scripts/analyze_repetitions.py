@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -53,6 +54,7 @@ from sources.phase3.repetition_stats import (
     aggregate_window,
     extrapolate,
     format_metric,
+    subject_bootstrap,
     subsets,
     summarize_stability,
     vote,
@@ -215,6 +217,7 @@ def analyze(
     draws: int = 400,
     seed: int = 12345,
     labels: Mapping[str, str] | None = None,
+    bootstrap_draws: int = 2000,
 ) -> dict[str, Any]:
     """Informe completo de varianza de muestreo.
 
@@ -223,8 +226,9 @@ def analyze(
         decision_mode: ``None`` = deducir de la procedencia.
         nonstress_variant: ``None`` = deducir de la procedencia.
         draws: subconjuntos evaluados por ``k``.
-        seed: semilla de los subconjuntos aleatorios.
+        seed: semilla de los subconjuntos y del bootstrap por sujeto.
         labels: etiquetas por identificador opaco (``None`` = leer del corpus).
+        bootstrap_draws: remuestreos del IC 95 % por sujeto del ΔAUROC.
     """
     records = load_records(dirs)
     if not records:
@@ -292,13 +296,23 @@ def analyze(
         }
 
         # Una pasada por repetición (variabilidad del experimento completo).
+        # Se guarda el voto **por ventana** de cada repetición: el ΔAUROC con
+        # intervalo necesita recomponer el agregado sobre subconjuntos de
+        # sujetos, y recalcular los votos dentro del bootstrap multiplicaría el
+        # coste por 2.000.
         per_rep: dict[str, list[float]] = defaultdict(list)
+        single_votes: dict[int, dict[str, Mapping[str, Any]]] = {}
         for rep in reps:
-            voted = [
-                aggregated
-                for records in windows.values()
-                if (aggregated := aggregate_window(records, [rep])) is not None
-            ]
+            votes_for_rep = {
+                window: aggregate_window(records, [rep])
+                for window, records in windows.items()
+            }
+            single_votes[rep] = {
+                window: voted
+                for window, voted in votes_for_rep.items()
+                if voted is not None
+            }
+            voted = list(single_votes[rep].values())
             if not voted:
                 continue
             metrics = metrics_for(voted, labels, decision_mode)
@@ -323,21 +337,68 @@ def analyze(
             if record.get("status") in USABLE_STATUSES
             and record.get("confidence") is not None
         ]
+        aggregated_by_window = {
+            window: aggregate_window(records, reps)
+            for window, records in windows.items()
+        }
         conf_aggregated = [
             aggregated["confidence"]
-            for records in windows.values()
-            if (aggregated := aggregate_window(records, reps)) is not None
-            and aggregated["status"] == "valid_response"
+            for aggregated in aggregated_by_window.values()
+            if aggregated is not None
+            and aggregated.get("status") == "valid_response"
         ]
         aggregated_voted = [
             aggregated
-            for records in windows.values()
-            if (aggregated := aggregate_window(records, reps)) is not None
+            for aggregated in aggregated_by_window.values()
+            if aggregated is not None
         ]
         auroc_aggregated = (
             metrics_for(aggregated_voted, labels, decision_mode)["auroc_stress"]
             if aggregated_voted
             else float("nan")
+        )
+
+        # ΔAUROC al promediar, con IC por sujeto (el piloto daba +0,064 con 3
+        # sujetos y sin intervalo). El estadístico es el mismo que separa
+        # "una pasada" de "R repeticiones": se recalcula sobre las ventanas de
+        # los sujetos remuestreados, no sobre las 567 ventanas sueltas.
+        rows_by_subject: dict[str, list[tuple[list[Any], Any]]] = defaultdict(list)
+        for window, records in windows.items():
+            subject = str(records[0].get("subject") or "")
+            rows_by_subject[subject].append(
+                (
+                    [single_votes[rep].get(window) for rep in reps],
+                    aggregated_by_window.get(window),
+                )
+            )
+
+        def _delta_auroc(rows: Sequence[tuple[list[Any], Any]]) -> float:
+            per_rep_auroc: list[float] = []
+            for index in range(len(reps)):
+                voted = [
+                    one_pass[index]
+                    for one_pass, _aggregated in rows
+                    if one_pass[index] is not None
+                ]
+                if not voted:
+                    continue
+                value = metrics_for(voted, labels, decision_mode)["auroc_stress"]
+                if math.isfinite(value):
+                    per_rep_auroc.append(value)
+            pooled = [
+                aggregated for _one_pass, aggregated in rows if aggregated is not None
+            ]
+            if not per_rep_auroc or not pooled:
+                return float("nan")
+            return metrics_for(pooled, labels, decision_mode)["auroc_stress"] - float(
+                np.mean(per_rep_auroc)
+            )
+
+        delta_point = _delta_auroc(
+            [row for rows in rows_by_subject.values() for row in rows]
+        )
+        delta_interval = subject_bootstrap(
+            rows_by_subject, _delta_auroc, draws=bootstrap_draws, seed=seed
         )
 
         report["conditions"][condition] = {
@@ -365,6 +426,19 @@ def analyze(
                 },
                 "auroc_single_mean": single.get("auroc_stress", {}).get("mean"),
                 "auroc_aggregated": float(auroc_aggregated),
+                # La cifra que se cita: cuánto mejora el ranking de aciertos al
+                # promediar, con el sujeto como unidad de remuestreo.
+                "delta_aggregated_minus_single": {
+                    "auroc": {
+                        "point": (
+                            float(delta_point)
+                            if math.isfinite(float(delta_point))
+                            else None
+                        ),
+                        **delta_interval,
+                    },
+                    "definition": "AUROC(agregado) − media de AUROC(k=1)",
+                },
             },
         }
 
@@ -410,9 +484,23 @@ def print_report(report: Mapping[str, Any]) -> None:
         print(
             f"  confianza: valores distintos 1 pasada={confidence['single']['n_distinct']} "
             f"→ {data['n_reps']} reps={confidence['aggregated']['n_distinct']} | "
-            f"AUROC {confidence['auroc_single_mean']} → "
-            f"{confidence['auroc_aggregated']}"
+            f"AUROC {format_metric(confidence['auroc_single_mean'])} → "
+            f"{format_metric(confidence['auroc_aggregated'])}"
         )
+        delta = confidence["delta_aggregated_minus_single"]["auroc"]
+        if delta.get("available"):
+            low, high = delta["ci95"]
+            print(
+                f"  Δ AUROC al promediar: {format_metric(delta['point'], 0, '+.3f')} "
+                f"[{format_metric(low, 0, '+.3f')}; "
+                f"{format_metric(high, 0, '+.3f')}] · IC 95 % por sujeto "
+                f"({delta['n_subjects']} sujetos, {delta['draws']} remuestreos)"
+                f"{' · incluye 0' if delta['includes_zero'] else ''}"
+            )
+        else:
+            print(
+                f"  Δ AUROC al promediar: no calculable ({delta.get('reason', '')})"
+            )
         print("    k | accuracy ± sd | balanced | cobertura | abstención")
         for row in data["convergence"]:
             print(
@@ -459,6 +547,13 @@ def main(argv: list[str] | None = None) -> None:
         default=400,
         help="Subconjuntos evaluados por k (por defecto 400).",
     )
+    parser.add_argument(
+        "--bootstrap-draws",
+        type=int,
+        default=2000,
+        help="Remuestreos del IC 95 %% por sujeto del ΔAUROC al promediar "
+        "(por defecto 2000).",
+    )
     parser.add_argument("--seed", type=int, default=12345)
     parser.add_argument("--output", default="")
     args = parser.parse_args(argv)
@@ -476,6 +571,7 @@ def main(argv: list[str] | None = None) -> None:
         nonstress_variant=args.nonstress_variant,
         draws=args.draws,
         seed=args.seed,
+        bootstrap_draws=args.bootstrap_draws,
     )
     print_report(report)
 

@@ -423,3 +423,72 @@ def distribution(values: Sequence[float]) -> dict[str, Any]:
         "sd": float(np.std(clean)),
         "values": [float(v) for v in clean],
     }
+
+
+def subject_bootstrap(
+    clusters: Mapping[str, Sequence[Any]],
+    statistic: Callable[[Sequence[Any]], float],
+    *,
+    draws: int = 2000,
+    seed: int = 12345,
+) -> dict[str, Any]:
+    """IC 95 % de un estadístico remuestreando **sujetos**, no ventanas.
+
+    La ventana no es la unidad de generalización: las de un mismo sujeto
+    comparten registro, electrode y fisiología, así que remuestrear ventanas
+    estrecharía el intervalo sin ganar información (el ``n`` efectivo es el
+    número de sujetos). Este bootstrap remuestrea **clústeres completos** con
+    reemplazo y recalcula el estadístico sobre las ventanas reunidas.
+
+    Se usa para el ΔAUROC de confianza al promediar repeticiones: el piloto de
+    WESAD midió +0,064 con 3 sujetos y sin intervalo, y esa es justo la cifra que
+    hay que poder citar con él.
+
+    Args:
+        clusters: ``{sujeto: [filas]}``; las filas son opacas para este módulo.
+        statistic: ``filas -> float``; ``nan`` se descarta del intervalo.
+        draws: remuestreos (2000 por defecto, el usado en el resto del proyecto).
+        seed: semilla del generador, para que el informe sea reproducible.
+
+    Returns:
+        dict: ``available``, ``n_subjects``, ``draws``, ``ci95``, ``median``,
+        ``bootstrap_seed``, ``unit`` e ``includes_zero`` (si el 0 está dentro,
+        el efecto no se distingue de cero con estos sujetos).
+    """
+    keys = [key for key, rows in clusters.items() if rows]
+    if len(keys) < 2:
+        return {
+            "available": False,
+            "n_subjects": len(keys),
+            "reason": (
+                "hacen falta al menos 2 sujetos con ventanas para remuestrear "
+                "por clúster"
+            ),
+        }
+    rng = np.random.default_rng(seed)
+    values: list[float] = []
+    for _ in range(max(int(draws), 1)):
+        picked = rng.integers(0, len(keys), size=len(keys))
+        rows = [row for index in picked for row in clusters[keys[index]]]
+        if not rows:
+            continue
+        value = float(statistic(rows))
+        if math.isfinite(value):
+            values.append(value)
+    if not values:
+        return {
+            "available": False,
+            "n_subjects": len(keys),
+            "reason": "el estadístico no es finito en ningún remuestreo",
+        }
+    low, high = np.percentile(values, [2.5, 97.5])
+    return {
+        "available": True,
+        "n_subjects": len(keys),
+        "draws": len(values),
+        "ci95": [float(low), float(high)],
+        "median": float(np.median(values)),
+        "bootstrap_seed": int(seed),
+        "unit": "sujeto",
+        "includes_zero": bool(low <= 0.0 <= high),
+    }

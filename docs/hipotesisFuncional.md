@@ -259,8 +259,6 @@ También hay una cuestión estratégica que quiero señalar: tu H6, el valor adi
 
 Mi siguiente paso recomendado sería elaborar una tabla de diferenciación científica profunda de los cinco competidores imprescindibles, examinando para cada uno: diseño experimental, dataset, perturbaciones, variables, métricas, controles, resultados y limitaciones. Así podremos identificar qué elementos de tus hipótesis siguen siendo genuinamente diferenciadores y cuáles necesitan reformularse para evitar que un revisor considere que estás reproduciendo trabajos anteriores.
 
-papers_zoned.json
- hipotesis(1).pdf
 
 
 
@@ -737,3 +735,71 @@ Mi preferencia sería A como contribución central y B como dimensión experimen
 Una última comprobación antes de diseñar el protocolo: habría que revisar los ficheros concretos de WESAD y DREAMT que tenéis descargados, sus versiones y qué metadatos están disponibles localmente. DREAMT, en particular, tiene dos representaciones de datos (64 Hz y 100 Hz), y eso afecta a cómo construiremos las ventanas y las degradaciones.
 
 Puedo preparar el protocolo experimental comparativo de DREAMT y WESAD, con las tareas del LLM, las variables de evaluación y los criterios de referencia, manteniendo esta nueva dimensión como parte central del artículo.
+
+# Ampliaciones del alcance
+### 1. Cuantificar el desbalance de predicciones (no solo la *accuracy*)
+
+Cuando existe desbalance de clases en los datos o cuando se degrada la entrada, la *accuracy* simple puede quedar inflada por predicciones concentradas en una etiqueta dominante. Una auditoría sistemática debe calcular en cada condición y modelo:
+
+* **Distribución marginal predicha vs. distribución real y *prior* de referencia:** Comparar la frecuencia de cada clase emitida frente a la proporción real del conjunto de prueba y frente a la clase mayoritaria (por ejemplo, comprobar si una etiqueta absorbe casi todas las respuestas al caer la señal).
+* **Métricas sensibles al desbalance:** *Balanced accuracy* (promedio de sensibilidad y especificidad), *recall* y *precision* por clase, *G-Mean* y cobertura/abstención.
+
+
+* **Índice explícito de desbalance de predicciones ($\Delta_r$):** Medir la asimetría entre las frecuencias predichas de las clases en cada ejecución o condición (en tareas binarias, la diferencia normalizada entre las frecuencias de ambas clases respecto al equilibrio; en escenarios multiclase, la brecha entre la clase predicha con mayor y menor frecuencia) para detectar cuándo las respuestas se sesgan de forma marcada hacia una etiqueta en lugar de repartirse de forma equilibrada.
+
+
+
+### 2. Identificar la dirección y el régimen del desplazamiento bajo degradación
+
+Para saber **hacia dónde** se inclinan las respuestas cuando falla o se degrada la señal, hay que cruzar la etiqueta emitida con el tipo e intensidad de la perturbación:
+
+* **Barridos por tipo y severidad de degradación:** Evaluar de forma separada distintos mecanismos de pérdida de información —por ejemplo, ausencia total de un canal, valores imposibles/ceros, ruido, *dropout* aleatorio o submuestreo/pérdida estructural— para ver si cada perturbación empuja hacia una clase concreta o provoca colapso hacia un subconjunto de etiquetas.
+
+
+* **Matrices de transición / confusión condicionales:** Registrar, para las instancias que cambian de predicción respecto a la condición limpia o entre repeticiones, de qué clase parten y a qué clase saltan (por ejemplo, si las oscilaciones o errores en instancias *non-stress* van sistemáticamente hacia *stress*, o si bajo degradación severa se colapsa hacia *non-stress* o hacia ciertas clases en tareas multiclase).
+* **Sensibilidad según dominancia y temperatura:** Observar si la inestabilidad se amplifica cuando el modelo depende fuertemente de un subconjunto de variables o cuando sube la temperatura de muestreo, ya que la perturbación puede amplificar la volatilidad intrínseca de la política de decisión.
+
+
+
+### 3. Medir la volatilidad y la indecidibilidad mediante repeticiones
+
+La incertidumbre de muestreo se observa mejor repitiendo la consulta con distinta semilla o réplica independiente manteniendo idéntica la entrada:
+
+* **Tasa de cambio / volatilidad (*FlipRate* y acuerdo modal):** Medir qué fracción de ventanas o pasos cambian de etiqueta entre réplicas o secuencias, y en qué casos el modelo oscila sin mostrar abstención ni caída proporcional en su confianza declarada.
+
+
+* **Incertidumbre empírica por muestreo:** Cuando no hay acceso directo a *logits* o probabilidades internas, usar la frecuencia empírica de cada clase a través de múltiples réplicas como estimación operativa de dispersión/incertidumbre, contrastándola con la confianza numérica declarada en la salida.
+
+
+
+### 4. Auditar la calibración estratificada por clase y la abstención
+
+Un desbalance bajo incertidumbre suele venir acompañado de fallos en cómo el modelo expresa su duda o decide abstenerse:
+
+* **Calibración global vs. por clase:** Revisar ECE, *Brier score* y conjuntos/predicciones conformales desglosados por clase, ya que una cobertura o calibración aceptable en el agregado puede ocultar asimetrías fuertes entre clases (por ejemplo, mayor incertidumbre o ambigüedad en una clase que en otra).
+
+
+* **Umbrales de abstención y reglas deterministas:** Comprobar si el modelo se abstiene realmente cuando falta información o si mantiene predicciones categóricas ante datos corruptos, separando las decisiones del modelo de las compuertas externas deterministas que validan la consistencia de la entrada.
+
+### 5. Cruzar la clase de salida con la fidelidad de los *claims*
+
+Para distinguir si el desplazamiento hacia una clase obedece a un sesgo de decisión o a una lectura errónea de la señal:
+
+* **Alineamiento entre *claims* locales y veredicto:** Cruzar la etiqueta final elegida bajo degradación con el estado de los *claims* (*supported*, *contradicted*, *unsupported*) y con si la evidencia citada apunta a favor o en contra de la decisión tomada.
+* **Detección de sobreconfianza en variables derivadas:** Verificar si el modelo trata estimaciones o resúmenes degradados como hechos seguros y los usa para justificar una clase sesgada sin condicionar su peso a la fiabilidad real de la señal.
+
+
+
+---
+
+### Cómo aplicar esto en tu flujo actual
+
+1. **Generar un reporte por `(modelo, tarea, condición)**` con: distribución real vs. predicha, *accuracy* vs. *balanced accuracy* y *recall* por clase, índice de desbalance de predicciones y tasa de abstención.
+
+
+2. **Añadir un bloque de transiciones y repeticiones** sobre el subconjunto de réplicas/ventanas: porcentaje de cambio de clase, dirección del cambio (origen → destino) y discrepancia entre dispersión de respuestas y confianza declarada.
+
+
+3. **Cruzar los casos sesgados o inestables** con la tasa y orientación de los *claims* para documentar cuándo el modelo "elige una clase por inercia o sesgo" pese a tener evidencia ambigua o contradictoria.
+
+Si quieres, el siguiente paso puede ser definir la fórmula exacta y el umbral de alerta del **índice de desbalance de predicciones** para tu caso binario y multiclase, o aterrizar la tabla de auditoría para un modelo concreto.

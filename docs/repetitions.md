@@ -1425,4 +1425,119 @@ entre jobs: se leería como «solo cambia el formato». Ahora:
 3. El alcance no cambia: medido en el brazo de formato volátil, `medgemma:4b` en
    DREAMT `C3`. El brazo limpio que podría acotarlo sigue pendiente (§9.11.4).
 
+### 9.12 Fase A de WESAD: preflight, comandos y lectura fijada (2026-11-29)
+
+Fase A es la única del plan que **no necesita código nuevo en el barrido**: ya
+soporta `--repetitions`, `--sample-windows` y `--representation`, y el analizador
+distingue el corpus `_rep{R}` del de una pasada. Los cuatro brazos van sobre el
+**diseño primario** (binario `schmidt`, sin temperatura) y heredan la guardia de
+motor y la procedencia. La única pieza que faltaba era el **intervalo** del
+ΔAUROC, que el analizador publica desde el 2026-11-29
+(`--bootstrap-draws`, 2.000 remuestreos por sujeto).
+
+#### Matriz confirmada con `--dry-run` (2026-11-29, código local)
+
+| # | Brazo | Sujetos | Ventanas | `R` | Llamadas | Directorio | Tiempo |
+|---|---|---|---:|---:|---:|---|---:|
+| A1 | 7b numérico `C5` | S8–S10 | 12/sujeto | 20 | **720** | `degradation_binary_schmidt_notemp_rep20/qwen2_5_7b` | ~25 min |
+| A2 | 7b numérico `C5` | 12 eval (S5–S17 sin S12) | 567 | 3 | **1.701** | `degradation_binary_schmidt_notemp_rep3/qwen2_5_7b` | ~1 h |
+| A3 | 14b numérico `C5` | S5–S7 | 12/sujeto | 20 | **720** | `degradation_binary_schmidt_notemp_rep20/qwen3_14b` | ~1 h |
+| A4 | 7b texto `C5` | 12 eval (S5–S17 sin S12) | 567 | 3 | **1.701** | `degradation_text_binary_schmidt_notemp_rep3/qwen2_5_7b` | ~1 h |
+
+Total **4.842 llamadas**, ~3,5 h. Los cuatro dry-run devuelven exactamente esas
+cifras (`estimated_llm_calls`), así que el reparto
+`ventanas × condiciones × réplicas` está verificado antes de gastar GPU.
+
+#### Preflight (terminal SSH; solo `ls`, `cat`, `grep`, `ollama`)
+
+1. **Código desplegado.** `git -C ~/data/proyectos/ACL2027 log --oneline -1`
+   debe mostrar el commit que contiene el analizador con el estrato estricto, y
+   `git status --short` debe salir vacío. El arranque imprime ahora
+   `código: <commit>`: si en el `.out` no aparece, el job corrió otro build.
+2. **Motor.** `ollama --version` debe dar **0.40.6**, el de los corpus
+   publicados. A1 reanuda sobre el corpus del piloto y la guardia aborta
+   (código 2) si `model`, `model_digest` u `ollama_version` difieren: es lo
+   correcto, porque un build nuevo es indistinguible de la varianza que se mide.
+   Comprobación directa:
+   `cat ~/data/proyectos/ACL2027/results/output/WESAD/PHASE2/degradation_binary_schmidt_notemp_rep20/qwen2_5_7b/run_provenance.json`
+3. **Corpus del piloto intacto.**
+   `ls ~/data/proyectos/ACL2027/results/output/WESAD/PHASE2/degradation_binary_schmidt_notemp_rep20/qwen2_5_7b/`
+   debe listar `S5/S6/S7.responses.jsonl` y `run_provenance.json`. Si falta,
+   A1 generaría solo S8–S10 y el informe saldría con 3 sujetos en vez de 6.
+4. **Modelos.** `ollama list | grep -E 'qwen2.5:7b|qwen3:14b'`. El barrido
+   **aborta** si el modelo no está instalado (no escribe `timeout`s cacheados).
+
+#### Generación (cuatro comandos, uno por brazo)
+
+```bash
+~/data/launch_lsi.sh --proc run_ACL.sh --time 02:00:00 -- --proc GENERATE --experiment degradation --subject WESAD --model qwen2.5:7b --representation numeric --decision-mode binary --nonstress-variant schmidt --temperature exclude --conditions C5_total_both --subjects S8,S9,S10 --sample-windows 12 --repetitions 20
+```
+
+```bash
+~/data/launch_lsi.sh --proc run_ACL.sh --time 03:00:00 -- --proc GENERATE --experiment degradation --subject WESAD --model qwen2.5:7b --representation numeric --decision-mode binary --nonstress-variant schmidt --temperature exclude --conditions C5_total_both --repetitions 3
+```
+
+```bash
+~/data/launch_lsi.sh --proc run_ACL.sh --time 03:00:00 -- --proc GENERATE --experiment degradation --subject WESAD --model qwen3:14b --representation numeric --decision-mode binary --nonstress-variant schmidt --temperature exclude --conditions C5_total_both --subjects S5,S6,S7 --sample-windows 12 --repetitions 20
+```
+
+```bash
+~/data/launch_lsi.sh --proc run_ACL.sh --time 03:00:00 -- --proc GENERATE --experiment degradation --subject WESAD --model qwen2.5:7b --representation text --decision-mode binary --nonstress-variant schmidt --temperature exclude --conditions C5_total_both --repetitions 3
+```
+
+#### Análisis (16 s–1 min cada uno, sin LLM, en nodo de cálculo)
+
+```bash
+srun --partition=A5000 --gres=gpu:1 --cpus-per-task=8 --mem=16G --time=00:20:00 --pty bash
+```
+
+Dentro de la sesión (`cd ~/data/proyectos/ACL2027` una vez):
+
+```bash
+.venv/bin/python main.py --proc EVALUATE --experiment degradation --subject WESAD --model qwen2.5:7b --representation numeric --repetitions 20 --decision-mode binary --nonstress-variant schmidt --output results/output/WESAD/PHASE2/repetitions_rep20_qwen2_5_7b_6subjects.json
+```
+
+```bash
+.venv/bin/python main.py --proc EVALUATE --experiment degradation --subject WESAD --model qwen2.5:7b --representation numeric --repetitions 3 --decision-mode binary --nonstress-variant schmidt --output results/output/WESAD/PHASE2/repetitions_rep3_qwen2_5_7b_c5.json
+```
+
+```bash
+.venv/bin/python main.py --proc EVALUATE --experiment degradation --subject WESAD --model qwen3:14b --representation numeric --repetitions 20 --decision-mode binary --nonstress-variant schmidt --output results/output/WESAD/PHASE2/repetitions_rep20_qwen3_14b_c5.json
+```
+
+```bash
+.venv/bin/python main.py --proc EVALUATE --experiment degradation --subject WESAD --model qwen2.5:7b --representation text --repetitions 3 --decision-mode binary --nonstress-variant schmidt --output results/output/WESAD/PHASE2/repetitions_rep3_qwen2_5_7b_text_c5.json
+```
+
+El despachador resuelve el directorio con `resolve_repetitions_dir` (nunca cae
+al corpus de una pasada) y con `--output` distinto para cada brazo no se pisa
+ningún informe anterior.
+
+#### Lectura fijada **antes** de medir
+
+| Brazo | Pregunta | Cierra si | No cierra si |
+|---|---|---|---|
+| A1 | ¿El +0,064 de AUROC al promediar (`confidence.auroc_single_mean` → `auroc_aggregated`) se sostiene con 6 sujetos? | El IC 95 % por sujeto de `delta_aggregated_minus_single.auroc` **excluye 0** y conserva el signo positivo → se cita con 6 sujetos. | El IC incluye 0 → se cita solo como piloto de 3 sujetos y el +0,064 queda como indicio. |
+| A2 | ¿El `R = 3` predeclarado basta a escala completa (567 ventanas)? | `acuerdo` ≥ 0,98 y `k(2pp)` ≤ 3 → regla confirmada. | `acuerdo` < 0,98 → se aplica la misma regla sin cambiarla (más réplicas en ese brazo). |
+| A3 | ¿La **dispersión** de confianza predice errores mejor que su nivel (14b, única confianza graduada)? | Se une `windows[].confidence_std` con la etiqueta por id opaco y la dispersión ordena aciertos con AUROC > el de `confidence_mean` de la misma tabla. | La dispersión no supera al nivel → H2a se queda en el nivel y se reporta el nulo. |
+| A4 | ¿El brazo textual tiene otra varianza y establece las inválidas de formato? | `acuerdo` ≥ 0,98 → cerrado con nota, citando `invál` junto a `cov1`. | `acuerdo` < 0,98 → el texto introduce varianza de **decisión**, no solo de formato. |
+
+El ΔAUROC con IC se publica desde 2026-11-29 en
+`confidence.delta_aggregated_minus_single.auroc` (`point`, `ci95`,
+`n_subjects`, `draws`, `includes_zero`), remuestreando **sujetos** con
+`--bootstrap-draws` (2.000 por defecto): el piloto daba dos puntos sueltos
+(0,761 → 0,825) y esa cifra no se podía citar con intervalo.
+
+Criterio de parada común (ya predeclarado en §9.1 y §4): un brazo con acuerdo
+modal ≥ 0,98 **se cierra con nota** y no se escala a más sujetos.
+
+#### La repetición 0 de A2/A4 se **genera**, no se copia
+
+§9.3 admitía copiar la rep 0 desde el corpus base (mismo prompt, semilla 42)
+para ahorrar 567 llamadas por brazo (~20 min). Se descarta: generar la rep 0
+cuesta 20 min y regala un **control de reproducibilidad** rep 0 ↔ corpus
+publicado con el mismo motor, que es justo lo que §9.11 mide en DREAMT y
+PhysioNet. Copiar el registro dejaría ese control sin hacer y mezclaría un
+corpus editado a mano con uno generado.
+
 

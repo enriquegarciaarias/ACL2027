@@ -31,6 +31,7 @@ def _record(
     repetition: int,
     condition: str = "C0_clean",
     status: str = "valid_response",
+    subject: str = "S5",
 ) -> dict:
     return {
         "window_id_opaque": window,
@@ -42,6 +43,7 @@ def _record(
         "model": "qwen2.5:7b",
         "decision_mode": "stress_binary",
         "nonstress_variant": "schmidt",
+        "subject": subject,
     }
 
 
@@ -337,3 +339,87 @@ def test_analyze_explains_windows_outside_variant(tmp_path):
         ar.analyze([tmp_path], decision_mode="stress_binary",
                    nonstress_variant="schmidt", labels={})
     assert "fuera de la variante" in str(excinfo.value)
+
+
+# ---------------------------------------------------------------------------
+# ΔAUROC al promediar, con IC por sujeto
+# ---------------------------------------------------------------------------
+def test_subject_bootstrap_needs_two_subjects():
+    """Con un solo sujeto no hay nada que remuestrear: se declara, no se inventa."""
+    report = ar.subject_bootstrap({"S5": [1.0, 2.0]}, lambda rows: 0.5)
+    assert report["available"] is False
+    assert report["n_subjects"] == 1
+    assert "2 sujetos" in report["reason"]
+
+
+def test_subject_bootstrap_is_reproducible_and_declares_the_unit():
+    clusters = {"S5": [1.0], "S6": [2.0], "S7": [3.0]}
+    mean = lambda rows: float(sum(rows) / len(rows))  # noqa: E731
+    first = ar.subject_bootstrap(clusters, mean, draws=200, seed=7)
+    second = ar.subject_bootstrap(clusters, mean, draws=200, seed=7)
+    assert first == second                     # misma semilla, mismo informe
+    assert first["available"] is True
+    assert first["unit"] == "sujeto"
+    assert first["n_subjects"] == 3
+    assert first["ci95"][0] <= first["ci95"][1]
+    assert first["includes_zero"] is False     # la media siempre vale ≥ 1
+
+
+def test_analyze_publishes_the_delta_with_a_subject_level_interval(tmp_path):
+    """El ΔAUROC se cita con el sujeto como unidad, no con la ventana."""
+    rows = []
+    labels = {}
+    for subject in ("S5", "S6"):
+        for window, decision, truth in (
+            (f"{subject}_w1", "stress", "stress"),
+            (f"{subject}_w2", "stress", "baseline"),
+            (f"{subject}_w3", "non-stress", "baseline"),
+        ):
+            for rep in range(3):
+                rows.append(_record(window, decision, 85, rep, subject=subject))
+            labels[window] = truth
+    _write(tmp_path / "S5.responses.jsonl", rows)
+    report = ar.analyze([tmp_path], draws=20, labels=labels, bootstrap_draws=100)
+    confidence = report["conditions"]["C0_clean"]["confidence"]
+    interval = confidence["delta_aggregated_minus_single"]["auroc"]
+    assert interval["available"] is True
+    assert interval["n_subjects"] == 2
+    assert interval["draws"] <= 100
+    expected = confidence["auroc_aggregated"] - confidence["auroc_single_mean"]
+    assert interval["point"] == pytest.approx(expected, abs=1e-9)
+
+
+def test_analyze_degrades_gracefully_without_subject_field(tmp_path):
+    """Corpus antiguos sin ``subject``: Δ no calculable, no una excepción."""
+    rows = [_record("win_a", "stress", 85, rep) for rep in range(3)]
+    for row in rows:
+        row.pop("subject")
+    _write(tmp_path / "S5.responses.jsonl", rows)
+    report = ar.analyze([tmp_path], draws=10, labels={"win_a": "stress"})
+    interval = report["conditions"]["C0_clean"]["confidence"][
+        "delta_aggregated_minus_single"
+    ]["auroc"]
+    assert interval["available"] is False
+    assert interval["n_subjects"] == 1
+
+
+def test_print_report_shows_the_delta_and_its_interval(tmp_path, capsys):
+    """La consola del servidor debe mostrar el Δ con su IC, no dos puntos sueltos."""
+    rows = []
+    labels = {}
+    for subject in ("S5", "S6"):
+        for window, truth in (
+            (f"{subject}_w1", "stress"),
+            (f"{subject}_w2", "baseline"),
+        ):
+            for rep in range(3):
+                decision = "stress" if truth == "stress" else "non-stress"
+                rows.append(_record(window, decision, 85, rep, subject=subject))
+            labels[window] = truth
+    _write(tmp_path / "S5.responses.jsonl", rows)
+    report = ar.analyze([tmp_path], draws=10, labels=labels, bootstrap_draws=50)
+    ar.print_report(report)
+    printed = capsys.readouterr().out
+    assert "Δ AUROC al promediar" in printed
+    assert "IC 95 % por sujeto" in printed
+    assert "2 sujetos" in printed

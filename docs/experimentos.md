@@ -1473,9 +1473,11 @@ corrección cara —recalcular E1 con referencia de desarrollo— **no** se ejec
    prior de etiqueta).
 3. Validación humana de una muestra de claims y de hedges/boosters (idealmente
    con un segundo anotador).
-4. **Ampliar E11 a S8–S10** (mismo R=20, 1.440 llamadas, ~50 min) si se quiere
-   citar el +0,064 de AUROC de confianza. El brazo textual del diseño primario
-   (H3) ya está cerrado para los dos modelos (§5.7 de
+4. **Fase A de repeticiones de WESAD** (plan y lectura fijados en §9.12 de
+   [`repetitions.md`](repetitions.md)): A1 amplía E11 a S8–S10 (720 llamadas,
+   ~25 min) y desde 2026-11-29 el analizador publica el ΔAUROC **con IC 95 % por
+   sujeto**, que es lo que faltaba para citar el +0,064. El brazo textual del
+   diseño primario (H3) ya está cerrado para los dos modelos (§5.7 de
    [`resultados_jerarquia.md`](resultados_jerarquia.md)).
 5. Dataset externo con **inducción de estrés** (UBFC-Phys / SWELL-KW) para
    validez externa del endpoint.

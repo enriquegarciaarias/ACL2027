@@ -129,7 +129,45 @@ def load_records(
             if split and record.get("split") != split:
                 continue
             records.append(record)
-    return records
+    return deduplicate_records(records)
+
+
+def deduplicate_records(
+    records: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Una respuesta por ``(sujeto, condición, ventana, repetición)``.
+
+    Un corpus puede traer la misma pregunta dos veces si el barrido se relanzó
+    en paralelo o se reanudó sin ver las respuestas ya escritas. Contarlas dos
+    veces da a esas ventanas el doble de peso en cualquier métrica.
+
+    Caso real (2026-11-18): el corpus textual del diseño primario tiene **1.115
+    pares duplicados** en S13–S17 (790 registros por condición en vez de 567),
+    con el mismo prompt y la misma semilla; 1.108 de 1.115 coinciden también en
+    la decisión. Se conserva la **primera** respuesta y se informa del resto.
+    """
+    unique: dict[tuple[Any, ...], dict[str, Any]] = {}
+    conflicts = 0
+    for record in records:
+        key = (
+            record.get("subject"),
+            record.get("condition_id"),
+            record.get("window_id"),
+            int(record.get("repetition", 0) or 0),
+        )
+        previous = unique.get(key)
+        if previous is not None:
+            if previous.get("decision") != record.get("decision"):
+                conflicts += 1
+            continue
+        unique[key] = record
+    dropped = len(records) - len(unique)
+    if dropped:
+        print(
+            f"Registros duplicados descartados: {dropped} "
+            f"(misma clave con decisión distinta: {conflicts})"
+        )
+    return list(unique.values())
 
 
 def infer_variant(records: list[dict[str, Any]]) -> str:
@@ -165,6 +203,49 @@ def filter_primary_variant(
         for record in records
         if labels.get(record.get("window_id")) in allowed
     ]
+
+
+def prepare_comparison_records(
+    other_dir: Path,
+    conditions: set[str],
+    split: str,
+    *,
+    binary: bool,
+    labels: dict[str, str],
+    variant: str,
+    recovery: bool = True,
+) -> list[dict[str, Any]]:
+    """Carga el **otro brazo** de representación con el mismo filtro de variante.
+
+    El brazo base se filtra por variante desde siempre; el de comparación no lo
+    hacía, así que la tabla de H3 enfrentaba el numérico sobre 424 ventanas con
+    el textual sobre **567** (con ``meditation`` dentro). El efecto: C5 textual
+    pasaba de 0,326 a 0,252 y C0 de 0,835 a 0,762. Corregido el 2026-11-29; los
+    niveles publicados en §5.7 de ``resultados_jerarquia.md`` se recalcularon.
+
+    Args:
+        other_dir: directorio del otro brazo (``degradation_text...``).
+        conditions: condiciones a conservar.
+        split: ``evaluation`` (descarta desarrollo) o vacío.
+        binary: si el corpus es de la tarea binaria (aplica la variante).
+        labels: etiqueta real por ``window_id``.
+        variant: variante ``non-stress`` declarada (``schmidt``…).
+        recovery: recuperación tolerante de inválidas de formato.
+
+    Returns:
+        list[dict]: registros recuperados y filtrados por la variante.
+    """
+    records = load_records(other_dir, conditions, split)
+    if recovery:
+        records, _ = apply_recovery(
+            records,
+            decision_mode=(
+                DECISION_MODE_STRESS_BINARY if binary else DECISION_MODE_AFFECTIVE
+            ),
+        )
+    if binary:
+        records = filter_primary_variant(records, labels, variant)
+    return records
 
 
 def _certainty_stats(items: list[dict[str, Any]]) -> dict[str, Any]:
@@ -819,8 +900,6 @@ def main(argv: list[str] | None = None) -> None:
 
     output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    with output_path.open("w", encoding="utf-8") as fh:
-        json.dump(report, fh, indent=2, ensure_ascii=False)
 
     print(
         f"\nTarea: {'binary' if binary else 'affective'} | "
@@ -1063,15 +1142,25 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.compare_with:
         other_dir = Path(args.compare_with)
-        other_records = load_records(other_dir, set(conditions), split)
-        if not args.no_recovery:
-            other_records, _ = apply_recovery(
-                other_records,
-                decision_mode=DECISION_MODE_STRESS_BINARY if binary else DECISION_MODE_AFFECTIVE,
-            )
+        other_records = prepare_comparison_records(
+            other_dir,
+            set(conditions),
+            split,
+            binary=binary,
+            labels=labels,
+            variant=variant,
+            recovery=not args.no_recovery,
+        )
         other_by_condition: dict[str, list[dict[str, Any]]] = defaultdict(list)
         for record in other_records:
             other_by_condition[record["condition_id"]].append(record)
+        # Con recuperación activa, `n_invalid` del otro brazo es siempre 0: el
+        # número informativo es cuántas se recuperaron (el 7b textual produce
+        # inválidas al copiar "not available" en `direction`/`magnitude`).
+        recovered_by_condition: dict[str, int] = defaultdict(int)
+        for record in other_records:
+            if record.get("recovered"):
+                recovered_by_condition[record["condition_id"]] += 1
         report["comparison"] = {
             "other_dir": str(other_dir),
             "conditions": {},
@@ -1079,7 +1168,7 @@ def main(argv: list[str] | None = None) -> None:
         print("\n=== H3: contraste de representaciones (numérica vs otra) ===")
         print(
             f"{'condición':16s} {'acc_num':>8s} {'acc_txt':>8s} {'Δacc':>7s} "
-            f"{'cob_num':>8s} {'cob_txt':>8s} {'inv_txt':>8s} "
+            f"{'cob_num':>8s} {'cob_txt':>8s} {'rec_txt':>8s} "
             f"{'abst_num':>9s} {'abst_txt':>9s} {'Δabst':>7s} {'Δclaims':>8s} {'Δcerteza':>9s}"
         )
         for condition in conditions:
@@ -1115,6 +1204,7 @@ def main(argv: list[str] | None = None) -> None:
                     "abstention_rate": other["abstention_rate"],
                     "coverage": other.get("coverage"),
                     "n_invalid": other.get("n_invalid"),
+                    "n_recovered": int(recovered_by_condition.get(condition, 0)),
                     "n": other.get("n"),
                     "claims_supported": other["claims"]["supported_rate"],
                     "certainty_index": other["certainty"]["certainty_index_mean"],
@@ -1133,7 +1223,7 @@ def main(argv: list[str] | None = None) -> None:
                 f"{d_acc:7.3f} "
                 f"{(float('nan') if cov_num is None else cov_num):8.3f} "
                 f"{(float('nan') if cov_txt is None else cov_txt):8.3f} "
-                f"{other.get('n_invalid') or 0:8d} "
+                f"{int(recovered_by_condition.get(condition, 0)):8d} "
                 f"{base['abstention_rate']:9.3f} "
                 f"{other['abstention_rate']:9.3f} {d_abst:7.3f} "
                 f"{d_claims:8.3f} {d_cert:9.3f}"
@@ -1149,6 +1239,11 @@ def main(argv: list[str] | None = None) -> None:
                 f"texto Δacc={num[worst]['other']['accuracy'] - num[base_condition]['other']['accuracy']:+.3f}"
             )
 
+    # El informe se escribe **al final**: el bloque de comparación H3 (que se
+    # calcula después de las tablas por condición) no llegaba al JSON porque el
+    # volcado estaba antes. Publicado sin `comparison` hasta el 2026-11-29.
+    with output_path.open("w", encoding="utf-8") as fh:
+        json.dump(report, fh, indent=2, ensure_ascii=False)
     print(f"\nReporte: {output_path}")
 
 

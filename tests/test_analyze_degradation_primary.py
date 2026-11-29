@@ -146,6 +146,10 @@ def test_h3_comparison_reports_coverage_and_invalid():
     Sin ellas, una diferencia de accuracy entre representaciones puede ser solo
     un subconjunto distinto de ventanas: el brazo textual produce inválidas al
     copiar "not available" en los claims (155 en el 7b, concentradas en C4).
+
+    Con `--recovery` el brazo de comparación no conserva ninguna inválida
+    (`n_invalid` = 0), así que la columna informativa es **recuperadas**; el
+    contador de inválidas se mantiene en el JSON.
     """
     from pathlib import Path
 
@@ -153,4 +157,104 @@ def test_h3_comparison_reports_coverage_and_invalid():
     assert '"coverage": base.get("coverage")' in source
     assert '"coverage": other.get("coverage")' in source
     assert '"n_invalid": other.get("n_invalid")' in source
-    assert "'cob_num':>8s" in source and "'inv_txt':>8s" in source
+    assert '"n_recovered": int(recovered_by_condition.get(condition, 0))' in source
+    assert "'cob_num':>8s" in source and "'rec_txt':>8s" in source
+
+
+# ---------------------------------------------------------------------------
+# Duplicados y filtro del brazo de comparación (incidente del 2026-11-29)
+# ---------------------------------------------------------------------------
+def test_load_records_descuenta_duplicados(tmp_path, capsys):
+    """La misma pregunta dos veces no puede pesar el doble en la métrica."""
+    import json
+
+    record = _record("WESAD:S5:w00001", "stress")
+    path = tmp_path / "S5.responses.jsonl"
+    path.write_text(
+        json.dumps(record) + "\n" + json.dumps(record) + "\n", encoding="utf-8"
+    )
+
+    records = ad.load_records(tmp_path, {"C0_clean"}, split="")
+
+    assert len(records) == 1
+    assert "Registros duplicados descartados: 1" in capsys.readouterr().out
+
+
+def test_deduplicate_records_keeps_the_first_and_counts_conflicts(capsys):
+    first = _record("WESAD:S5:w00001", "stress")
+    second = _record("WESAD:S5:w00001", "non-stress")
+
+    kept = ad.deduplicate_records([first, second])
+
+    assert kept == [first]
+    assert "decisión distinta: 1" in capsys.readouterr().out
+
+
+def test_deduplicate_records_respeta_las_repeticiones():
+    """Con R>1, la misma ventana con otra repetición es otro dato, no un duplicado."""
+    rows = [
+        _record("WESAD:S5:w00001", "stress", repetition=0),
+        _record("WESAD:S5:w00001", "non-stress", repetition=1),
+    ]
+
+    assert len(ad.deduplicate_records(rows)) == 2
+
+
+def test_prepare_comparison_records_filters_the_variant(tmp_path):
+    """El brazo de comparación debe usar las mismas ventanas que el base.
+
+    Sin este filtro la tabla de H3 comparaba 424 ventanas numéricas con 567
+    textuales (``meditation`` incluida) y el textual caía de 0,326 a 0,252.
+    """
+    import json
+
+    labels = {
+        "WESAD:S5:w00001": "stress",
+        "WESAD:S5:w00002": "baseline",
+        "WESAD:S5:w00003": "meditation",
+    }
+    path = tmp_path / "S5.responses.jsonl"
+    with path.open("w", encoding="utf-8") as fh:
+        for window, decision in (
+            ("WESAD:S5:w00001", "stress"),
+            ("WESAD:S5:w00002", "non-stress"),
+            ("WESAD:S5:w00003", "stress"),
+        ):
+            fh.write(json.dumps(_record(window, decision)) + "\n")
+
+    binary = ad.prepare_comparison_records(
+        tmp_path,
+        {"C0_clean"},
+        "",
+        binary=True,
+        labels=labels,
+        variant="schmidt",
+        recovery=False,
+    )
+    affective = ad.prepare_comparison_records(
+        tmp_path,
+        {"C0_clean"},
+        "",
+        binary=False,
+        labels=labels,
+        variant="schmidt",
+        recovery=False,
+    )
+
+    assert [r["window_id"] for r in binary] == ["WESAD:S5:w00001", "WESAD:S5:w00002"]
+    assert len(affective) == 3
+
+
+def test_report_is_written_after_the_h3_comparison():
+    """El JSON debe incluir el contraste H3.
+
+    El volcado estaba antes del bloque de comparación, así que el informe
+    publicado salía sin `comparison`: las cifras de H3 solo existían en la
+    consola y no se podían auditar (corregido el 2026-11-29).
+    """
+    from pathlib import Path
+
+    source = Path("scripts/analyze_degradation.py").read_text(encoding="utf-8")
+    comparison_block = source.index('report["comparison"] = {')
+    dump = source.index("json.dump(report, fh")
+    assert comparison_block < dump

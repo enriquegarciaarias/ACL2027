@@ -145,16 +145,22 @@ evaluó con el eje de verdad.
 
 | Condición | 7b num. | 7b txt. | Δ | 14b num. | 14b txt. | Δ |
 |---|---:|---:|---:|---:|---:|---:|
-| `C0` | 0,908 | 0,762 | **−0,146** | 0,915 | 0,903 | −0,012 |
-| `C5` | 0,682 | 0,252 | **−0,429** | 0,826 | 0,952 | artefacto de cobertura |
+| `C0` | 0,908 | 0,835 | **−0,073** | 0,915 | 0,889 | −0,026 |
+| `C5` | 0,682 | 0,323 | **−0,358** | 0,826 | 0,928 | +0,101 |
 
-- Efecto de la degradación (C0→C5): numérico **−0,226**, texto **−0,510** en el 7b;
-  **−0,220** y **−0,442** en el 14b. **El texto duplica el coste de la degradación.**
-- El +0,126 del 14b textual en `C5` es cobertura: se abstiene en el 52 % de las
-  ventanas. En utilidad (`acc*`) pierde **−0,239**.
-- El 7b textual produce **155 inválidas** (5,5 %, 140 en `C4`) por
-  `direction: "not available"`: el esquema **no tiene una categoría para «claim de
-  ausencia»**. Es una limitación de diseño, no un alias que se pueda añadir después.
+- **Corrección del 2026-11-29**: la tabla anterior (7b textual 0,762 / 0,252)
+  evaluaba el texto sobre **567** ventanas (con `meditation`) y el numérico sobre
+  424, y contaba **1.115 duplicados** del corpus textual. Corregido, el 7b sube
+  2,5–8,1 pp y el 14b baja 1,4–2,8 pp; **el efecto de la degradación no cambia**.
+- Efecto de la degradación (C0→C5, en `acc*`): numérico **−0,226**, texto
+  **−0,512** en el 7b; **−0,219** y **−0,493** en el 14b. **El texto duplica el
+  coste de la degradación en los dos modelos.**
+- El +0,101 del 14b textual en `C5` es cobertura: se abstiene en el **57,5 %** de
+  las ventanas (92,5 % en `C2`). En utilidad (`acc*`) pierde **−0,302**.
+- El 7b textual produce **108 inválidas únicas** (155 contando duplicados; 100 en
+  `C4`) por `direction: "not available"`: el esquema **no tiene una categoría para
+  «claim de ausencia»**. Es una limitación de diseño, no un alias que se pueda
+  añadir después.
 
 **DREAMT (480 ventanas/condición), interacción con el modelo:**
 
@@ -188,9 +194,15 @@ ese brazo y no con DREAMT.
 - **Repeticiones (E11, 20 pasadas por ventana)**: la confianza **no codifica** la
   incertidumbre. Una ventana empata 10/10 entre clases con confianza **85 ± 0,0**
   en las 20 repeticiones. Repetir **revela** la incertidumbre, no la arregla; con
-  el motor del servidor, promediar repeticiones sube el AUROC de confianza
-  **+0,064** (≈1,9 sd). Para describir una ventana harían falta k ≈ 20; para el
-  agregado, k = 3.
+  el motor del servidor, promediar repeticiones sube el AUROC calculado sobre la
+  confianza **+0,021 [0,007; 0,036]** con 12 sujetos y 424 ventanas (`+0,032`
+  con 6 sujetos y `+0,064` con 3): el signo se sostiene y el tamaño **cae al
+  crecer la muestra**, así que el efecto es **pequeño**, no una corrección. Con
+  dos valores de confianza ese AUROC es prácticamente la balanced accuracy
+  (0,729 frente a 0,718), así que mide la ganancia de agregar la **decisión**;
+  lo que no cambia es la confianza: 85 ± 0,0 en el 90 % de las ventanas. Para
+  describir una ventana harían falta k ≈ 20; para el agregado, k = 1 basta
+  (`sd1` = 0,001).
 - **PhysioNet**: el efecto se **invierte**. Con evidencia inutilizable (`noisy`),
   el modelo no solo no se abstiene: se vuelve **más asertivo** (P(`noisy`>resto)
   = 0,603, **Cliff δ = +0,206**, p = 0,0008), mientras en WESAD la degradación

@@ -270,6 +270,187 @@ Extrapolación: **k ≈ 3 para ±3 pp** y **k ≈ 5 para ±2 pp** sobre esta mue
 La accuracy sube +4,2 pp al agregar 20 repeticiones (≈1 desviación típica: **no
 concluyente**); el AUROC sube +0,064 (≈1,9 desviaciones: **sugerente**).
 
+#### 8.2.1 Ampliación a 6 sujetos (A1, 2026-11-29): el signo se sostiene, el tamaño se reduce a la mitad
+
+Job **16737** (`qwen2.5:7b`, `C5_total_both`, S8–S10 añadidos a S5–S7,
+`--sample-windows 12 --repetitions 20`, commit `65008aa`, Ollama 0.40.6, digest
+`845dbda0…`): **720 llamadas, 0 errores, 25 min 42 s**. El job recorrió solo
+S8–S10 (S5–S7 no estaban en `--subjects`, así que sus tres ficheros quedaron
+intactos) y el informe los reúne todos: pasa de 30 a **60 ventanas de la
+variante** (72 en total, 12 de `meditation` descartadas).
+
+| Métrica | Una pasada (20 valores) | Agregado k=20 |
+|---|---|---|
+| Accuracy | 0,667 ± 0,032 | 0,695 |
+| Balanced | 0,701 ± 0,019 | 0,718 |
+| AUROC confianza | 0,703 | **0,735** |
+| Cobertura | 1,000 (0 abstenciones) | 0,983 |
+
+- **Δ AUROC al promediar: +0,032 [0,002; 0,068]**, IC 95 % por sujeto (6 sujetos,
+  2.000 remuestreos): **el signo replica y el IC excluye 0**, pero el efecto es
+  **la mitad** del +0,064 del piloto de 3 sujetos y el extremo inferior roza el
+  cero (0,002). Se cita como **efecto pequeño con 6 sujetos**, no como el
+  «+0,064 (≈1,9 sd)» del piloto.
+- **Acuerdo modal 0,955** (80 % de ventanas deterministas, entropía 0,140 bits,
+  sd intra de confianza 0,31, confianza constante en 90 %). Por debajo del 0,98
+  del criterio de parada: la auditoría de ventana sigue en la **banda
+  intermedia**, igual que con 3 sujetos (0,935), y sigue necesitando k ≈ 20 para
+  describir una ventana.
+- Una ventana de las 60 empata a 10/10 (cobertura 0,983 en k=20), el mismo caso
+  que §8.3 documentó con 3 sujetos.
+- **`k(2pp) = 3`**: sobre este brazo el `R = 3` predeclarado basta, coherente con
+  lo que A2 va a verificar a escala completa; `k(3pp) = 2` y `k(1pp) = 11`.
+- Sin respuestas inválidas ni abstenciones en las 720 llamadas: con
+  `qwen2.5:7b` el formato no es volátil, como en la Fase C de PhysioNet.
+
+Lo que cambia respecto al piloto **no es la dirección sino el nivel**: en 3
+sujetos el AUROC de una pasada era 0,761 y en 6 es 0,703 (S8–S10 es una muestra
+más difícil), y la ganancia al promediar cae de +0,064 a +0,032. Con 6 clústeres
+el intervalo es grueso; el dato sostiene «promediar ayuda poco y de forma
+positiva», no «promediar arregla la confianza» (la confianza sigue tomando 2
+valores en una pasada y 4 al promediar 20).
+
+**Qué mide exactamente ese AUROC.** Con dos valores de confianza (85 y 75) y
+`p_positiva = conf` si predice `stress` e `1 − conf` si predice `non-stress`, el
+AUROC de `evaluate_binary_records` es una función de la matriz de confusión
+(0,703 frente a balanced 0,701: prácticamente lo mismo). **No** es el ranking de
+aciertos de H2a (`auroc_from_scores` sobre la corrección), aunque el nombre se
+parezca. Por tanto el +0,032 mide la **ganancia de agregación de la decisión**;
+la pieza que sostiene «repetir no arregla la confianza» es la otra cara del
+mismo informe: la confianza vale **85 ± 0,0 en el 90 % de las ventanas** y solo
+toma 2 valores distintos en una pasada. Promediar 20 repeticiones la convierte
+en 4 valores, que es resolución **creada por el promedio**, no información nueva
+del modelo.
+
+#### 8.2.2 A2: a escala completa el agregado no depende de las réplicas (2026-11-29)
+
+Job **16739** (`qwen2.5:7b`, numérico, `C5_total_both`, 12 sujetos de
+evaluación, todas las ventanas, `--repetitions 3`, semillas 42–44): **1.701
+llamadas, 0 errores**. El informe reúne 1.701 registros, descarta 429 (143
+ventanas de `meditation` × 3) y evalúa **424 ventanas completas**.
+
+| Métrica | Una pasada | Agregado k=3 |
+|---|---|---|
+| Accuracy | 0,676 ± 0,001 | 0,677 |
+| Balanced | 0,718 ± 0,003 | 0,720 |
+| AUROC | 0,729 | 0,750 |
+| Cobertura | 1,000 (0 abstenciones) | 1,000 |
+
+- **Δ AUROC: +0,021 [0,007; 0,036]** con **12 sujetos** (2.000 remuestreos). Es
+  el intervalo más estrecho de los tres brazos y **excluye 0 con margen**.
+- **Acuerdo modal 0,976** (92,9 % de ventanas deterministas; 30 de 424 cambian
+  una sola vez de 3), entropía 0,065 bits, confianza constante en 89,6 %, **sin
+  respuestas inválidas**.
+- **`k(2pp) = 1`**: la desviación de la accuracy entre pasadas es **0,001**
+  (±0,1 pp), así que una sola pasada ya sobra para el agregado.
+
+**Cierra por la parte de la regla que protege al agregado, no por el acuerdo
+modal, y la desviación se declara en vez de reescribir la regla.** §9.12 pedía
+`acuerdo ≥ 0,98` **y** `k(2pp) ≤ 3`; A2 da 0,976 y 1.
+
+- El umbral 0,98 se fijó sobre auditorías de **R=20** (§4). Con `R = 3`, una
+  ventana que cambia una vez tiene acuerdo 2/3, así que el acuerdo modal **no es
+  comparable entre valores de R** (mismo fenómeno en A1: 0,935 con R=20 y 3
+  sujetos, 0,955 con 6). La cantidad comparable es la probabilidad de cambio por
+  sorteo: `p = 1 − (1 − 0,071)^{1/3} = 0,024` a partir de las 30/424 ventanas con
+  algún cambio. Esa `p` proyectada a R=20 daría ~39 % de ventanas con algún
+  cambio, del orden del 20–27 % observado en las muestras de 3–6 sujetos.
+- **No se escala A2**: el objetivo de la regla era que el agregado no dependiera
+  del muestreo, y eso está medido con creces (`sd1` = 0,001, `k≈1` para ±1 pp).
+  Añadir réplicas no movería ninguna cifra citada.
+
+**Progresión del efecto (la cifra que se cita):**
+
+| Muestra | Ventanas | Δ AUROC al promediar |
+|---|---:|---|
+| 3 sujetos (piloto) | 30 | +0,064 (≈1,9 sd, sin IC) |
+| 6 sujetos (A1) | 60 | +0,032 [0,002; 0,068] |
+| 12 sujetos (A2) | 424 | **+0,021 [0,007; 0,036]** |
+
+El signo se sostiene en las tres y el tamaño **cae al crecer la muestra**:
+promediar repeticiones mejora el agregado de forma pequeña y estable, no lo
+arregla. Con 12 sujetos el intervalo es estrecho y excluye 0, así que la
+afirmación citable es la última fila.
+
+**El `k` par no es una mejora.** Con k=2 la accuracy aparente sube a 0,686 y la
+cobertura cae a 0,953: los empates 2/2 se vuelven `abstain` y desaparecen las
+ventanas difíciles. Es el artefacto que §5 ya advirtió; la progresión se lee con
+`k` impar.
+
+#### 8.2.3 A3: el 14b es determinista y su confianza sí informa (2026-11-29)
+
+Job de `qwen3:14b` numérico `C5`, S5–S7, `--sample-windows 12 --repetitions 20`
+(job de la Fase A, 720 llamadas, 0 inválidas): 30 ventanas de la variante.
+
+| | |
+|---|---|
+| Acuerdo modal | **1,000** (100 % deterministas, entropía 0) |
+| Decisiones | **27 `non-stress` + 3 abstenciones** (las mismas 3 en las 20 semillas) |
+| Una pasada | acc 0,778 · **balanced 0,500** · cobertura 0,900 |
+| Confianza | **7 valores distintos** en una pasada (solo 33 % de ventanas con confianza constante, sd intra 1,30) → 15 al promediar 20 |
+| Δ AUROC | **+0,125 [0,000; 0,256]** (3 sujetos) · **incluye 0** |
+
+- **La decisión no tiene varianza que promediar**: 1,000 de acuerdo en 20
+  semillas. Confirma el piloto de R=5 (§8.4) con otra condición.
+- **Pero el modelo es un clasificador nulo**: TP=0, FN=6, TN=21, balanced 0,500
+  exacto. Nunca dice `stress` en C5, como ya documentó §29 para el 14b con la EDA
+  a cero.
+- **La única información está en la confianza**: con todas las predicciones en
+  `non-stress`, el AUROC de `evaluate_binary_records` mide si el modelo está
+  **menos seguro en las ventanas de estrés**, y lo está (0,740 → 0,865 al
+  promediar). Es el único brazo del proyecto donde la confianza ordena algo real
+  — y es justo el que no actúa sobre ella.
+- **No se cita como efecto**: +0,125 con 3 sujetos da un IC que incluye 0. Queda
+  como indicio, coherente con A1/A2 (el efecto existe, es pequeño y necesita n).
+
+#### 8.2.4 A4: el brazo textual es el más determinista y el más degenerado (2026-11-29)
+
+Job **16757** (`qwen2.5:7b` texto, 12 sujetos, 424 ventanas, `--repetitions 3`;
+1.701 llamadas, 55 min 28 s, `COMPLETED 0:0`).
+
+| | |
+|---|---|
+| Acuerdo modal | **0,990** (97,6 % deterministas, 98,5 % de ventanas con confianza constante) |
+| Decisiones (rep 0) | **407 `stress` / 17 `non-stress`** → TP=126, FP=261, TN=14, FN=1 |
+| Una pasada | acc 0,350 ± 0,010 · **balanced 0,523** · cobertura 0,999 |
+| Inválidas | **89 (5,2 %)**, 22 por pasada; **12 ventanas sin respuesta usable** en las 3 repeticiones |
+| Δ AUROC | **+0,009 [−0,005; 0,031]** · **incluye 0** |
+
+- **No hay varianza de muestreo**: es el brazo más determinista del proyecto
+  (0,990, por encima de A2 con 0,976 y de A1 con 0,955). Lo que hay es un
+  **clasificador degenerado**: dice `stress` en el 96 % de las ventanas y acierta
+  como el azar (balanced 0,523).
+- **Estable y equivocado** es la misma firma que `llama3.1:8b` en DREAMT (§19 de
+  `piloto_dreamt.md`): la estabilidad de una respuesta degenerada no es calidad.
+- **El formato sí es volátil aquí**: 89 inválidas en 1.701 llamadas (5,2 %)
+  frente a **0** en el numérico, con 12 ventanas que no producen ninguna
+  respuesta usable. Es la única dimensión donde el texto introduce varianza, y
+  no es de decisión sino de formato.
+- **Δ nulo**: promediar 3 repeticiones no mejora nada (+0,009, IC con 0).
+
+**Corrección asociada.** Al analizar A4 se destaparon dos defectos del contraste
+H3 publicado (§5.7 de `resultados_jerarquia.md`): el brazo textual se evaluaba
+sobre 567 ventanas (con `meditation`) y el corpus tenía 1.115 duplicados. Con
+ambos corregidos, el 7b textual pasa de 0,762/0,252 a **0,835/0,323** y el efecto
+de la degradación (−0,512 frente a −0,226) **no cambia**.
+
+#### 8.2.5 Resumen de la Fase A (4.842 llamadas)
+
+| Brazo | Modelo · vista | Ventanas | `R` | Acuerdo | Δ AUROC al promediar |
+|---|---|---|---:|---:|---|
+| A1 | 7b · numérico | 60 | 20 | 0,955 | +0,032 [0,002; 0,068] |
+| A2 | 7b · numérico | 424 | 3 | 0,976 | **+0,021 [0,007; 0,036]** |
+| A3 | 14b · numérico | 30 | 20 | **1,000** | +0,125 [0,000; 0,256] |
+| A4 | 7b · texto | 424 | 3 | **0,990** | +0,009 [−0,005; 0,031] |
+
+- La cifra citable del efecto de promediar en el brazo numérico es **+0,021
+  [0,007; 0,036]** (A2, 12 sujetos); el +0,064 del piloto era de 3 sujetos.
+- **Promediar no arregla la confianza**: en A1/A2/A4 mejora el agregado ≤ 0,032 y
+  en A4 es nulo; la confianza sigue siendo constante en el 90–98 % de las
+  ventanas. Solo en A3 informa, y ahí no cambia ninguna decisión.
+- **Repetir no añade valor al agregado** (`k(2pp)` = 1–3), pero sí para describir
+  una ventana (k ≈ 20) y para medir la **volatilidad del formato** (A4).
+
 ### 8.3 El caso que decide la interpretación
 
 | Ventana | Clase real | Reparto (20) | Confianza |
@@ -522,6 +703,28 @@ el acuerdo modal sale ≥ 0,98 en la ampliación, el brazo se cierra con una not
   mismo. §9.11.3.
 - [ ] Repetir B3 con R mayor: **no**, cerrado con nota (acuerdo 0,987, 0
   etiquetas inestables; el límite es la tasa de formato, no el muestreo).
+- [x] **A1 ejecutado** (job 16737, 2026-11-29, 720 llamadas en 25 min 42 s, 0
+  errores, Ollama 0.40.6): Δ AUROC al promediar **+0,032 [0,002; 0,068]** con 6
+  sujetos, que **cumple el criterio pre-registrado** (IC excluye 0 y signo
+  positivo) → **A1 cierra**. Acuerdo modal 0,955 (banda intermedia) y
+  `k(2pp) = 3`. El +0,064 del piloto pasa a «efecto pequeño, la mitad del piloto
+  de 3 sujetos». §8.2.1.
+- [x] **A2 ejecutado** (job 16739, 2026-11-29, 1.701 llamadas, 0 errores): Δ
+  AUROC **+0,021 [0,007; 0,036]** con 12 sujetos y 424 ventanas, `sd1` = 0,001,
+  `k(2pp)=1`, acuerdo modal 0,976 (con R=3 el máximo es 2/3 por ventana que
+  cambia). **Cierra por el agregado con desviación declarada** en el criterio de
+  acuerdo modal, que se calibró con R=20. §8.2.2.
+- [x] **A3 y A4 analizados** (2026-11-29, en local sobre el corpus copiado del
+  servidor). A3: `qwen3:14b`, acuerdo **1,000**, 27/27 `non-stress` (balanced
+  0,500, clasificador nulo) y Δ +0,125 [0; 0,256] no citable con 3 sujetos; es
+  el único brazo con confianza graduada (7 valores). A4: texto 7b, acuerdo
+  **0,990** (el más determinista) con balanced 0,523 (el más degenerado),
+  407/424 `stress`, 89 inválidas (5,2 %) y Δ +0,009 [−0,005; 0,031] nulo. §8.2.3
+  y §8.2.4; resumen en §8.2.5.
+- [x] Recálculo de la columna textual del **14b** en el contraste H3 (2026-11-29,
+   en local sobre su corpus): 0,889 en `C0` y 0,928 en `C5` con cobertura 0,425;
+   en `acc*` el efecto de la degradación es −0,493 texto frente a −0,219
+   numérico, la misma relación que en el 7b.
 
 ### 9.5 Qué NO se puede afirmar con el plan actual
 
@@ -1539,5 +1742,22 @@ cuesta 20 min y regala un **control de reproducibilidad** rep 0 ↔ corpus
 publicado con el mismo motor, que es justo lo que §9.11 mide en DREAMT y
 PhysioNet. Copiar el registro dejaría ese control sin hacer y mezclaría un
 corpus editado a mano con uno generado.
+
+#### Estado de ejecución
+
+| Brazo | Estado | Resultado |
+|---|---|---|
+| A1 | **hecho** (job 16737, 2026-11-29) | Δ **+0,032 [0,002; 0,068]** · acuerdo 0,955 · `k(2pp)=3` → **cierra** (§8.2.1) |
+| A2 | **hecho** (job 16739, 2026-11-29) | Δ **+0,021 [0,007; 0,036]** (12 sujetos) · acuerdo 0,976 · `k(2pp)=1` → **cierra con desviación declarada** (§8.2.2) |
+| A3 | **hecho** (2026-11-29) | acuerdo **1,000** · clasificador nulo (balanced 0,500) · Δ +0,125 [0; 0,256] **no citable** (§8.2.3) |
+| A4 | **hecho** (job 16757, 2026-11-29) | acuerdo **0,990** pero balanced 0,523 · Δ +0,009 [−0,005; 0,031] nulo · 89 inválidas (§8.2.4) |
+
+La Fase A está **completa**: 4.842 llamadas, 0 errores de llamada. Resumen
+comparado en §8.2.5.
+
+La desviación de A2 es de **redacción del criterio**, no de resultado: el
+`acuerdo ≥ 0,98` de §4 se calibró con R=20 y **no es comparable** con R=3 (una
+ventana que cambia una vez ya da 2/3); la parte que protege al agregado
+(`k(2pp) ≤ 3`) se cumple con `sd1` = 0,001. Detalle en §8.2.2.
 
 

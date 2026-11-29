@@ -300,46 +300,57 @@ sobre el corpus histórico está en [`claims_h5.md`](claims_h5.md) §5.7.
 
 ### 5.7 H3 — representación numérica frente a textual
 
-Barrido textual del diseño primario (2.835 respuestas por modelo, mismas
+Barrido textual del diseño primario (2.835 respuestas únicas por modelo, mismas
 ventanas, mismos prompts salvo la representación). El bloque de H3 del
-analizador reporta ahora **cobertura e inválidas** junto a la accuracy: sin
-ellas, la comparación premia a quien se abstiene.
+analizador reporta **cobertura**, **recuperadas** y **abstenciones** junto a la
+accuracy: sin ellas, la comparación premia a quien se abstiene.
+
+**Corrección del 2026-11-29.** La tabla publicada el 2026-11-18 evaluaba el
+brazo textual sobre **567 ventanas** (con `meditation`) mientras el numérico lo
+hacía sobre **424**: `--compare-with` cargaba el otro corpus **sin** aplicar
+`filter_primary_variant`. Además, el corpus textual del 7b arrastraba **1.115
+duplicados** (S13–S17; mismo prompt y semilla, 1.108 con la misma decisión) que
+el analizador contaba dos veces, y el informe se escribía **antes** del bloque
+H3, así que `comparison` no llegaba al JSON. Corregido con
+`prepare_comparison_records()`, `deduplicate_records()` y el volcado al final
+(con tests). El nivel del texto sube en el 7b (2,5–8,1 pp) y baja en el 14b
+(1,4–2,8 pp); **el efecto de la degradación no cambia**.
 
 | Condición | 7b num | 7b txt | Δ7b | 14b num | 14b txt | Δ14b |
 |---|---:|---:|---:|---:|---:|---:|
-| `C0_clean` | 0,908 | 0,762 | **−0,146** | 0,915 | 0,903 | −0,012 |
-| `C1_partial_resp` | 0,915 | 0,885 | −0,030 | 0,917 | 0,899 | −0,018 |
-| `C2_partial_eda` | 0,887 | 0,823 | −0,064 | 0,945 | 1,000 | +0,055 |
-| `C4_total_eda` | 0,547 | 0,294 | **−0,253** | 0,824 | 0,952 | +0,129 |
-| `C5_total_both` | 0,682 | **0,252** | **−0,429** | 0,826 | 0,952 | +0,126 |
-| Cobertura del texto | 1,000 | 1,000 | — | 1,000 | 0,996 → **0,480** | — |
+| `C0_clean` | 0,908 | 0,835 | **−0,073** | 0,915 | 0,889 | −0,026 |
+| `C1_partial_resp` | 0,915 | 0,910 | −0,005 | 0,917 | 0,884 | −0,034 |
+| `C2_partial_eda` | 0,887 | 0,894 | **+0,007** | 0,945 | 1,000 | +0,055 |
+| `C4_total_eda` | 0,547 | 0,375 | **−0,172** | 0,824 | 0,924 | +0,100 |
+| `C5_total_both` | 0,682 | **0,323** | **−0,358** | 0,826 | 0,928 | +0,101 |
+| Cobertura del texto | 1,000 | 1,000 | — | 1,000 | 0,998 → **0,425** | — |
 
-En el 14b las tres últimas celdas son positivas **solo porque se abstiene**:
-93 % de las ventanas en C2, 48 % en C4 y 52 % en C5. En utilidad
-(abstención contada como error) el signo se invierte: **−0,664** (C2),
-**−0,211** (C4) y **−0,239** (C5). El 7b no se abstiene nunca, así que su caída
-es de corrección pura.
+Accuracy sobre las decididas. En el 14b las tres últimas celdas son positivas
+**solo porque se abstiene**: **92,5 %** de las ventanas en C2, 56,6 % en C4 y
+**57,5 %** en C5. En utilidad (`acc*`, abstención contada como error) el signo se
+invierte: **−0,660** (C2), **−0,304** (C4) y **−0,302** (C5). El 7b no se
+abstiene nunca, así que su caída es de corrección pura.
 
-| Métrica | 7b | 14b |
+| Métrica (en `acc*`) | 7b | 14b |
 |---|---|---|
-| Efecto de la degradación, numérico | −0,226 | −0,220 |
-| Efecto de la degradación, **texto** | **−0,510** | **−0,442** |
+| Efecto de la degradación, numérico | −0,226 | −0,219 |
+| Efecto de la degradación, **texto** | **−0,512** | **−0,493** |
 | Modo de fallo del texto | responde mal y con confianza | se retira |
 
-- **La representación duplica el coste de la degradación en los dos modelos.**
-  Es la misma conclusión por dos caminos distintos: el 7b pierde 43 puntos de
-  accuracy en C5 sin abstenerse; el 14b conserva 0,952 sobre las pocas que
-  decide, pero decide la mitad.
-- **El 7b ya pierde 14,6 pp en limpio** (0,908 → 0,762) con cobertura 1,000:
-  es una propiedad de la representación para ese modelo, no un efecto de la
-  degradación.
-- **El formato también se degrada.** El 7b textual produce **155 inválidas**
-  (5,5 %; 140 en C4) frente a **2** del 14b (0,07 %), todas por copiar
-  `not available` en `direction`/`magnitude`: cuando la EDA no existe, el
-  modelo declara la ausencia dentro del claim. La recuperación tolerante rescata
-  la decisión (cobertura 1,000); se pierde el claim de ausencia, para el que el
-  esquema no tiene categoría — es una limitación de diseño, no un fallo del
-  pipeline.
+- **La representación duplica el coste de la degradación en los dos modelos**:
+  −0,512 frente a −0,226 (7b) y −0,493 frente a −0,219 (14b), medido en la misma
+  unidad. La conclusión no depende de las tres correcciones.
+- **El 7b ya pierde 7,3 pp en limpio** (0,908 → 0,835) con cobertura 1,000: es
+  una propiedad de la representación para ese modelo, no un efecto de la
+  degradación. (Publicado como 14,6 pp antes de la corrección.)
+- **El formato también se degrada.** El 7b textual produce **108 respuestas
+  inválidas únicas** (155 contando duplicados; **100 en C4** y 8 en C5) frente a
+  **2** del 14b (0,07 %), todas por copiar `not available` en
+  `direction`/`magnitude`: cuando la EDA no existe, el modelo declara la ausencia
+  dentro del claim. La recuperación tolerante rescata la decisión (81 recuperadas
+  en C4 y 4 en C5 para el 7b, cobertura 1,000); se pierde el claim de ausencia,
+  para el que el esquema no tiene categoría — es una limitación de diseño, no un
+  fallo del pipeline.
 
 **H3 queda apoyada, con la dirección contraria a la del corpus exploratorio.**
 Allí el texto degradaba menos (interacción +0,065 en accuracy, 4 clases, solo

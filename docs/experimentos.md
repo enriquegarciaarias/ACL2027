@@ -466,22 +466,29 @@ se invierte**:
 
 | Condición | 7b num | 7b txt | Δ7b | 14b num | 14b txt | Δ14b |
 |---|---:|---:|---:|---:|---:|---:|
-| `C0_clean` | 0,908 | 0,762 | **−0,146** | 0,915 | 0,903 | −0,012 |
-| `C2_partial_eda` | 0,887 | 0,823 | −0,064 | 0,945 | 1,000 | +0,055 |
-| `C4_total_eda` | 0,547 | 0,294 | **−0,253** | 0,824 | 0,952 | +0,129 |
-| `C5_total_both` | 0,682 | **0,252** | **−0,429** | 0,826 | 0,952 | +0,126 |
-| Cobertura del texto | 1,000 | 1,000 | — | 1,000 | **0,480** en C5 | — |
+| `C0_clean` | 0,908 | 0,835 | **−0,073** | 0,915 | 0,889 | −0,026 |
+| `C2_partial_eda` | 0,887 | 0,894 | **+0,007** | 0,945 | 1,000 | +0,055 |
+| `C4_total_eda` | 0,547 | 0,375 | **−0,172** | 0,824 | 0,924 | +0,100 |
+| `C5_total_both` | 0,682 | **0,323** | **−0,358** | 0,826 | 0,928 | +0,101 |
+| Cobertura del texto | 1,000 | 1,000 | — | 1,000 | **0,425** en C5 | — |
 
-- **Efecto de la degradación**: numérico −0,226 / texto **−0,510** en el 7b;
-  numérico −0,220 / texto **−0,442** en el 14b. El texto duplica el coste.
-- **En el 14b el signo positivo es cobertura**: se abstiene en el 93 % de C2 y
-  el 52 % de C5. En utilidad (`acc*`) son −0,664 y −0,239.
-- **Dos modos de fallo**: el 7b responde mal y con confianza (0,252 en C5);
+**Corrección del 2026-11-29** (afecta a los valores publicados): el texto se
+evaluaba sobre 567 ventanas (con `meditation`) y el numérico sobre 424, y el
+corpus textual del 7b contaba 1.115 duplicados. Con `prepare_comparison_records()`
+y `deduplicate_records()`, el 7b textual pasa de 0,762/0,252 a **0,835/0,323** y
+el 14b de 0,903/0,952 a **0,889/0,928**; **el efecto de la degradación no cambia**.
+
+- **Efecto de la degradación** (C0→C5, en `acc*`): numérico −0,226 / texto
+  **−0,512** en el 7b; numérico −0,219 / texto **−0,493** en el 14b. El texto
+  duplica el coste, y ese mensaje **no** depende de la corrección.
+- **En el 14b el signo positivo es cobertura**: se abstiene en el 92,5 % de C2 y
+  el 57,5 % de C5. En utilidad (`acc*`) son −0,660 y −0,302.
+- **Dos modos de fallo**: el 7b responde mal y con confianza (0,323 en C5);
   el 14b se retira.
-- **El formato también se degrada**: 155 inválidas del 7b textual (5,5 %;
-  140 en C4) frente a 2 del 14b (0,07 %), todas por copiar `not available` en
-  `direction`/`magnitude`. La recuperación tolerante rescata la decisión
-  (cobertura 1,000) y se pierde el claim de ausencia.
+- **El formato también se degrada**: 108 inválidas únicas del 7b textual (155
+  contando duplicados; 100 en C4) frente a 2 del 14b (0,07 %), todas por copiar
+  `not available` en `direction`/`magnitude`. La recuperación tolerante rescata
+  la decisión (cobertura 1,000) y se pierde el claim de ausencia.
 
 La conclusión del corpus de 4 clases **no se sostiene** en el diseño primario y
 se conserva solo como resultado exploratorio. Detalle por condición:
@@ -1106,8 +1113,12 @@ cobertura 0,70) es determinista, no una casualidad de semilla.
 estrés no se mueven y el agregado queda en ~±1 pp al escalar a 424); H2a gana un
 argumento decisivo (confianza alta en una ventana 50/50); la abstención no se
 activa ni cuando la respuesta es una moneda al aire. Promediar repeticiones
-mejora el AUROC de confianza +0,064 (~1,9 sd: sugerente, no concluyente con 30
-ventanas).
+mejora el AUROC de confianza **+0,021 [0,007; 0,036]** con 12 sujetos y 424
+ventanas (A2, 2026-11-29): el `+0,064` de la muestra de 3 sujetos era
+**sugerente** y el efecto real es **pequeño** y **decrece al crecer la muestra**
+(+0,032 con 6 sujetos y 60 ventanas). Para el agregado, **una sola pasada basta**
+(`sd1` = 0,001, `k(2pp)` = 1); para describir una ventana siguen haciendo falta
+k ≈ 20.
 
 **Regla aplicada.** R=3 para el agregado; no se lanza corpus completo. Detalle en
 [`repetitions.md`](repetitions.md).

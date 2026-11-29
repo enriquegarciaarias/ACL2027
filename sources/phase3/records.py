@@ -328,3 +328,49 @@ def evaluate_binary_records(
             for true_label in (positive_label, negative_label)
         },
     }
+
+
+def deduplicate_records(
+    records: Sequence[Mapping[str, Any]],
+) -> list[Mapping[str, Any]]:
+    """Una respuesta por ``(sujeto, condición, ventana, repetición)``.
+
+    Un corpus puede traer la misma pregunta dos veces si el barrido se relanzó
+    en paralelo o se reanudó sin ver las respuestas ya escritas. Contarlas dos
+    veces da a esas ventanas el doble de peso, y en un analizador que agrega por
+    voto convierte un 1‑1 en un `abstain` que nadie emitió.
+
+    Caso real (2026-11-18, corregido el 2026-11-29): el corpus textual del
+    diseño primario de WESAD tiene **1.115 pares duplicados** en S13–S17, con el
+    mismo prompt y la misma semilla; 1.108 de 1.115 coinciden también en la
+    decisión. Se conserva la **primera** respuesta y se informa del resto.
+
+    Args:
+        records: registros con ``subject``, ``condition_id``, ``window_id`` y
+            ``repetition`` (ausente = 0).
+
+    Returns:
+        list: registros sin duplicados, en el orden de la primera aparición.
+    """
+    unique: dict[tuple[Any, ...], Mapping[str, Any]] = {}
+    conflicts = 0
+    for record in records:
+        key = (
+            record.get("subject"),
+            record.get("condition_id"),
+            record.get("window_id"),
+            int(record.get("repetition", 0) or 0),
+        )
+        previous = unique.get(key)
+        if previous is not None:
+            if previous.get("decision") != record.get("decision"):
+                conflicts += 1
+            continue
+        unique[key] = record
+    dropped = len(records) - len(unique)
+    if dropped:
+        print(
+            f"Registros duplicados descartados: {dropped} "
+            f"(misma clave con decisión distinta: {conflicts})"
+        )
+    return list(unique.values())

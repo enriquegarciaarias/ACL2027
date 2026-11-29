@@ -448,3 +448,72 @@ def test_claims_by_group_reports_contradiction():
     )
     # Con decisión `non-stress`, dos claims al alza son contrarios.
     assert block["drifted"]["coherence_rate"] == pytest.approx(0.0)
+
+
+def test_drift_loader_discards_repeated_answers(tmp_path, capsys):
+    """Una ventana contestada dos veces no puede votar dos veces.
+
+    El corpus textual del 7b trae 1.115 duplicados (S13–S17) del barrido del
+    2026-11-18. En un analizador que agrega por voto, dos filas con decisiones
+    distintas producen un `abstain` que nadie emitió.
+    """
+    import json
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import analyze_drift as adrift
+
+    row = {
+        "subject": "S13",
+        "condition_id": "C0_clean",
+        "window_id": "WESAD:S13:w00001",
+        "status": "valid_response",
+        "decision": "stress",
+        "confidence": 85,
+    }
+    other = dict(row, decision="non-stress")
+    path = tmp_path / "S13.responses.jsonl"
+    path.write_text(
+        "\n".join(json.dumps(r) for r in (row, other)) + "\n", encoding="utf-8"
+    )
+
+    records = adrift.load_records(tmp_path)
+
+    assert len(records) == 1
+    assert records[0]["decision"] == "stress"
+    assert "decisión distinta: 1" in capsys.readouterr().out
+
+
+def test_reference_includes_the_base_condition():
+    """Sin `C0` en la referencia, `transition_analysis` no puede emparejar nada.
+
+    `transitions` solo trae C1…C5 (la base es el origen), así que reutilizar sus
+    claves dejaba `missing_base` = todas las ventanas y la pregunta «¿deriva
+    también la referencia?» sin respuesta (corregido el 2026-11-29).
+    """
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import analyze_drift as adrift
+
+    conditions = adrift.reference_conditions(
+        "C0_clean", ["C1_partial_resp", "C4_total_eda"]
+    )
+
+    assert conditions == ["C0_clean", "C1_partial_resp", "C4_total_eda"]
+
+
+def test_reference_conditions_skips_unknown_and_duplicates():
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import analyze_drift as adrift
+
+    conditions = adrift.reference_conditions(
+        "C0_clean", ["C0_clean", "inventada", "C5_total_both"]
+    )
+
+    assert conditions == ["C0_clean", "C5_total_both"]

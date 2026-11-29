@@ -41,6 +41,7 @@ from sources.phase3.binary_hierarchy import (  # noqa: E402
     provenance,
 )
 from sources.phase3.degradation import resolve_degradation_dir  # noqa: E402
+from sources.phase3.records import deduplicate_records  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PHASE2_DIR = REPO_ROOT / "results" / "output" / "WESAD" / "PHASE2"
@@ -110,7 +111,7 @@ def load_records(
             if split != "all" and record.get("split") != split:
                 continue
             records.append(record)
-    return records
+    return deduplicate_records(records)
 
 
 def _fmt(value: Any, digits: int = 3) -> str:

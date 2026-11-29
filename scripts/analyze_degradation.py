@@ -71,7 +71,11 @@ from sources.phase3.degradation import (
     is_binary_mode,
     resolve_degradation_dir,
 )
-from sources.phase3.records import evaluate_binary_records, evaluate_records
+from sources.phase3.records import (
+    deduplicate_records,
+    evaluate_binary_records,
+    evaluate_records,
+)
 from sources.phase3.recovery import apply_recovery
 from sources.phase3.signatures import (
     FEATURE_SETS,
@@ -130,44 +134,6 @@ def load_records(
                 continue
             records.append(record)
     return deduplicate_records(records)
-
-
-def deduplicate_records(
-    records: list[dict[str, Any]],
-) -> list[dict[str, Any]]:
-    """Una respuesta por ``(sujeto, condición, ventana, repetición)``.
-
-    Un corpus puede traer la misma pregunta dos veces si el barrido se relanzó
-    en paralelo o se reanudó sin ver las respuestas ya escritas. Contarlas dos
-    veces da a esas ventanas el doble de peso en cualquier métrica.
-
-    Caso real (2026-11-18): el corpus textual del diseño primario tiene **1.115
-    pares duplicados** en S13–S17 (790 registros por condición en vez de 567),
-    con el mismo prompt y la misma semilla; 1.108 de 1.115 coinciden también en
-    la decisión. Se conserva la **primera** respuesta y se informa del resto.
-    """
-    unique: dict[tuple[Any, ...], dict[str, Any]] = {}
-    conflicts = 0
-    for record in records:
-        key = (
-            record.get("subject"),
-            record.get("condition_id"),
-            record.get("window_id"),
-            int(record.get("repetition", 0) or 0),
-        )
-        previous = unique.get(key)
-        if previous is not None:
-            if previous.get("decision") != record.get("decision"):
-                conflicts += 1
-            continue
-        unique[key] = record
-    dropped = len(records) - len(unique)
-    if dropped:
-        print(
-            f"Registros duplicados descartados: {dropped} "
-            f"(misma clave con decisión distinta: {conflicts})"
-        )
-    return list(unique.values())
 
 
 def infer_variant(records: list[dict[str, Any]]) -> str:

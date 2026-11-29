@@ -746,18 +746,30 @@ confianza bootstrap por sujeto y el contraste numérico vs texto (H3), está en
 matriz de condiciones, en [`experiment_degradation.md`](experiment_degradation.md).
 
 **Mecanismo — por qué cambia y no solo cuánto** ([`deriva.md`](deriva.md)). El
-informe anterior mide cada condición por separado. El análisis de deriva añade,
-por ventana: hacia qué clase se desplaza la decisión (marginal + **tasa de
+informe por condición mide cada condición por separado. El análisis de deriva
+añade, por ventana: hacia qué clase se desplaza la decisión (marginal + **tasa de
 reclamación** `P(predicha)/P(real)`), qué parte del error **induce** la
 degradación frente a la que ya existía (descomposición 2×2 sobre los pares
 decididos), y si la causa es la información o la **política de decisión**,
 contrastando las mismas tablas con la referencia supervisada sobre las mismas
-features. Instrumento listo (`sources/phase3/drift.py`, `scripts/analyze_drift.py`,
-`EVALUATE --experiment degradation --drift`); la ejecución sobre el diseño
-primario va en nodo de cálculo. Preliminar **exploratorio** con el corpus legado
-de 4 clases: `C0 → C4` cambia 220 de 359 pares y **todos hacia `stress`**
-(0,638 → 0,315) mientras la referencia cambia de forma difusa (0,817 → 0,746,
-solo 4 `baseline → stress`).
+features.
+
+**Ejecutado en los cuatro brazos (2026-11-29, `C0 → C5`).**
+
+| Brazo | Pares | Cambian | Inducido | Dirección | Acc. LLM | Acc. referencia |
+|---|---:|---:|---:|---|---:|---:|
+| 7b numérico | 424 | 114 (26,9 %) | 0,778 | 95 `ns→s` / 19 `s→ns` | 0,908 → 0,682 | 0,922 → 0,917 |
+| 7b textual | 420 | 223 (53,1 %) | 0,774 | **223 / 0** | 0,838 → 0,326 | 0,922 → 0,917 |
+| 14b numérico | 357 | 54 (15,1 %) | 0,710 | **0 / 54** | 0,922 → 0,826 | 0,922 → 0,917 |
+| 14b textual | 180 | 14 (7,8 %) | 0,538 | 0 / 14 (+243 a abstención) | 0,928 → 0,928 | 0,922 → 0,917 |
+
+Con la misma evidencia, la referencia pierde **0,5 pp** y el LLM entre 9,6 y
+51,2 pp: el fallo es de **política**, no de información. La **dirección** depende
+del modelo (el 7b se desplaza a `stress`, el 14b lo abandona) y la **magnitud** de
+la representación (en el 7b el texto duplica la deriva y la hace unidireccional,
+223 de 223; en el 14b la convierte en abstención). Además, en las ventanas que
+derivan el modelo ya citaba evidencia **en contra** de lo que acaba decidiendo
+(`against_supported` 0,625 frente a 0,211 en las estables correctas).
 
 ## 3.3 E2 — Resolubilidad
 

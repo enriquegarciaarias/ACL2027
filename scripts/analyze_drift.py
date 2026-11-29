@@ -34,7 +34,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 import numpy as np
 
@@ -69,6 +69,7 @@ from sources.phase3.drift import (
     truth_in_space,
     window_groups,
 )
+from sources.phase3.records import deduplicate_records
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PHASE2_DIR = REPO_ROOT / "results" / "output" / "WESAD" / "PHASE2"
@@ -117,7 +118,7 @@ def load_records(directory: Path) -> list[dict[str, Any]]:
                 records.append(json.loads(line))
             except json.JSONDecodeError:      # línea a medio escribir
                 continue
-    return records
+    return deduplicate_records(records)
 
 
 def provenance_of(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -152,6 +153,34 @@ def llm_feature_names(
         for values in rows.values():
             names.update(values)
     return sorted(names)
+
+
+def reference_conditions(
+    base_condition: str,
+    transition_conditions: Iterable[str],
+    effective: Iterable[str] = EFFECTIVE_CONDITIONS,
+) -> list[str]:
+    """Condiciones de la referencia supervisada, **incluida la base**.
+
+    Las transiciones solo traen ``C1…C5`` (la base es el origen del emparejado),
+    así que reutilizarlas tal cual dejaba la referencia **sin** ``C0`` y
+    ``transition_analysis`` no podía emparejar nada: ``missing_base`` = todas las
+    ventanas y la pregunta «¿deriva también la referencia?» sin respuesta.
+    Corregido el 2026-11-29.
+
+    Args:
+        base_condition: condición de referencia (``C0_clean``).
+        transition_conditions: claves de ``transition_analysis`` (sin la base).
+        effective: condiciones del barrido que tienen features.
+
+    Returns:
+        list[str]: base primero, después las condiciones efectivas.
+    """
+    ordered = [base_condition]
+    for condition in transition_conditions:
+        if condition in effective and condition not in ordered:
+            ordered.append(condition)
+    return ordered
 
 
 def reference_predictions(
@@ -397,11 +426,9 @@ def analyze_corpus(
         }
 
     if with_reference:
-        ref_conditions = [
-            condition
-            for condition in transitions["conditions"]
-            if condition in EFFECTIVE_CONDITIONS
-        ]
+        ref_conditions = reference_conditions(
+            base_condition, transitions["conditions"]
+        )
         predictions = reference_predictions(
             ref_conditions,
             subjects,

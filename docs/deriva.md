@@ -170,6 +170,10 @@ accuracy 0,55) frente a **retirarse** (14b: cobertura 0,856 pero balanced 0,52).
 
 ## 4. Preliminar exploratorio (corpus legado, 4 clases)
 
+> **Superado por §5.3** (diseño primario binario, cuatro brazos, 2026-11-29).
+> Se conserva porque ilustra el instrumento con un espacio de 4 clases y porque
+> su lectura (todo hacia `stress`) anticipó la dirección del 7b.
+
 > **No es el diseño primario.** Corpus `results/output/WESAD/PHASE2/degradation/`
 > (12 sujetos, 567 ventanas, `qwen2.5:7b`, **4 clases y temperatura incluida**),
 > anterior a la jerarquía `schmidt` y al split congelado. Sirve para validar el
@@ -300,6 +304,49 @@ efectivo se deduce después de la procedencia de cada respuesta.
 
 Regla de lectura: ninguna conclusión se afirma con `induced_error_share` solo;
 se cita junto a `accuracy_after`, `changed_share` y el tamaño del brazo.
+
+### 5.3 Resultados en el diseño primario (2026-11-29)
+
+Cuatro brazos, `C0 → C5`, pares decididos en las dos condiciones. Informes
+`drift_7b_numeric.json`, `drift_qwen2_5_7b_text.json`,
+`drift_qwen3_14b_numeric.json` y `drift_qwen3_14b_text.json` en
+`results/output/WESAD/PHASE2/`.
+
+| Brazo | Pares | Cambian | Inducido [IC 95 %] | Dirección | Acc. LLM | Acc. referencia |
+|---|---:|---:|---:|---|---:|---:|
+| 7b numérico | 424 | 114 (26,9 %) | 0,778 [0,673; 0,881] | 95 `ns→s` / 19 `s→ns` | 0,908 → 0,682 | 0,922 → 0,917 |
+| 7b textual | 420 | 223 (53,1 %) | 0,774 [0,701; 0,849] | **223 `ns→s` / 0** | 0,838 → 0,326 | 0,922 → 0,917 |
+| 14b numérico | 357 | 54 (15,1 %) | 0,710 [0,436; 0,926] | **0 / 54 `s→ns`** | 0,922 → 0,826 | 0,922 → 0,917 |
+| 14b textual | 180 | 14 (7,8 %) | 0,538 [0,250; 1,000] | 0 / 14 `s→ns` (+243 a abstención) | 0,928 → 0,928 | 0,922 → 0,917 |
+
+**La referencia no deriva y el LLM sí, en direcciones opuestas según el modelo.**
+Con las mismas 23 features, la misma estandarización intra-sujeto y la misma
+partición por sujeto, la logística pierde **0,5 pp**; el 7b pierde 22,6 pp
+(numérico) o 51,2 pp (texto) y el 14b 9,6 pp (numérico) o, en texto, se retira
+(cobertura 42,5 %). La conclusión es de **política de decisión**, no de
+información disponible.
+
+Tres lecturas que el informe por condición no daba:
+
+1. **La representación cambia la magnitud en sentidos opuestos**: en el 7b el
+   texto duplica la deriva (26,9 % → 53,1 %) y la hace unidireccional (223 de
+   223 hacia `stress`, cero reparaciones); en el 14b la reduce (15,1 % → 7,8 %)
+   porque la convierte en abstención (243 ventanas).
+2. **El error es nuevo**: 71–82 % de los errores de `C5` los induce la
+   degradación, no estaban en limpio.
+3. **Los claims ya contradecían la decisión**: en las ventanas que derivan,
+   `against_supported_share` es 0,625 frente a 0,211 de las estables correctas
+   (coherencia 0,417 frente a 0,708) y el 20,2 % no cita evidencia a favor,
+   frente al 0,7 %.
+
+**Dos defectos corregidos para llegar a estas cifras** (2026-11-29):
+`analyze_drift.load_records` no deduplicaba (el corpus textual del 7b trae 1.115
+duplicados, y dos filas con decisiones distintas producían un `abstain` que nadie
+emitió; ahora usa `sources.phase3.records.deduplicate_records`), y la referencia
+supervisada **no incluía `C0`** (reutilizaba las claves de `transitions`, que
+excluyen la base), así que `transition_analysis` devolvía `missing_base` = todas
+las ventanas y la pregunta «¿deriva también la referencia?» no tenía respuesta
+(numérico: 0 de 424 pares). Nuevo `reference_conditions()`.
 
 Después, DREAMT (segunda pasada). **Pendiente de implementación**: `drift.py`
 soporta hoy `affective` y `stress_binary`; la tarea de sueño (`sleep4`) requiere

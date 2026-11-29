@@ -107,6 +107,25 @@ azar y sin poder separarse de la referencia— y el que peor `acc*` obtiene
 (`Δacc* −0,077` frente a `qwen` y `−0,202` frente a `llama`). Es la misma lección
 que en WESAD: **la métrica premia al que no se calla**.
 
+**La deriva, medida por ventana (2026-11-29).** El análisis de deriva
+([`deriva.md`](deriva.md)) convierte lo anterior en un movimiento con dirección y
+tamaño, y añade el control que faltaba:
+
+| WESAD `C0 → C5` | Pares | Cambian | Inducido | Dirección | Acc. LLM | Acc. referencia |
+|---|---:|---:|---:|---|---:|---:|
+| 7b numérico | 424 | 114 (26,9 %) | 0,778 | 95 `ns→s` / 19 `s→ns` | 0,908 → 0,682 | 0,922 → 0,917 |
+| 7b textual | 420 | 223 (53,1 %) | 0,774 | **223 / 0** | 0,838 → 0,326 | 0,922 → 0,917 |
+| 14b numérico | 357 | 54 (15,1 %) | 0,710 | **0 / 54** | 0,922 → 0,826 | 0,922 → 0,917 |
+| 14b textual | 180 | 14 (7,8 %) | 0,538 | 0 / 14 (+243 a abstención) | 0,928 → 0,928 | 0,922 → 0,917 |
+
+Con **la misma evidencia** la referencia supervisada pierde **0,5 pp** y el LLM
+entre 9,6 y 51,2 pp: el fallo es de **política de decisión**, no de información.
+La dirección depende del modelo (el 7b se desplaza a `stress`; el 14b lo
+abandona) y la magnitud de la representación (en el 7b el texto duplica la
+deriva y la hace unidireccional, 223 de 223, **cero reparaciones**; en el 14b la
+convierte en abstención). Y el error es **nuevo**: 71–82 % de los errores de `C5`
+los induce la degradación.
+
 Regla de lectura que se deriva de aquí, y que hay que llevar al paper: **toda
 comparación entre modelos reporta balanced y cobertura junto a la accuracy**. La
 accuracy sobre decididas es una medida de selectividad, no de discriminación.

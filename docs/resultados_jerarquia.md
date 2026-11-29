@@ -408,42 +408,63 @@ Lo que hay que leer en el informe, por condición:
 
 Predicciones y falsadores: [`h5_relevancia.md`](h5_relevancia.md) §6.
 
-### 5.10 Deriva de la decisión — instrumento listo, ejecución pendiente
+### 5.10 Deriva de la decisión — dónde se mueve el modelo y por qué
 
 Qué se mide, cómo se lee y por qué **no** se usa la desviación respecto al
-equilibrio de clases: [`deriva.md`](deriva.md).
+equilibrio de clases: [`deriva.md`](deriva.md). Módulo `sources/phase3/drift.py`,
+script `scripts/analyze_drift.py`, CLI `EVALUATE --experiment degradation
+--drift`. Los cuatro brazos del diseño primario están calculados (2026-11-29,
+sin LLM, en local); informes `drift_7b_numeric.json`, `drift_qwen2_5_7b_text.json`,
+`drift_qwen3_14b_numeric.json` y `drift_qwen3_14b_text.json`.
 
-- Módulo `sources/phase3/drift.py`, informe `scripts/analyze_drift.py`, CLI
-  `EVALUATE --experiment degradation --drift` (con `--base-condition`).
-- Aporta tres cosas que §5.1–§5.6 no pueden dar, porque miran cada condición por
-  separado: **qué ventanas cambian y hacia dónde**, **qué parte del error induce
-  la degradación** (`induced_error_share` sobre los pares decididos) y si la
-  deriva es de la **información** o de la **política de decisión**, contrastada
-  con la referencia sobre las mismas features.
-- Preliminar **exploratorio** (corpus legado de 4 clases, con temperatura):
-  `C0 → C4` el LLM cambia **220 de 359** pares decididos y **los 220 van a
-  `stress`** (accuracy 0,638 → 0,315); la referencia cambia 112 y de forma
-  difusa (0,817 → 0,746; solo 4 ventanas `baseline → stress`). Además, 47
-  ventanas que se abstenían en limpio pasan a decidir `stress`. **No es el
-  diseño primario** y el propio LLM nunca predice `amusement`/`meditation`, así
-  que la comparación de espacios no es simétrica hasta que se ejecuta en
-  binario.
+**C0 → C5 (`C5` = EDA y respiración destruidas), pares decididos en las dos
+condiciones:**
 
-Comando (por brazo, en nodo de cálculo):
+| Brazo | Pares | Cambian | Error inducido [IC 95 %] | Dirección | Acc. LLM | Acc. referencia |
+|---|---:|---:|---:|---|---:|---:|
+| 7b numérico | 424 | 114 (26,9 %) | **0,778** [0,673; 0,881] | 95 `ns→s` / 19 `s→ns` | 0,908 → **0,682** | 0,922 → 0,917 |
+| 7b textual | 420 | **223 (53,1 %)** | 0,774 [0,701; 0,849] | **223 `ns→s` / 0 `s→ns`** | 0,838 → **0,326** | 0,922 → 0,917 |
+| 14b numérico | 357 | 54 (15,1 %) | 0,710 [0,436; 0,926] | **0 `ns→s` / 54 `s→ns`** | 0,922 → 0,826 | 0,922 → 0,917 |
+| 14b textual | 180 | 14 (7,8 %) | 0,538 [0,250; 1,000] | 0 `ns→s` / 14 `s→ns` | 0,928 → 0,928 | 0,922 → 0,917 |
 
-```bash
-python main.py --proc EVALUATE --experiment degradation --drift \
-  --model qwen3:14b --representation numeric \
-  --decision-mode binary --nonstress-variant schmidt --temperature exclude \
-  --bootstrap 2000 --output \
-  results/output/WESAD/PHASE2/drift_qwen3_14b_numeric.json
-```
+`ns` = `non-stress`, `s` = `stress`. El 14b pierde además ventanas por
+abstención: **67** en numérico (5 `ns` y 62 `s`) y **243** en textual (121 `ns` y
+122 `s`), que es lo que explica que su accuracy sobre decididas no caiga en el
+brazo textual. La **referencia supervisada** es la misma en los cuatro brazos
+(mismas 23 features, misma estandarización intra-sujeto, `GroupKFold` por
+sujeto): 36 ventanas cambian, 19 inducidas y 17 reparadas, con dirección difusa
+(23 `s→ns`, 13 `ns→s`).
 
-Lo que hay que leer, por condición: `claim_rate` por clase, `matrix_decided`,
-`decomposition.induced_error_share` con IC por sujeto, `by_truth.*.
-drifted_destination` y `abstain_flow`; y, en paralelo, la misma tabla de la
-referencia (`report["reference"]`). Si la referencia no deriva y el LLM sí, la
-conclusión es de política, no de información.
+1. **La información no falta: falta política.** Con la misma evidencia, la
+   referencia pierde **0,5 pp** (0,922 → 0,917) y el LLM **entre 9,6 y 51,2 pp**
+   de corrección (y en el 14b textual la cobertura cae al **42,5 %**). El fallo
+   bajo degradación no se explica por lo que hay en los datos.
+2. **La dirección depende del modelo.** El 7b se desplaza hacia `stress`
+   (95 de 114 cambios en numérico; **223 de 223, ninguno en sentido contrario**,
+   en texto) y el 14b hacia `non-stress` (54 de 54). Son dos formas opuestas de
+   fallar sobre la misma manipulación: sobre-reclamación (7b) y abandono (14b).
+3. **La magnitud depende de la representación.** En el 7b el texto **duplica** la
+   deriva (26,9 % → 53,1 %) y elimina las reparaciones (9 → 4, y **cero**
+   `stress→non-stress`): su estabilidad es la de una alarma de estrés. En el 14b
+   el texto la **reduce** (15,1 % → 7,8 %) porque la convierte en **abstención**
+   (121 ventanas de `non-stress` y 122 de `stress` pasan a `abstain`): no es
+   estabilidad, es retirada.
+4. **El error es nuevo, no preexistente**: 71–82 % de los errores de `C5` los
+   induce la degradación. En la referencia el 54 % también es inducido, pero son
+   **19 errores** frente a 105 (7b numérico), 219 (7b textual) y 44 (14b
+   numérico): la proporción sola engaña, hay que leerla con el recuento.
+5. **Sobre-reclamación medida**: la tasa de reclamación de `stress` en `C5` es
+   **3,21** en el 7b textual (predice `stress` tres veces más de lo que ocurre) y
+   **0,02** en el 14b (50 veces menos).
+
+**El cruce con claims cierra el mecanismo.** En las ventanas que derivan, el
+modelo ya estaba citando evidencia **en contra** de la clase que acaba
+eligiendo: en `C5` del 7b numérico, `against_supported_share` es **0,625** en las
+que derivan frente a **0,211** en las que aciertan y no se mueven (coherencia
+0,417 frente a 0,708); y el **20,2 %** de las respuestas que derivan no cita
+ninguna evidencia a favor (`zero_confirmation_share`), frente al 0,7 % de las
+estables correctas. La deriva no es un fallo de percepción: es la decisión
+ignorando los claims que el propio modelo escribe.
 
 ## 6. Comparación pareada `qwen2.5:7b` vs `qwen3:14b`
 

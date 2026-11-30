@@ -493,7 +493,7 @@ distinta.
 | Referencia externa | Limitada | **PSG sincronizada** | No | No | No | No | No |
 | Modalidades | Pecho (ECG, EDA, resp, temp) + muñeca | Wearable + PSG | Muñeca (EDA/HR) | Fitbit (HR, sueño, pasos) | Muñeca + pecho (PPG, EDA, temp, ACC) | Teléfono/reloj (IMU) | EDA/ECG (pendiente verificar) |
 | Participantes | 15 | 100 | Trabajadores sanitarios | 16 sujetos, 5 meses | 15 sujetos | Múltiples | Pendiente |
-| Ventanas usadas | 60 s | 30 s (PSG) | Ventanas continuas | Continuo | Continuo | Continuo | Pendiente |
+| Ventanas usadas | 60 s | épocas de 30 s; **ventanas de 60 s** (pureza 1,0) | Ventanas continuas | Continuo | Continuo | Continuo | Pendiente |
 | Acceso | Público (licencia investigación) | **Restringido** (PhysioNet) | Pendiente de verificación | Público | Público | Público | Pendiente |
 | Confusor principal | Orden del protocolo (secuencial) | Nocturno/ordenado por sueño | Etiquetas escasas; deriva temporal | Etiquetas escasas | Tarea de actividad, no afecto | Sin fisiología afectiva | Pendiente |
 | Papel en la tesis | **Vehículo principal** (H1–H6) | Complemento para fidelidad situacional | Segunda validación del endpoint | Complemento para personalización | Control de representación PPG/calidad | Eje representación/ruido | Validación externa (pendiente) |
@@ -544,13 +544,59 @@ distinta.
 
 | Dataset | Punto fuerte | Punto débil | Papel recomendado |
 |---|---|---|---|
-| **DREAMT** (100 sujetos; wearable + PSG) | Referencia externa **independiente** (PSG) y 100 sujetos: el mejor banco para *fidelidad situacional* (¿la descripción del sueño resiste la degradación?) | Acceso restringido; mide sueño, no estrés; ventanas de 30 s; otra tarea | **Complemento principal** de una extensión; no sustituye a WESAD para H4 |
+| **DREAMT** (100 sujetos; wearable E4 + PSG) | Misma familia de dispositivo que la muñeca de WESAD (Empatica E4), referencia externa **técnica** (PSG) por época y 100 sujetos | Acceso **restringido**; mide sueño, no estrés; épocas de 30 s (ventanas de 60 s, pureza 1,0); **sin HRV** en la rama wearable | **Segunda tarea** (no segundo dataset del mismo endpoint): prueba el mecanismo con otra etiqueta y otro sensor |
 | **TILES-2018** (trabajadores sanitarios; wearable continuo) | Estrés «ecológico» y longitudinal, con EDA/HR de muñeca | Sin canal de pecho; etiquetas por encuesta; menos control experimental | Segunda validación del endpoint si se consigue acceso |
 | **PMData** (16 sujetos, 5 meses) | Longitud y multimodalidad (Fitbit + encuestas) | Etiquetas escasas; sin EDA de pecho | Complemento para personalización y deriva temporal |
 | **PPG-DaLiA** (15 sujetos; muñeca + pecho) | PPG/EDA/temp/ACC con referencia de pecho y actividad | Tarea de actividad, no afecto | Control para representación de PPG y calidad |
 | **HHAR** (actividad, teléfono/reloj) | Muy usado; útil para degradación de IMU | Sin fisiología afectiva | Solo para el eje de representación/ruido |
 | **UBFC-Phys**, **SWELL-KW** | Inducción de estrés con EDA/ECG (candidatos) | No incorporados; hay que verificar canales, licencia y calidad | **Validación externa del endpoint** (pendiente) |
 | **WearableQA**, **PhysioBench** | Benchmarks listos para comparar | No son datos crudos; tareas ya definidas | Comparabilidad, no experimento propio |
+
+#### 7.4.0 Qué es DREAMT y en qué consiste
+
+**DREAMT** (*Dataset for Real-time sleep stage EstimAtion using Multisensor
+wearable Technology*) es un dataset **clínico**: **100 pacientes**, **una noche**
+cada uno, registrados en laboratorio de sueño con **polisomnografía (PSG)** y, a
+la vez, con una **Empatica E4 en la muñeca**. Las etiquetas de estadio y los
+eventos de apnea se extraen de la **PSG** y se alinean con la señal de la muñeca.
+
+**Población** (de `participant_info.csv`): pacientes derivados por sospecha de
+apnea, con edad, sexo, IMC, **AHI/OAHI**, SaO2 media, índice de arousals, historia
+clínica y trastorno (p. ej. S002: 66 años, IMC 27, AHI 19, OSA). **No son sujetos
+sanos**: la generalización es a población clínica con apnea, y eso se declara.
+
+**Qué hay dentro** (verificado sobre `results/input/dreamt/`):
+
+| Elemento | Contenido |
+|---|---|
+| `data_64Hz/SXXX_whole_df.csv` | **Rejilla de 64 Hz** (Δt = 1/64 s) con `TIMESTAMP, BVP, ACC_X/Y/Z, TEMP, EDA, HR, IBI, Sleep_Stage, Obstructive_Apnea, Central_Apnea, Hypopnea, Multiple_Events` |
+| `data_100Hz/SXXX_PSG_df.csv` | PSG a 100 Hz: EEG, EOG, EMG, ECG, flujo, tórax, abdomen, SpO2 (+ E4) |
+| `participant_info.csv` | Una fila por sujeto (demografía, AHI, SaO2, arousals, historia) |
+| `Metadata.txt`, `LICENSE.txt`, `SHA256SUMS.txt` | Descripción, licencia (**Restricted** 1.5.0) y checksums |
+
+**Cómo se lee una fila y una etiqueta.** Cada fila es una muestra de 1/64 s con
+los canales del E4 **remuestreados a esa rejilla**: `ACC` en cuentas enteras
+(1/64 g) repetidas, `EDA` y `TEMP` sostenidas (nativas a 4 Hz), `HR` del
+dispositivo a 1 Hz repetida, `IBI` en **segundos**. `Sleep_Stage` es **constante
+por época de 30 s** y usa las clases AASM **W / N1 / N2 / N3 / R** más **P**
+(preparación, antes de apagar la luz); las banderas de apnea son por época.
+
+**Consecuencia de la rejilla**: la tasa nominal (64 Hz) **no es la resolución** de
+todos los canales (EDA/TEMP 4 Hz, ACC 32 Hz, HR 1 Hz). Se conserva la información,
+pero no se puede suponer 64 Hz efectivos en EDA ni en ACC, ni latido a latido en
+el cardíaco: `HR` es una media por segundo e `IBI` viene cuantizado. De ahí la
+desviación declarada **D7 (sin HRV)**, que es una propiedad del dato, no del
+extractor.
+
+**Lo que DREAMT no es**: no tiene estrés ni afecto (el ZIP no incluye
+cuestionarios), no es población sana (son pacientes con sospecha de apnea) y no
+permite HRV (HR a 1 Hz e IBI cuantizado). Las tres cosas acotan qué se puede
+afirmar con él.
+
+**Cómo lo usa la tesis**: ventanas de **60 s** (dos épocas consecutivas con
+**pureza 1,0**), se excluye `P` (22 % del registro) y `N3` (6 de 13 sujetos, 5,3 %
+de las épocas); cohorte de 12 sujetos para la escala. Detalle de la construcción
+en [`piloto_dreamt.md`](piloto_dreamt.md) §4 y en `sources/external/dreamt.py`.
 
 #### 7.4.1 DREAMT: inventario verificado (2026-11-22)
 
@@ -588,10 +634,59 @@ Consecuencias que cambian el papel del dataset:
   queda fuera de la tabla de firma.
 
 Por eso DREAMT deja de ser «complemento» y pasa a ser el **eje de generalidad de
-la segunda tarea**: no sustituye a WESAD para el endpoint afectivo, pero
-replica H1–H6 sobre otra etiqueta y otro sensor. Preregistro en
-[`piloto_dreamt.md`](piloto_dreamt.md), con las desviaciones D7 (sin HRV) y D8
-(tabla de firma de 3 features) declaradas antes de generar respuestas.
+la segunda tarea**: no sustituye a WESAD para el endpoint afectivo.
+
+**Qué pone a prueba, y qué no** (2026-11-30). La formulación anterior —«replica
+H1–H6»— era demasiado amplia y los datos la desmienten: en DREAMT **H1 no se
+puede medir** (el LLM limpio está en 0,30 con azar 0,25 y referencia 0,494: es un
+**suelo de capacidad**, no un coste que degradar), **H3 no se replica** (el efecto
+de representación desaparece con el motor del servidor) y **H6 no es evaluable**
+(la calidad es constante dentro de cada condición). Lo que **sí** aporta es el
+**mecanismo**: H4 (abstención con ausencia, variable por modelo), H5 (`unsupported`
+≈ 0, claims locales) y H2 en su forma débil (la confianza no informa).
+
+#### 7.4.2 Por qué DREAMT y no otro dataset de sueño
+
+La comparación se hace contra los datasets de sueño **revisados en el compendio**,
+no contra la lista completa de PhysioNet.
+
+| Criterio | DREAMT | Sleep-EDF / ISRUC (`ieee_392`) | CAP, SHHS-PSG y otros (`pubmed_178`) |
+|---|---|---|---|
+| Sensor | **Empatica E4** (BVP, EDA, TEMP, ACC, HR/IBI) **+ PSG** | PSG (EEG/EOG/EMG): **sin E4 ni EDA** | PSG/EEG |
+| Referencia de etiqueta | **PSG por época**, apnea por evento | PSG/experto | PSG/experto |
+| Tamaño | **100 sujetos**, una noche | 20/78 y 100 sujetos | variable |
+| Reutilización de nuestros extractores | **Sí**: es la misma familia de dispositivo que la muñeca de WESAD | No: habría que escribir otro extractor de EEG | No |
+| Coste de datos | **14 GB** por la rama de 64 Hz (las etiquetas viajan con ella) | menor, pero canales distintos | 100 GB+ |
+
+- **El argumento decisivo es el sensor, no el tamaño**: DREAMT permite reutilizar
+  los extractores de EDA, temperatura y ACC de WESAD y la misma lógica de
+  degradación por canal. Con un dataset de EEG habríamos cambiado también el
+  instrumento, y entonces una diferencia no se podría atribuir a la tarea.
+- **La referencia es técnica**, no autoinforme: la etiqueta de cada época viene de
+  la PSG, lo que evita el problema de TILES-2018 o PMData (etiqueta por encuesta).
+- **Coste declarado**: licencia **Restricted** (las señales crudas no se
+  redistribuyen; el corpus de respuestas y prompts sí se archiva), **sin HRV**
+  (el dispositivo da HR a 1 Hz) y **N3 escaso** (6 de 13 sujetos, 5,3 % de las
+  épocas), por lo que la tarea efectiva es de cuatro clases.
+
+#### 7.4.3 Lo que la rama *wearable* de DREAMT no puede dar (verificado)
+
+Medido sobre las **5.041** ventanas de la cohorte de escala (2026-11-29):
+
+| Hecho | Valor | Consecuencia |
+|---|---|---|
+| HRV disponible | **0 ventanas** (`ecg_sdnn_ms` nulo; método `device_hr_1hz`) | El bloque cardíaco es **un solo número** (HR) |
+| `ecg_rr_mean_ms` frente a `60000/HR` | error máximo **0,0 ms** | RR es **redundante** |
+| `eda_scr_rate_per_min` frente a `eda_scr_count` | error máximo **0,0** | La tasa de SCR es **redundante** |
+| Features efectivas | **16 de 18** | El techo de la tarea es de **evidencia** |
+
+Eso explica que la referencia supervisada no pase de **0,494** y obliga a leer los
+resultados de DREAMT como **mecanismo**, no como rendimiento: no es que el modelo
+no sepa leer, es que la rama *wearable* no lleva la señal que separa los estadios.
+
+Preregistro en [`piloto_dreamt.md`](piloto_dreamt.md), con las desviaciones D7
+(sin HRV) y D8 (tabla de firma de 3 features) declaradas antes de generar
+respuestas.
 
 ### 7.5 Datasets externos ya probados: PhysioNet 2017 y K-EmoCon (controles externos, no alternativas a WESAD)
 

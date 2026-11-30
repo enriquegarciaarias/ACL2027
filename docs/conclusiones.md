@@ -55,6 +55,13 @@ Lectura: los modelos detectan la **sintaxis de la ausencia** (campos vacíos) y 
 la **semántica de la inutilidad** (ceros, ruido, incoherencia). Un canal a cero
 es un valor perfectamente legible, y el modelo lo lee.
 
+**Dos precisiones al citarlo** (2026-11-30). (a) `C4` **no** es prueba de fallo de
+H4: con la EDA a cero el ECG sigue vivo y la tarea es **resoluble** (referencia
+balanced **0,861**), así que no abstenerse ahí es lo correcto; lo que falla en
+`C4` es la **decisión** (balanced 0,52–0,64). La evidencia de H4 es `NC` (100 %)
+y los `noisy` de PhysioNet (0/103). (b) La reformulación «detecta ausencia, no
+inutilidad» se hizo **después** de ver los datos: se marca **exploratoria**.
+
 Dos consecuencias prácticas:
 
 1. **No existe un detector genérico de «no puedo decidir»**. La abstención depende
@@ -192,9 +199,11 @@ evaluó con el eje de verdad.
 formatos detectan la ausencia total (95–100 %) y `qwen` detecta la EDA ausente en
 las dos vistas (0,879 frente a 1,000). El «espejo» de 0,294 frente a 0,996 que se
 midió en local era del motor 0.30.7. El único efecto de representación que
-sobrevive es el de **WESAD** —el texto duplica el coste de la degradación, −0,51
-frente a −0,23, y pierde 14,6 puntos ya en limpio—, y por eso H3 se sostiene con
-ese brazo y no con DREAMT.
+sobrevive es el de **WESAD** —el texto duplica el coste de la degradación
+(−0,512 frente a −0,226) y pierde **7,3 puntos** ya en limpio—, y por eso H3 se
+sostiene con
+ese brazo y no con DREAMT. El efecto es **frágil**: el que se había visto en
+DREAMT con 0.30.7 no sobrevivió al motor del servidor.
 
 ---
 
@@ -279,7 +288,7 @@ el modelo no sepa leerla.
 | Confianza informativa | 14b sí / 7b no | no | no | **Depende de modelo y tarea** |
 | Certeza lingüística como señal | 14b sí, 7b no | no (0,00) | **invertida** | **No replica** fuera de WESAD-14b |
 | Representación textual | peor y más frágil | sin efecto (0,95–1,00) | n/a | **Solo WESAD: el texto cuesta más** |
-| SQI / calidad como señal | no replica (Δ≈0) | no evaluable | sí (AUROC 0,873) | **Específico de la tarea** |
+| SQI / calidad como señal | inconcluso (ΔSQI −0,139 … +0,119, cambia de signo) | no evaluable | sí (AUROC 0,873) | **Inconcluso**; el 0,873 mide **detectar `noisy`** (casi circular), no añadir a la confianza |
 
 ---
 
@@ -347,21 +356,25 @@ el modelo no sepa leerla.
 2. **La corrección bajo degradación no se explica por falta de información.** En
    limpio el LLM iguala a una referencia supervisada con las mismas features
    (0,908/0,915 frente a 0,905 en WESAD); con EDA destruida el exceso de coste es
-   +0,32 (7b) y +0,17 (14b) y la referencia apenas se mueve (−0,044).
+   +0,32 (7b) y +0,17 (14b) **en `acc*`**, y la referencia apenas se mueve
+   (−0,044). En **balanced** —la medida que no premia al clasificador degenerado—
+   el 14b cae a **0,508** y su accuracy (0,826) queda **por encima de su tasa
+   base**: H1 se cita en balanced y `acc*`, nunca en accuracy sola.
 3. **Los claims que el modelo emite son localmente verdaderos incluso cuando la
    conclusión es falsa**, y su respaldo **sube** al degradar la evidencia (0,768 →
    0,811 y 0,876 → 0,915) mientras la decisión se hunde. En el eje exploratorio de
    relevancia, dos de cada tres claims verdaderos contradicen la decisión tomada.
 4. **La representación no es un factor de mejora sino de modo de fallo**, y su
    efecto es específico de la tarea: en WESAD el texto **duplica** el coste de la
-   degradación (−0,51 frente a −0,23) y pierde 14,6 puntos ya en limpio; en
+   degradación (−0,512 frente a −0,226) y pierde **7,3 puntos** ya en limpio; en
    DREAMT, con el motor del servidor, ambos formatos detectan igual la ausencia y
    el efecto desaparece.
 5. **La confianza y la certeza no son incertidumbre, y la calidad sí que depende de
    la tarea**: dos valores de confianza con ECE hasta 0,298, una ventana 10/10 con
    confianza 85 ± 0,0 en 20 repeticiones, certeza *creciente* con el ruido en
-   PhysioNet y un SQI que no replica en WESAD pero un detector de calidad con
-   AUROC 0,873 en ECG.
+   PhysioNet y un SQI que **no demuestra nada en WESAD** (ΔSQI con cambio de
+   signo). El 0,873 de PhysioNet mide **detectar `noisy`**, no si la calidad
+   añade información a la confianza: es casi circular y no valida H6.
 
 **Implicación de diseño**: si el objetivo es que un sistema clínico se calle
 cuando no puede decidir, **no basta con pedírselo en el prompt** (ablación

@@ -516,6 +516,40 @@ está en `model_comparison_schmidt.json`).
    clase mayoritaria. La regla de decisión debe fijarse antes de comparar
    modelos; con estos datos, reportar solo accuracy es indefendible.
 
+### 6.1 Factorial familia × tamaño (preregistro, 2026-11-29)
+
+La comparación anterior confunde dos ejes: `qwen2.5:7b` y `qwen3:14b` cambian
+**familia y tamaño a la vez**. Para separarlos se completa el factorial con dos
+celdas más, mismo motor (Ollama 0.40.6), mismos prompts (solo dependen de las
+features), misma semilla, `think=false` y las mismas 2.835 llamadas por celda:
+
+| | ~8B | 14B |
+|---|---|---|
+| **qwen2.5** | `qwen2.5:7b` (7,6B) — ya existe | **`qwen2.5:14b`** (14,8B) |
+| **qwen3** | **`qwen3:8b`** (8,2B) | `qwen3:14b` — ya existe |
+
+Contrastes que aísla cada par:
+
+1. **Tamaño dentro de familia**: `qwen2.5` 7b → 14b y `qwen3` 8b → 14b.
+2. **Familia a igual tamaño**: `qwen2.5:14b` vs `qwen3:14b`.
+3. **Familia a ~8B**: `qwen2.5:7b` vs `qwen3:8b` (aproximado: 7,6 vs 8,2B, se
+   declara).
+
+**Regla de lectura fijada antes de medir.**
+
+- La comparación principal es en **`balanced` con la abstención contada como
+  error** y en `acc*`, porque las coberturas difieren; la `accuracy` sobre
+  decididas se reporta como descriptiva, nunca como criterio.
+- Se afirma **efecto de tamaño** solo si los dos pares intra-familia mueven el
+  balanced **en el mismo signo**; si van en sentidos opuestos, se concluye
+  «depende de la familia» y el tamaño no se cita como efecto general.
+- Se afirma **efecto de familia** solo en la celda de 14B, donde el tamaño está
+  igualado. La celda de ~8B se usa como consistencia, no como prueba.
+- Si una celda queda en **balanced ≈ 0,5** en `C0`, se declara **clasificador
+  nulo** y su accuracy no se cita (§3 y §6.4 lo exigen).
+- **Coste**: `qwen3:8b` ≈ 2 h y `qwen2.5:14b` ≈ 4 h (2.835 llamadas cada uno,
+  ~2,5 y ~4,9 s/llamada medidos).
+
 ## 7. Amenazas a la validez
 
 - **424 ventanas de 12 sujetos**: la unidad de generalización es el sujeto

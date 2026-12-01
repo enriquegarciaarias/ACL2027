@@ -20,7 +20,7 @@ generaron también en el servidor y se citan desde sus informes de evaluación.
 
 | Dataset | Tarea (etiqueta) | Modelos | Condiciones | Unidad de evaluación | Motor |
 |---|---|---|---|---|---|
-| **WESAD** | binario `stress` / `non-stress` (`schmidt`: baseline + amusement), sin temperatura | `qwen2.5:7b`, `qwen3:14b` | `C0`, `C1` resp, `C2` EDA parcial, `C4` EDA a cero, `C5` ambas | 424 ventanas, 12 sujetos (S5–S17 sin S12) | servidor, Ollama 0.40.6 |
+| **WESAD** | binario `stress` / `non-stress` (`schmidt`: baseline + amusement), sin temperatura | `qwen2.5:7b`, `qwen3:8b`, `qwen2.5:14b`, `qwen3:14b` (factorial familia × tamaño) | `C0`, `C1` resp, `C2` EDA parcial, `C4` EDA a cero, `C5` ambas | 424 ventanas, 12 sujetos (S5–S17 sin S12) | servidor, Ollama 0.40.6 |
 | **WESAD** | 4 clases afectivas (baseline/amusement/stress/meditation) | los mismos 2 | las mismas 5 | 567 ventanas, 12 sujetos | servidor, Ollama 0.40.6 |
 | **DREAMT** | 4 estadios (wake/n1/n2/rem), N3 excluido | `qwen2.5:7b`, `llama3.1:8b`, `medgemma:4b` | `C0`, `C1` EDA ausente, `C2` EDA degenerada, `C3` cardíaco ausente, `C4` núcleo ausente, `NC_absent` | 480 ventanas/condición, 12 sujetos, 2 vistas | servidor, Ollama 0.40.6 |
 | **PhysioNet 2017** | 4 ritmos (normal/af/other/noisy) | `qwen2.5:7b` | una sola (limpia) + clase `noisy` de experto | 403 registros | 0.30.7 (histórico) **y** 0.40.6 (`srv`, pareado) |
@@ -94,6 +94,41 @@ ventanas, prevalencia de estrés 0,300:**
 El 14b gana por 27,7 puntos de accuracy y pierde en balanced: con prevalencia
 0,30, decir siempre «non-stress» da 0,70 de accuracy. Contando la abstención como
 error, su ventaja se reduce a +0,158; en balanced es **−0,126**.
+
+**El fallo no es de tamaño: es familia × tamaño (factorial de cuatro celdas,
+2026-12-01).** Con el mismo motor, prompt y semilla se completaron `qwen3:8b` y
+`qwen2.5:14b`. La regla preregistrada exigía el mismo signo en los dos pares
+intra-familia; no se cumple en ninguna condición, así que **no se puede afirmar
+un efecto general de tamaño**:
+
+| `bal*` (azar 0,500) | 2.5:7b | q3:8b | 2.5:14b | q3:14b | Referencia |
+|---|---:|---:|---:|---:|---:|
+| `C0_clean` | 0,907 | 0,804 | 0,852 | 0,888 | 0,905 |
+| `C4_total_eda` | 0,636 | 0,420 | 0,520 | 0,510 | 0,861 |
+| `C5_total_both` | 0,723 | 0,432 | 0,510 | 0,499 | 0,884 |
+
+- En `qwen3` crecer **sube** `bal*` (+0,084 en limpio; +0,090 y +0,067 con la
+  EDA destruida) porque el 8b está **por debajo del azar**: el tamaño corrige una
+  inversión, no crea capacidad.
+- En `qwen2.5` crecer **no mejora la discriminación** en limpio (Δ +0,003) y la
+  **empeora** con la EDA destruida (−0,116 / −0,213): el 14b pasa de sobrerreclamar
+  estrés a ignorarlo (recall 0,111 / 0,024, precisión 1,000).
+- A ~8B la familia separa 10–29 pp a favor de `qwen2.5`; a 14B esa ventaja
+  desaparece. **El efecto de familia depende del tamaño y no se extrapola.**
+- Ni una sola celda se acerca a la referencia (0,861–0,884) con la EDA destruida:
+  el mejor LLM (0,723) lo consigue sobreprediciendo estrés.
+- **La accuracy bruta vuelve a premiar al degenerado**: la mayor de las cuatro en
+  `C4`/`C5` (0,721 / 0,709, `qwen2.5:14b`) corresponde a `bal*` ≈ 0,51.
+- **La calibración tampoco sigue al tamaño**: ECE en `C0` de 0,068 / **0,029** /
+  0,074 / 0,125; el 8b de `qwen3` es el mejor calibrado y su 14b el peor, aunque
+  ese 14b es el que mejor ordena la confianza (**AUROC de confianza** 0,867, no
+  el de la tarea, 0,964).
+
+Caveat medido y declarado: `qwen2.5:14b` escribe la etiqueta `non-ststress` en
+108 respuestas (107 de ellas `non-stress`), que se cuentan como inválidas.
+Normalizando **solo** la etiqueta, `C0` pasa a empate con el 7b
+(`Δbal*` +0,007 [−0,047; +0,050]) y `C4`/`C5` siguen negativos: la conclusión no
+depende de ese defecto de formato.
 
 **DREAMT (480 ventanas/condición, azar 0,250, referencia 0,408 / 0,362): la
 degradación no separa «mejores» y «peores», separa tres modos de fallo.**
@@ -359,7 +394,9 @@ el modelo no sepa leerla.
    +0,32 (7b) y +0,17 (14b) **en `acc*`**, y la referencia apenas se mueve
    (−0,044). En **balanced** —la medida que no premia al clasificador degenerado—
    el 14b cae a **0,508** y su accuracy (0,826) queda **por encima de su tasa
-   base**: H1 se cita en balanced y `acc*`, nunca en accuracy sola.
+   base**: H1 se cita en balanced y `acc*`, nunca en accuracy sola. Tampoco es un
+   efecto de tamaño: el factorial de cuatro celdas da signos opuestos en los dos
+   pares intra-familia (§3) y ninguna celda se acerca a la referencia.
 3. **Los claims que el modelo emite son localmente verdaderos incluso cuando la
    conclusión es falsa**, y su respaldo **sube** al degradar la evidencia (0,768 →
    0,811 y 0,876 → 0,915) mientras la decisión se hunde. En el eje exploratorio de

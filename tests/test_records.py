@@ -37,6 +37,12 @@ def test_accuracy_excludes_abstentions():
 
 
 def test_invalid_outputs_are_reported_separately():
+    """``invalid_output`` y ``timeout`` no son respuestas usables.
+
+    Convención única del proyecto: ninguno de los dos cuenta como decisión
+    (``n_decided``), ambos suman en ``n_invalid`` y siguen en el denominador
+    plano de ``acc*`` (``n``).
+    """
     records = [
         _record("op1", "baseline"),
         _record("op2", "stress"),
@@ -45,8 +51,9 @@ def test_invalid_outputs_are_reported_separately():
     ]
     metrics = evaluate_records(records, LABELS)
     assert metrics["n"] == 4
-    assert metrics["n_invalid"] == 1
-    assert metrics["n_valid"] == 3
+    assert metrics["n_invalid"] == 2
+    assert metrics["n_valid"] == 2
+    assert metrics["n_decided"] == 2
 
 
 def test_binary_subset_uses_only_stress_and_baseline():

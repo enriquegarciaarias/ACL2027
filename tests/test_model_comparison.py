@@ -189,6 +189,64 @@ def test_per_subject_counts_separates_decided_abstain_and_classes():
     assert counts["neg_dec"] == 2
 
 
+def test_per_subject_counts_excludes_invalid_and_timeout_from_decided():
+    """Una respuesta inválida o un timeout no es una decisión.
+
+    Regresión del defecto que igualaba ``acc`` y ``acc*`` en ``qwen2.5:14b``:
+    sus ``invalid_output`` conservaban una decisión canónica y el bootstrap las
+    contaba como decididas (y como fallo), encogiendo el denominador.
+    """
+    records = [
+        {"subject": "S5", "_truth": "stress", "decision": "stress", "status": "valid_response"},
+        {"subject": "S5", "_truth": "stress", "decision": "non-stress", "status": "valid_response"},
+        {"subject": "S5", "_truth": "non-stress", "decision": "abstain", "status": "valid_abstention"},
+        {"subject": "S5", "_truth": "stress", "decision": "stress", "status": "invalid_output"},
+        {"subject": "S5", "_truth": "non-stress", "decision": "non-stress", "status": "timeout"},
+        {"subject": "S5", "_truth": "non-stress", "decision": None, "status": "invalid_output"},
+    ]
+
+    counts = cm.per_subject_counts(records, binary=True)["S5"]
+
+    # Las cuatro ventanas con verdad entran en ``total`` (``acc*``), pero solo
+    # las dos respuestas usables y del vocabulario cuentan como decididas.
+    assert counts["total"] == 6
+    assert counts["decided"] == 2
+    assert counts["hits"] == 1
+    assert counts["pos"] == 3 and counts["neg"] == 3
+    assert counts["pos_dec"] == 2 and counts["pos_tp"] == 1
+    assert counts["neg_dec"] == 0 and counts["neg_tn"] == 0
+
+
+def test_per_subject_counts_matches_the_binary_table_convention():
+    """``accuracy`` y ``acc*`` del bootstrap coinciden con ``analyze_degradation``."""
+    from sources.phase3.records import evaluate_binary_records
+
+    labels = {"w1": "stress", "w2": "stress", "w3": "non-stress", "w4": "non-stress"}
+    raw = [
+        {"window_id_opaque": "w1", "decision": "stress", "status": "valid_response", "confidence": 85},
+        {"window_id_opaque": "w2", "decision": "stress", "status": "invalid_output", "confidence": 85},
+        {"window_id_opaque": "w3", "decision": "non-stress", "status": "valid_response", "confidence": 85},
+        {"window_id_opaque": "w4", "decision": "abstain", "status": "valid_abstention", "confidence": 0},
+    ]
+    metrics = evaluate_binary_records(raw, labels)
+    records = [
+        {**row, "subject": "S5", "_truth": labels[row["window_id_opaque"]]}
+        for row in raw
+    ]
+
+    counts = cm.per_subject_counts(records, binary=True)["S5"]
+    pooled_accuracy = counts["hits"] / counts["decided"]
+    pooled_acc_star = counts["hits"] / counts["total"]
+
+    assert pooled_accuracy == pytest.approx(metrics["accuracy"])
+    assert pooled_acc_star == pytest.approx(
+        metrics["accuracy"] * metrics["n_decided"] / metrics["n"]
+    )
+    # La invalidada con decisión queda fuera de decididas, no las infla.
+    assert counts["decided"] == metrics["n_decided"] == 2
+    assert counts["total"] == metrics["n"] == 4
+
+
 def test_paired_deltas_expose_the_degenerate_classifier():
     """Accuracy puede subir mientras balanced baja (el caso del 14b en C4)."""
     # Modelo A (7b): acierta estrés y no-estrés; 100 ventanas, 30 de estrés.
@@ -418,11 +476,16 @@ def test_decided_pairs_excludes_abstain_but_counts_total():
     rows = [
         {"status": "valid_response", "decision": "stress", "confidence": 90, "_truth": "stress"},
         {"status": "valid_abstention", "decision": "abstain", "confidence": 30, "_truth": "stress"},
-        {"status": "invalid_output", "decision": None, "confidence": 0, "_truth": "baseline"},
+        {"status": "invalid_output", "decision": None, "confidence": 0, "_truth": "non-stress"},
+        {"status": "timeout", "decision": None, "confidence": 0, "_truth": "non-stress"},
+        {"status": "valid_response", "decision": "", "confidence": 80, "_truth": "stress"},
     ]
-    pairs, n_total = cm._decided_pairs(rows)
+    pairs, n_total = cm._decided_pairs(rows, binary=True)
     assert pairs == [(90.0, 1.0)]
-    assert n_total == 2          # la inválida no cuenta como ventana evaluable
+    # Todas las ventanas con verdad cuentan en el denominador de la curva
+    # riesgo–cobertura; abstenciones, inválidas, timeouts y decisiones vacías
+    # no son pares (antes las inválidas encogían el total).
+    assert n_total == 5
 
 
 def test_base_dir_binary_uses_own_directory(monkeypatch, tmp_path):

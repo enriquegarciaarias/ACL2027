@@ -246,25 +246,58 @@ def load_phase2(
 # ---------------------------------------------------------------------------
 # Métricas y bootstrap
 # ---------------------------------------------------------------------------
-def _truth_pred(record: Mapping[str, Any]) -> tuple[str, str] | None:
-    """(verdad, predicción) del registro ya normalizado."""
+#: Estados que no representan una respuesta usable del modelo. Una respuesta
+#: inválida o un timeout cuenta como error en ``acc*`` (denominador ``total``),
+#: pero **no** es una decisión y no debe inflar la accuracy sobre decididas.
+_UNUSABLE_STATUSES: frozenset[str] = frozenset({"invalid_output", "timeout"})
+
+#: Decisiones canónicas del endpoint binario.
+_BINARY_DECISIONS: frozenset[str] = frozenset({"stress", "non-stress"})
+
+
+def _truth_pred(
+    record: Mapping[str, Any], binary: bool = False
+) -> tuple[str, str, bool] | None:
+    """(verdad, predicción, decidida) del registro ya normalizado.
+
+    ``decidida`` es ``False`` si no hay respuesta usable (estado
+    ``invalid_output`` o ``timeout``) o si la decisión no pertenece al
+    vocabulario de la tarea. Es la misma regla que aplica la tabla de
+    ``analyze_degradation`` (``n_decided``), para que los deltas pareados no
+    mezclen convenciones.
+    """
     truth = record.get("_truth")
-    decision = record.get("decision")
-    if truth is None or decision is None:
+    if truth is None:
         return None
-    return str(truth), str(decision)
+    status = str(record.get("status") or "")
+    decision = record.get("decision")
+    usable = status not in _UNUSABLE_STATUSES and decision is not None
+    predicted = "" if decision is None else str(decision)
+    decided = (
+        usable
+        and predicted != "abstain"
+        and (not binary or predicted in _BINARY_DECISIONS)
+    )
+    return str(truth), predicted, decided
 
 
 def per_subject_counts(
     records: Sequence[Mapping[str, Any]],
+    binary: bool = False,
 ) -> dict[str, dict[str, int]]:
     """Recuentos por sujeto para el bootstrap agrupado.
 
     Por sujeto: ``hits``/``decided`` (accuracy sobre decididas), ``total`` (todas
-    las ventanas con verdad, incluidas abstenciones e inválidas, para ``acc*``),
-    y ``pos``/``pos_tp`` y ``neg``/``neg_tn`` (clases reales ``stress`` y
-    ``non-stress``, para balanced accuracy). En tareas de 4 clases ``_truth`` es
-    la etiqueta real y ``pos``/``neg`` quedan a 0: solo se usa accuracy.
+    las ventanas con verdad, incluidas abstenciones, inválidas y timeouts, para
+    ``acc*``), y ``pos``/``pos_tp`` y ``neg``/``neg_tn`` (clases reales ``stress``
+    y ``non-stress``, para balanced accuracy). En tareas de 4 clases ``_truth``
+    es la etiqueta real y ``pos``/``neg`` quedan a 0: solo se usa accuracy.
+
+    Convención (única, compartida con la tabla): una respuesta inválida o un
+    timeout **no** cuenta como decidida. Antes, una ``invalid_output`` con
+    decisión se contaba como decidida y su denominador encogía, lo que hacía
+    coincidir la accuracy sobre decididas con ``acc*`` (defecto observado en
+    ``qwen2.5:14b`` del factorial familia × tamaño).
     """
     counts: dict[str, dict[str, int]] = {}
 
@@ -285,17 +318,17 @@ def per_subject_counts(
         )
 
     for record in records:
-        pair = _truth_pred(record)
+        pair = _truth_pred(record, binary)
         if pair is None:
             continue
-        truth, predicted = pair
+        truth, predicted, decided = pair
         entry = entry_for(str(record.get("subject")))
         entry["total"] += 1
         if truth == "stress":
             entry["pos"] += 1
         elif truth == "non-stress":
             entry["neg"] += 1
-        if predicted == "abstain":
+        if not decided:
             continue
         entry["decided"] += 1
         correct = int(predicted == truth)
@@ -475,28 +508,35 @@ def binary_truth(label: str | None) -> str | None:
     return "stress" if label == "stress" else "non-stress"
 
 
-def _decided_pairs(rows: Iterable[Mapping[str, Any]]) -> tuple[list[tuple[float, float]], int]:
+def _decided_pairs(
+    rows: Iterable[Mapping[str, Any]], binary: bool = False
+) -> tuple[list[tuple[float, float]], int]:
     """Pares (confianza, acierto) de las ventanas decididas, y total de ventanas.
 
-    Las abstenciones y las respuestas inválidas se excluyen del par pero sí
-    cuentan en el total: la cobertura se mide sobre todas las ventanas.
+    Las abstenciones, las respuestas inválidas y los timeouts se excluyen del
+    par pero **sí** cuentan en ``n_total``: la cobertura se mide sobre todas las
+    ventanas con verdad. En binario solo cuentan como decisión ``stress`` y
+    ``non-stress`` (misma regla que la tabla).
     """
     pairs: list[tuple[float, float]] = []
     n_total = 0
     for row in rows:
-        if (row.get("status") or "") == "invalid_output":
+        truth = row.get("_truth")
+        if truth is None:
             continue
         n_total += 1
+        status = str(row.get("status") or "")
+        if status in _UNUSABLE_STATUSES:
+            continue
         decision = row.get("decision")
         if not decision or decision == "abstain":
             continue
-        truth = row.get("_truth")
-        if not truth:
+        if binary and str(decision) not in _BINARY_DECISIONS:
             continue
         pairs.append(
             (
                 float(row.get("confidence") or 0.0),
-                1.0 if decision == truth else 0.0,
+                1.0 if str(decision) == str(truth) else 0.0,
             )
         )
     return pairs, n_total
@@ -523,6 +563,7 @@ def accuracy_at_coverage(
 def risk_coverage_by_condition(
     rows_by_model: Mapping[str, list[dict[str, Any]]],
     coverage_by_model: Mapping[str, float],
+    binary: bool = False,
 ) -> dict[str, dict[str, Any]]:
     """Accuracy a la cobertura mínima común de cada condición."""
     target = min(
@@ -530,7 +571,7 @@ def risk_coverage_by_condition(
     )
     out: dict[str, Any] = {"target_coverage": target, "models": {}}
     for model, rows in rows_by_model.items():
-        pairs, n_total = _decided_pairs(rows)
+        pairs, n_total = _decided_pairs(rows, binary=binary)
         accuracy, n_eval = accuracy_at_coverage(pairs, target, n_total)
         out["models"][model] = {
             "accuracy": accuracy,
@@ -599,7 +640,9 @@ def compare(
                 continue
             entry = {"model": model, **summarize(evaluator(rows))}
             tables[condition].append(entry)
-            counts[(model, condition)] = per_subject_counts(rows)
+            counts[(model, condition)] = per_subject_counts(
+                rows, binary=(decision_mode == "binary")
+            )
             rows_by_condition[condition][model] = rows
 
     deltas: dict[str, dict[str, Any]] = {}
@@ -625,11 +668,17 @@ def compare(
         if len(entries) < 2:
             continue
         coverage_by_model = {
-            entry["model"]: 1.0 - float(entry.get("abstention_rate") or 0.0)
+            entry["model"]: float(
+                entry["coverage"]
+                if entry.get("coverage") is not None
+                else 1.0 - float(entry.get("abstention_rate") or 0.0)
+            )
             for entry in entries
         }
         risk_coverage[condition] = risk_coverage_by_condition(
-            rows_by_condition.get(condition, {}), coverage_by_model
+            rows_by_condition.get(condition, {}),
+            coverage_by_model,
+            binary=(decision_mode == "binary"),
         )
 
     return {

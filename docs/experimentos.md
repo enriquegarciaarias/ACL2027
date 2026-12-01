@@ -1085,6 +1085,42 @@ balanced; en C5 +0,145 de accuracy, `acc*` nulo (+0,014 [−0,057; +0,083]) y
 → 14b; balanced y calibración → 7b; respaldo de claims y ranking de confianza →
 14b.
 
+**Factorial familia × tamaño (2026-12-01).** La comparación anterior cambia
+familia y tamaño a la vez. Se completan las dos celdas que faltaban
+(`qwen3:8b`, `qwen2.5:14b`) con el mismo motor (0.40.6), prompt y semilla, y se
+responde con la regla preregistrada en
+[`resultados_jerarquia.md`](resultados_jerarquia.md) §6.1.
+
+`bal*` (abstención e inválida como error; azar 0,500):
+
+| Condición | 2.5:7b | q3:8b | 2.5:14b | q3:14b | Referencia |
+|---|---:|---:|---:|---:|---:|
+| `C0_clean` | 0,907 | 0,804 | 0,852 | 0,888 | 0,905 |
+| `C1_partial_resp` | 0,906 | 0,804 | 0,870 | 0,892 | 0,903 |
+| `C2_partial_eda` | 0,854 | 0,660 | 0,843 | 0,588 | 0,912 |
+| `C4_total_eda` | 0,636 | 0,420 | 0,520 | 0,510 | 0,861 |
+| `C5_total_both` | 0,723 | 0,432 | 0,510 | 0,499 | 0,884 |
+
+- **No hay efecto general de tamaño**: los dos pares intra-familia van en signos
+  opuestos. En `qwen3`, crecer sube `bal*` (+0,084 en limpio, +0,090/+0,067 con
+  la EDA destruida, porque el 8b queda **por debajo del azar**); en `qwen2.5` el
+  empate en limpio es exacto y bajo destrucción **empeora** (−0,116/−0,213). El
+  efecto es **familia × tamaño**.
+- **La celda de ~8B no se extrapola a 14B**: a ~8B la familia separa 10–29 pp a
+  favor de `qwen2.5`, y a 14B esa ventaja desaparece. La lectura de §3.10 («el
+  tamaño compra calibración») **tampoco se sostiene**: en `C0` el ECE es
+  0,068 / **0,029** / 0,074 / 0,125, de modo que el 8b de `qwen3` está mejor
+  calibrado que su 14b (que sí ordena mejor la confianza: 0,867 de AUROC sobre
+  el acierto frente a 0,616).
+- **Ningún brazo es detector con la EDA destruida** (0,42–0,72 frente a
+  0,861–0,884 de la referencia), y la **accuracy bruta premia al degenerado**:
+  la mayor de las cuatro (0,721/0,709, `qwen2.5:14b`) corresponde a `bal*` ≈ 0,51.
+- **El formato es de la celda**: `qwen2.5:14b` escribe `non-ststress` en 108
+  respuestas del corpus (37 de 424 en `C0`, 8,7 %; 107 de las 108 son ventanas
+  `non-stress`) y se cuentan como inválidas. Normalizando solo la etiqueta, `C0`
+  pasa a empate con el 7b (`Δbal*` +0,007 [−0,047; +0,050]) y C4/C5 siguen
+  negativos.
+
 ## 3.12 E11 — Repeticiones de prompt (varianza de muestreo)
 
 **Pregunta.** Si se envía el mismo prompt R veces cambiando solo la semilla,
@@ -1443,13 +1479,14 @@ corrección cara —recalcular E1 con referencia de desarrollo— **no** se ejec
 
 # 5. Limitaciones transversales
 
-1. **Dos modelos, familias distintas.** Las conclusiones comparan `qwen2.5:7b`
-   y `qwen3:14b`; no se puede separar efecto de tamaño de efecto de familia.
-   Romper ese confusor exige un brazo de la **misma familia** con otro tamaño
-   (p. ej. `qwen3:8b` frente a `qwen3:14b`, o `qwen2.5:7b` frente a
-   `qwen2.5:14b`) ejecutado **en el servidor y con el mismo motor** que el resto:
-   los runs locales no se citan (§7.4 de [`repetitions.md`](repetitions.md)), así
-   que un `qwen3:8b` local no sería comparable con el corpus publicado.
+1. **El confusor familia × tamaño está resuelto en parte.** El factorial de
+   2026-12-01 (cuatro celdas, mismo motor) muestra que **no hay efecto general
+   de tamaño**: el efecto es familia × tamaño y de signos opuestos
+   ([`resultados_jerarquia.md`](resultados_jerarquia.md) §6.1). Quedan dos
+   límites: cada familia tiene solo **dos tamaños** (no una curva), y las celdas
+   `qwen3:8b`/`qwen2.5:14b` son de **una sola semilla** (las repeticiones de E11
+   se hicieron en los brazos 7b/14b). Los runs locales siguen sin citarse (§7.4
+   de [`repetitions.md`](repetitions.md)): el motor forma parte del experimento.
 2. **Varianza de muestreo medida solo en parte**: E11 la estima para el 7b en
    C5 (30 ventanas, R=20) y para el 14b en C0/C5 (10 ventanas, R=5). El corpus
    principal de WESAD sigue siendo de una sola semilla; la extrapolación a 424
@@ -1520,12 +1557,13 @@ corrección cara —recalcular E1 con referencia de desarrollo— **no** se ejec
    validez externa del endpoint.
 6. Análisis de sensibilidad del tamaño de ventana (30/120 s).
 7. Validar el umbral SCR y calibrar el SQI con anotación humana.
-8. **Completar el factorial familia × tamaño en el servidor** (≥ 2 tamaños por
-   familia, p. ej. `qwen2.5:7b`/`14b` y `qwen3:8b`/`14b`), todo con la misma
-   versión de Ollama, semilla y prompt; antes de lanzar, comprobar que la
-   versión y el digest del modelo coinciden con los del corpus ya publicado
-   (`run_provenance.json`), o re-ejecutar los brazos afectados. Un `qwen3:8b`
-   local **no** sirve para esto: cambiaría el motor y no sería comparable.
+8. **[x] Factorial familia × tamaño — completado el 2026-12-01.** Cuatro celdas
+   (`qwen2.5:7b`/`14b`, `qwen3:8b`/`14b`) con el mismo motor (0.40.6), prompt y
+   semilla: 2.835 respuestas por celda, 0 errores de llamada. Resultado: no hay
+   efecto general de tamaño, el efecto es **familia × tamaño**
+   ([`resultados_jerarquia.md`](resultados_jerarquia.md) §6.1). Lo que sigue
+   abierto es la **curva** completa (tres tamaños por familia) y las repeticiones
+   en las dos celdas nuevas.
 
 ---
 

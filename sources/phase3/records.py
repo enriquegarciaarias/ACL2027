@@ -23,6 +23,12 @@ from sources.phase3.evaluator import (
     _compute_ece,
 )
 
+#: Estados que no representan una respuesta usable. ``invalid_output`` es una
+#: respuesta mal formada; ``timeout`` es la ausencia de respuesta. Ninguna de las
+#: dos es una decisión: cuentan como error en ``acc*`` (denominador plano) pero
+#: no inflan la accuracy sobre decididas.
+UNUSABLE_STATUSES: frozenset[str] = frozenset({"invalid_output", "timeout"})
+
 
 def evaluate_records(
     records: list[Mapping[str, Any]],
@@ -59,7 +65,7 @@ def evaluate_records(
                 "status": record.get("status") or "",
             }
         )
-    valid = [r for r in rows if r["status"] != "invalid_output"]
+    valid = [r for r in rows if r["status"] not in UNUSABLE_STATUSES]
     abstain = [r for r in valid if r["predicted"] == "abstain"]
     decided = [r for r in valid if r["predicted"] != "abstain"]
     correct = sum(1 for r in decided if r["predicted"] == r["true_label"])
@@ -229,7 +235,7 @@ def evaluate_binary_records(
             }
         )
 
-    valid = [r for r in rows if r["status"] != "invalid_output"]
+    valid = [r for r in rows if r["status"] not in UNUSABLE_STATUSES]
     abstain = [r for r in valid if r["predicted"] == "abstain"]
     decided = [
         r for r in valid if r["predicted"] in (positive_label, negative_label)

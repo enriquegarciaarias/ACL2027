@@ -1,16 +1,20 @@
 # Jerarquía binaria `stress` vs `non-stress` — resultados (diseño primario)
 
-**Fecha:** 2026-11-17
+**Fecha:** 2026-11-17 (comparación de dos modelos); **2026-12-01** (factorial
+familia × tamaño, §6.1).
 **Diseño:** [`experimento_binario_jerarquia.md`](experimento_binario_jerarquia.md)
 (preregistro). Variante **`schmidt`** (`baseline` + `amusement`), **sin
 temperatura**, bootstrap agrupado por sujeto.
 **Corpus:** 12 sujetos de **evaluación** (S5–S17 salvo S12), 567 ventanas
 recortadas a **424** (se descartan 143 de `meditation`) × 5 condiciones =
 2.835 respuestas por modelo.
-**Modelos:** `qwen2.5:7b` y `qwen3:14b`, T=0,3, seed 42, few-shot de S2–S4.
+**Modelos:** `qwen2.5:7b`, `qwen3:8b`, `qwen2.5:14b` y `qwen3:14b`, T=0,3,
+seed 42, few-shot de S2–S4, Ollama 0.40.6.
 **Artefactos:**
-`results/output/WESAD/PHASE2/degradation_binary_schmidt_notemp/{qwen2_5_7b,qwen3_14b}/`.
-**Informes:** `evaluation_binary_hierarchy_{qwen2_5_7b,qwen3_14b}.json`.
+`results/output/WESAD/PHASE2/degradation_binary_schmidt_notemp/{qwen2_5_7b,qwen3_8b,qwen2_5_14b,qwen3_14b}/`.
+**Informes:** `evaluation_binary_hierarchy_{qwen2_5_7b,qwen3_8b,qwen2_5_14b,qwen3_14b}.json`;
+comparaciones pareadas `model_comparison_schmidt.json` (7b vs 14b, §6) y
+`model_comparison_{qwen3_size,qwen25_size,family14b}.json` (§6.1).
 
 ---
 
@@ -18,10 +22,12 @@ recortadas a **424** (se descartan 143 de `meditation`) × 5 condiciones =
 
 | Bloque | Estado |
 |---|---|
-| Barrido `GENERATE` (dos modelos) | **Completo**: 2.835/2.835 cada uno; 0 errores de llamada; 3 respuestas inválidas en el 7b (0,11 %), recuperadas en el análisis |
+| Barrido `GENERATE` (cuatro modelos) | **Completo**: 2.835/2.835 cada uno; 0 errores de llamada y 0 `timeout`; 3 inválidas en el 7b y 116 en `qwen2.5:14b` (108 en la variante, recuperadas o recuperables en el análisis), 11 abstenciones en `qwen3:8b` y 227 en `qwen3:14b` |
 | Clasificación por condición (§2–§4) | **Completo** |
-| H1, H2a, H2b, H4, H5 y H6 (§5) | **Completo** (`degradation_report_schmidt_{qwen2_5_7b,qwen3_14b}.json`) |
+| H1, H2a, H2b, H4, H5 y H6 (§5) | **Completo** para los dos modelos de §6 (`degradation_report_schmidt_{qwen2_5_7b,qwen3_14b}.json`); las otras dos celdas tienen su informe completo (`…_{qwen3_8b,qwen2_5_14b}.json`) y de ahí salen las tablas de §6.1, pero §5 no se reescribe para ellas |
 | Comparación pareada de modelos (§6) | **Completo** (`model_comparison_schmidt.json`); deltas de `acc*`/`balanced` con IC al re-ejecutar el comparador actualizado |
+| Factorial familia × tamaño (§6.1) | **Completo** (`model_comparison_{qwen3_size,qwen25_size,family14b}.json`); las tres comparaciones se regeneraron el 2026-12-01 con la convención de §6.1 (inválida y `timeout` fuera de `dec`); las de la primera pasada están en `_pre_fix/` y **no se citan** |
+| H5 · coherencia (§5.9) | **Pendiente de ejecución** en los cuatro brazos (sin coste de LLM) |
 
 Este documento es el informe del **diseño primario**. Las cifras proceden de
 `scripts/analyze_degradation.py` sobre las 2.835 respuestas de cada modelo; la
@@ -550,6 +556,255 @@ Contrastes que aísla cada par:
 - **Coste**: `qwen3:8b` ≈ 2 h y `qwen2.5:14b` ≈ 4 h (2.835 llamadas cada uno,
   ~2,5 y ~4,9 s/llamada medidos).
 
+**Convención de medida (fijada el 2026-12-01, antes de leer el factorial).**
+
+- `dec` (decididas) = respuestas **usables** (estado `valid_response` o
+  `valid_abstention`) cuya decisión pertenece al vocabulario de la tarea y no es
+  `abstain`. Una respuesta `invalid_output` o un `timeout` **no es una
+  decisión**, aunque el texto conserve una etiqueta parseable.
+- `acc = aciertos / dec`; `acc* = aciertos / todas las ventanas con verdad`;
+  `cov = dec / todas`. `bal` se calcula sobre `dec` y su versión estricta cuenta
+  la abstención como error.
+- Las tres comparaciones de esta sección se recalcularon con el comparador
+  corregido (`scripts/compare_models.py`). Los `model_comparison_*.json` de la
+  primera pasada del servidor usaban la convención anterior —que contaba la
+  inválida con decisión como decidida— y **no se citan**: en `qwen2.5:14b`
+  igualaban `acc` y `acc*` en 0,840.
+
+#### 6.1.1 Las cuatro celdas (424 ventanas por condición)
+
+Los cuatro corpus tienen 2.835 respuestas (567 ventanas × 5 condiciones), 424
+tras retirar `meditation`, 12 sujetos y **0 `timeout`**. Estados no usables:
+3 inválidas recuperadas en `qwen2.5:7b`, 11 abstenciones en `qwen3:8b`, 108
+inválidas de formato en `qwen2.5:14b` (§6.1.6) y 222 abstenciones en
+`qwen3:14b` (94/61/67 en C2/C4/C5).
+
+**Cobertura · `acc*` · `bal*`** (abstención e inválida contadas como error):
+
+| Condición | `qwen2.5:7b` | `qwen3:8b` | `qwen2.5:14b` | `qwen3:14b` |
+|---|---|---|---|---|
+| `C0_clean` | 1,000 · 0,908 · 0,907 | 1,000 · 0,861 · **0,804** | 0,913 · 0,840 · 0,852 | 1,000 · 0,915 · 0,888 |
+| `C1_partial_resp` | 1,000 · 0,915 · 0,906 | 1,000 · 0,858 · **0,804** | 0,934 · 0,858 · 0,870 | 1,000 · 0,917 · 0,892 |
+| `C2_partial_eda` | 1,000 · 0,887 · 0,854 | 0,979 · 0,795 · 0,660 | 0,948 · 0,866 · 0,843 | 0,778 · 0,736 · 0,588 |
+| `C4_total_eda` | 1,000 · 0,547 · **0,636** | 1,000 · 0,554 · **0,420** | 0,948 · 0,684 · 0,520 | 0,856 · 0,705 · 0,510 |
+| `C5_total_both` | 1,000 · 0,682 · **0,723** | 1,000 · 0,545 · **0,432** | 0,995 · 0,705 · 0,510 | 0,842 · 0,696 · 0,499 |
+
+**Sobre decididas** (descriptivo; `acc` / `bal` / `prec` / `rec` / ECE):
+
+| Condición | `qwen2.5:7b` | `qwen3:8b` | `qwen2.5:14b` | `qwen3:14b` |
+|---|---|---|---|---|
+| `C0_clean` | 0,908 · 0,907 · 0,810 · 0,906 · 0,068 | 0,861 · 0,804 · 0,840 · 0,661 · 0,029 | 0,920 · 0,910 · 0,875 · 0,882 · 0,074 | 0,915 · 0,888 · 0,889 · 0,819 · 0,125 |
+| `C1_partial_resp` | 0,915 · 0,906 · 0,842 · 0,882 · 0,065 | 0,858 · 0,804 · 0,825 · 0,669 · 0,057 | 0,919 · 0,914 · 0,857 · 0,898 · 0,080 | 0,917 · 0,892 · 0,890 · 0,827 · 0,120 |
+| `C2_partial_eda` | 0,887 · 0,854 · 0,838 · 0,772 · 0,051 | 0,812 · 0,672 · 0,976 · 0,347 · 0,050 | 0,913 · 0,881 · 0,917 · 0,794 · 0,092 | 0,945 · 0,804 · 1,000 · 0,609 · 0,114 |
+| `C4_total_eda` | 0,547 · 0,636 · 0,385 · 0,858 · 0,300 | 0,554 · **0,420** · 0,131 · 0,087 · 0,323 | 0,721 · 0,556 · 1,000 · 0,111 · 0,126 | 0,824 · 0,522 · 1,000 · 0,045 · 0,093 |
+| `C5_total_both` | 0,682 · 0,723 · 0,482 · 0,827 · 0,168 | 0,545 · **0,432** · 0,183 · 0,150 · **0,341** | 0,709 · 0,512 · 1,000 · 0,024 · 0,141 | 0,826 · 0,508 · 1,000 · 0,016 · 0,115 |
+
+Lectura de la tabla, antes de comparar:
+
+1. **En limpio (`C0`–`C1`) tres celdas empatan** (`bal*` 0,852–0,907; en `C0`
+   los tres pares tienen el 0 dentro del IC al 95 %, §6.1.2–§6.1.3 y §6, y en
+   `C1` el orden es el mismo) y una se queda atrás: `qwen3:8b` (0,804), 8,4 pp
+   por debajo de su propio 14b y 10,3 pp por debajo de `qwen2.5:7b`.
+2. **Bajo destrucción de EDA (`C4`–`C5`) ningún brazo es un detector**: la
+   referencia supervisada con las mismas features y la misma estandarización
+   intra-sujeto se queda en **0,861 / 0,884** de balanced binario, y el mejor
+   LLM (el 7b) baja a 0,636 / 0,723.
+3. **El `qwen3:8b` está por debajo del azar** en C4/C5 (0,420 / 0,432): no es un
+   clasificador nulo, es un clasificador **invertido** (acierta 11 y 19 de las
+   127 ventanas de estrés, `rec` 0,087 / 0,150, con precisión 0,13 / 0,18).
+4. **Las dos celdas de 14B se retiran o se vuelven mayoritarias**, cada una a su
+   manera: `qwen3:14b` se abstiene en el 22,2 % de C2 y solo reclama estrés 6
+   veces en C4 y 2 en C5 (`prec` 1,000, `rec` 0,045 / 0,016); `qwen2.5:14b`
+   reclama estrés 14 y 3 veces (`rec` 0,111 / 0,024).
+5. **La accuracy bruta ordena al revés**: en C4/C5 el mejor `acc` de los cuatro
+   es el de `qwen2.5:14b` (0,721 / 0,709) y su `bal*` es 0,520 / 0,510. Es el
+   tercer sitio del proyecto donde la accuracy sobre decididas premia a un
+   clasificador degenerado (§6, §3 de `resultados_binario.md`).
+
+#### 6.1.2 Tamaño dentro de familia (14b − 7b/8b)
+
+Deltas pareados con bootstrap por sujeto (2.000 remuestras). `Δbal` es sobre
+decididas (discriminación); `Δbal*` y `Δacc*` cuentan la abstención y la
+inválida como error (lo que el sistema entrega).
+
+| Condición | `qwen3`: Δacc* | Δbal | Δbal* | `qwen2.5`: Δacc* | Δbal | Δbal* |
+|---|---:|---:|---:|---:|---:|---:|
+| `C0_clean` | **+0,054** [+0,012; +0,106] | **+0,084** [+0,022; +0,167] | **+0,084** [+0,022; +0,167] | −0,068 [−0,110; −0,026] | +0,003 [−0,051; +0,047] | **−0,056** [−0,098; −0,020] |
+| `C1_partial_resp` | **+0,059** [+0,014; +0,111] | **+0,087** [+0,024; +0,168] | **+0,087** [+0,024; +0,168] | −0,057 [−0,087; −0,021] | +0,008 [−0,038; +0,055] | −0,036 [−0,069; −0,004] |
+| `C2_partial_eda` | −0,059 [−0,113; −0,009] | +0,132 [−0,019; +0,288] | −0,071 [−0,159; +0,003] | −0,021 [−0,073; +0,026] | +0,027 [−0,046; +0,112] | −0,011 [−0,082; +0,065] |
+| `C4_total_eda` | **+0,151** [+0,050; +0,264] | **+0,102** [+0,021; +0,206] | **+0,090** [+0,009; +0,176] | **+0,137** [+0,009; +0,241] | **−0,081** [−0,140; −0,021] | **−0,116** [−0,192; −0,047] |
+| `C5_total_both` | **+0,151** [+0,044; +0,271] | **+0,076** [+0,010; +0,154] | +0,067 [−0,007; +0,150] | +0,024 [−0,047; +0,095] | **−0,211** [−0,279; −0,139] | **−0,213** [−0,280; −0,142] |
+
+- **`qwen3`: crecer mejora la discriminación en las cinco condiciones** (`Δbal`
+  positivo en todas; en C2 +0,132 [−0,019; +0,288], con el 0 dentro del IC). En
+  limpio el 8b pierde 8,4 pp de balanced; con la EDA a cero, el 14b gana 9,0 pp
+  de `bal*` porque el 8b está **por debajo del azar**. La mejora no convierte al
+  14b en detector (0,52 / 0,51), pero corrige una inversión. En C2 la mejora de
+  discriminación no llega al sistema porque el 14b se retira (−0,071 de `bal*`).
+- **`qwen2.5`: crecer no mejora la discriminación y la empeora con la EDA
+  destruida.** En limpio el empate es exacto (`Δbal` +0,003 [−0,051; +0,047]);
+  bajo destrucción el 14b cae 8,1 pp en C4 y 21,1 pp en C5.
+- **El mecanismo es el cambio de modo de fallo, no la cobertura**: en C4/C5 la
+  cobertura del 14b es 0,948/0,995. El 7b **sobrerreclama** estrés (`rec`
+  0,858/0,827, `prec` 0,385/0,482) y conserva parte de la señal; el 14b **casi
+  no reclama** (`rec` 0,111/0,024, `prec` 1,000) y se convierte en un
+  clasificador de la clase mayoritaria. Con EDA a cero, una familia acierta más
+  por exceso y la otra por defecto.
+- **La caída de C0–C1 en `qwen2.5` es de formato, no de discriminación**
+  (§6.1.6): `Δbal` es +0,003/+0,008 mientras `Δbal*` es −0,056/−0,036.
+- **C2 no es una excepción de tamaño sino de política de abstención**: en
+  `qwen3` el 14b se retira (94 abstenciones, 81 de ellas en ventanas de estrés)
+  y su `Δbal*` es −0,071; en `qwen2.5` casi nadie se retira (2 de 424) y el delta
+  es −0,011 [−0,082; +0,065].
+- **La calibración tampoco ordena por tamaño.** ECE en `C0` (menor es mejor):
+  0,068 en `qwen2.5:7b` · **0,029** en `qwen3:8b` · 0,074 en `qwen2.5:14b` · 0,125
+  en `qwen3:14b`; en `C4`: 0,300 · 0,323 · 0,126 · 0,093. El 8b de `qwen3` está
+  mejor calibrado que su propio 14b, y `qwen2.5` casi no se mueve. Pero el
+  **AUROC de confianza sobre el acierto** (distinto del AUROC de la tarea) va en
+  sentido contrario dentro de `qwen3`: 0,616 en el 8b y **0,867** en el 14b
+  (frente a 0,537 y 0,588 en los `qwen2.5`), mientras que el AUROC de la tarea
+  es 0,855 · 0,912 · 0,932 · 0,964. **Nivel y resolución se mueven en sentidos
+  distintos.** La lectura de §3.10 («el tamaño compra calibración») se hizo sobre
+  otro corpus y otra tarea (4 clases, 567 ventanas) y **no se sostiene aquí**.
+  Matiz obligado: las cuatro celdas emiten pocos valores distintos de confianza
+  (2 · 3 · 5 · 8), así que el ECE mide sobre todo **nivel**, no resolución.
+
+#### 6.1.3 Familia a igual tamaño (14B): `qwen2.5:14b` − `qwen3:14b`
+
+| Condición | Δacc (decididas) | Δacc* | Δbal | Δbal* |
+|---|---:|---:|---:|---:|
+| `C0_clean` | +0,005 [−0,021; +0,037] | −0,075 [−0,097; −0,052] | +0,023 [−0,011; +0,069] | −0,036 [−0,059; −0,012] |
+| `C1_partial_resp` | +0,002 [−0,026; +0,033] | −0,059 [−0,082; −0,035] | +0,022 [−0,013; +0,069] | −0,022 [−0,049; +0,005] |
+| `C2_partial_eda` | −0,033 [−0,079; +0,006] | **+0,130** [+0,086; +0,174] | +0,076 [−0,035; +0,210] | **+0,255** [+0,179; +0,331] |
+| `C4_total_eda` | −0,102 [−0,168; −0,049] | −0,021 [−0,099; +0,038] | +0,033 [−0,024; +0,105] | +0,010 [−0,061; +0,090] |
+| `C5_total_both` | −0,118 [−0,191; −0,054] | +0,009 [−0,002; +0,024] | +0,004 [−0,023; +0,027] | +0,011 [−0,008; +0,032] |
+
+- **En limpio, sin efecto de familia** (`Δbal` +0,023 [−0,011; +0,069]); el
+  `Δbal*` negativo (−0,036) es otra vez el formato de `qwen2.5:14b`, no la
+  discriminación.
+- **En C2 gana `qwen2.5` con margen** (+0,255 de `bal*` [+0,179; +0,331]):
+  `qwen3:14b` se retira en el 22,2 % (81 de las 94 abstenciones son ventanas de
+  estrés) y `qwen2.5:14b` en el 0,5 %. La diferencia es de **umbral de
+  retirada**, no de información.
+- **En C4/C5 empatan en el azar** (0,010 [−0,061; +0,090] y 0,011 [−0,008;
+  +0,032]): los dos 14B colapsan por vías opuestas y con el mismo resultado.
+- **El `Δacc` negativo de C4/C5 (−0,102 / −0,118) no se cita como hallazgo**:
+  mide cuánto predice `non-stress` `qwen2.5:14b`, es decir, su tasa base.
+
+#### 6.1.4 Consistencia a ~8B (no es prueba): `qwen2.5:7b` − `qwen3:8b`
+
+| Condición | Δacc* | Δbal* |
+|---|---:|---:|
+| `C0_clean` | +0,047 [+0,007; +0,087] | **+0,104** [+0,039; +0,173] |
+| `C1_partial_resp` | +0,057 [+0,002; +0,113] | **+0,101** [+0,027; +0,185] |
+| `C2_partial_eda` | +0,092 [+0,040; +0,150] | **+0,194** [+0,107; +0,288] |
+| `C4_total_eda` | −0,007 [−0,115; +0,094] | **+0,216** [+0,122; +0,305] |
+| `C5_total_both` | +0,137 [+0,035; +0,244] | **+0,291** [+0,197; +0,389] |
+
+A ~8B la familia **sí** separa, y siempre a favor de `qwen2.5` (10–29 pp de
+balanced). La celda de 14B no se puede extrapolar hacia abajo: el efecto de
+familia **interactúa con el tamaño**, porque `qwen3` cierra la brecha al crecer
+(0,804 → 0,888 en limpio) y `qwen2.5` no (0,907 → 0,910). Se declara como
+consistencia, tal como fija el preregistro, no como estimación del efecto de
+familia.
+
+#### 6.1.5 Cumplimiento de la regla preregistrada
+
+La regla exigía **el mismo signo** en los dos pares intra-familia para afirmar un
+efecto de tamaño. No se cumple en ninguna condición:
+
+| Condición | `qwen3` Δbal* | `qwen2.5` Δbal* | ¿Mismo signo? |
+|---|---:|---:|---|
+| `C0_clean` | +0,084 | −0,056 (formato) / +0,007 (sensibilidad) | no |
+| `C4_total_eda` | +0,090 | −0,116 | no |
+| `C5_total_both` | +0,067 | −0,213 | no |
+
+**Conclusión: no hay efecto general de tamaño; el efecto depende de la
+familia.** Con estos cuatro brazos no se puede escribir «más grande es mejor ni
+peor» en esta tarea:
+
+1. **En `qwen3` el tamaño corrige una inversión**: el 8b está por debajo del azar
+   cuando se destruye la EDA y el 14b queda en el azar, no por encima.
+2. **En `qwen2.5` el tamaño compra precisión en limpio y la pierde bajo
+   destrucción**: el 14b abandona la clase que el 7b seguía detectando.
+3. **Ninguna celda supera a la referencia**: la referencia con las mismas
+   features se queda en 0,861–0,884 con la EDA destruida; el mejor LLM llega a
+   0,723 (`qwen2.5:7b`, C5) y solo porque sobrepredice estrés.
+4. **La tendencia de bloque a 8B no se sostiene a 14B**, así que la conclusión
+   de §6 (7b frente a 14b, donde el 7b gana en balanced) **no es un efecto de
+   tamaño**: es la comparación de dos familias. El factorial lo desmiente como
+   lectura de tamaño y lo reencuadra como interacción familia × tamaño.
+
+Lo que sí queda firme es la asimetría de los **modos de fallo**: con la EDA
+destruida, una celda sobrerreclama (7b: `rec` 0,86, `prec` 0,39) y las otras
+tres infra-reclaman o se retiran (`prec` 1,000, `rec` 0,02–0,11). Que el modelo
+falle «por exceso» o «por defecto» no es una propiedad del tamaño ni de la
+familia, sino de la celda; y en las cuatro el balanced se queda entre 0,42 y
+0,72.
+
+#### 6.1.6 El typo `non-ststress` de `qwen2.5:14b` (8,7 % en `C0`)
+
+El corpus crudo tiene **111 respuestas** que escriben la etiqueta como
+`"non-ststress"` (una `t` de más). Tres caen en ventanas de `meditation`, que la
+variante descarta: quedan **108 en la evaluación** (5,1 % de las 2.120 respuestas
+de la celda; **37 de 424 en `C0`**). Caracterización:
+
+- **Es un fallo exclusivo de la etiqueta.** Al reemplazar solo esa cadena y
+  revalidar con el esquema, las 108 pasan a `valid_response` y **ninguna** sigue
+  inválida: claims, confianza y estructura eran correctos.
+- **Es dependiente de la clase**: 107 de las 108 son ventanas `non-stress` y 1 de
+  estrés. El modelo solo escribe la etiqueta que va a escribir (la negativa) y
+  es esa la que deforma. Por eso el coste cae en **especificidad** (37 verdaderos
+  negativos perdidos de 297 en `C0`), no en recall.
+- **Ningún otro brazo la produce** (0 en `qwen2.5:7b`, `qwen3:8b` y
+  `qwen3:14b`).
+
+**Sensibilidad** (normalizar la etiqueta y recalcular; no es el resultado
+primario, el corpus no se modifica):
+
+| Condición | `cov` | `acc` | `acc*` | `bal` | `bal*` |
+|---|---:|---:|---:|---:|---:|
+| `C0_clean` | 1,000 | 0,927 | 0,927 | 0,914 | 0,914 |
+| `C1_partial_resp` | 1,000 | 0,925 | 0,925 | 0,917 | 0,917 |
+| `C2_partial_eda` | 0,995 | 0,917 | 0,913 | 0,882 | 0,877 |
+| `C4_total_eda` | 1,000 | 0,733 | 0,733 | 0,555 | 0,555 |
+| `C5_total_both` | 0,998 | 0,709 | 0,708 | 0,512 | 0,512 |
+
+Deltas frente a `qwen2.5:7b` con el typo normalizado: `C0` `Δbal*`
+**+0,007 [−0,047; +0,050]** y `Δacc*` +0,019 [−0,021; +0,052] (empate); `C4`
+`Δbal*` −0,081 [−0,140; −0,022]; `C5` −0,211 [−0,280; −0,142].
+
+**Decisión.** Se mantiene el conteo **estricto** como primario: el sistema, tal
+como se ejecutó, no entregó esas 108 respuestas. No se añade el alias al
+validador: sería tolerancia post hoc sobre un brazo y solo uno, el mismo criterio
+con el que se rechazó aceptar `direction: "not available"` en DREAMT
+([`piloto_dreamt.md`](piloto_dreamt.md) §19). La sensibilidad se publica para
+separar **formato** de **discriminación**, y su efecto es claro: en `C0`–`C1` el
+déficit del 14b desaparece; en `C4`–`C5` se mantiene.
+
+Consecuencia para §6.1.5: el veredicto «depende de la familia» **no** descansa en
+el typo. Aun normalizándolo, el par de `qwen2.5` queda nulo en limpio y negativo
+bajo destrucción, mientras el de `qwen3` es positivo en las cinco condiciones.
+
+#### 6.1.7 Qué se cita de este factorial
+
+- **No hay efecto general de tamaño** (regla preregistrada, §6.1.5); el efecto
+  es **familia × tamaño**, y la celda de ~8B lo confirma en dirección contraria
+  a la de 14B.
+- **En limpio, el techo práctico es el mismo para tres de las cuatro celdas**
+  (`bal*` 0,852–0,907); solo `qwen3:8b` se queda atrás (0,804).
+- **Bajo destrucción de EDA ninguna celda es un detector**: 0,42–0,72 de `bal*`
+  frente a 0,861–0,884 de la referencia, y el mejor valor del LLM (0,723) se
+  consigue sobreprediciendo estrés.
+- **`accuracy` no se cita sola en ninguna celda de `C4`/`C5`**: la mayor del
+  factorial (0,721 / 0,709, `qwen2.5:14b`) corresponde a `bal*` ≈ 0,51.
+- **La abstención es una política, no un efecto de tamaño**: `qwen3:14b` se
+  retira en el 22,2 % de C2 (81 de 94 en ventanas de estrés) y `qwen2.5:14b` en
+  el 0,5 %; eso explica todo el `Δbal*` de C2 y nada del de `C4`/`C5`.
+- **El formato cuenta como cobertura**: 108 inválidas de etiqueta en
+  `qwen2.5:14b`, concentradas en `non-stress`; se reportan en `cov` y `acc*`, y
+  su efecto queda cuantificado en la sensibilidad de §6.1.6.
+
 ## 7. Amenazas a la validez
 
 - **424 ventanas de 12 sujetos**: la unidad de generalización es el sujeto
@@ -574,38 +829,56 @@ Contrastes que aísla cada par:
 - **Claims verificados automáticamente**: el verificador aplica intervalos de
   compatibilidad sobre los z-scores del prompt; no hay validación humana de una
   muestra (pendiente).
+- **El formato depende de la celda, no de la tarea** (§6.1.6): `qwen2.5:14b`
+  escribe `non-ststress` en el 8,7 % de `C0` y esas respuestas se cuentan como
+  inválidas; el efecto se publica como sensibilidad y el veredicto de §6.1.5 no
+  depende de él, pero la celda no es comparable registro a registro con las
+  otras tres.
+- **Procedencia incompleta en dos celdas**: los directorios de `qwen2.5:7b` y
+  `qwen3:14b` son de antes de que el barrido escribiera
+  `run_provenance.json`; su motor se declara por los informes del servidor
+  (0.40.6) y por el de las otras dos celdas, no por un fichero. Las dos celdas
+  nuevas sí lo tienen, con `model_digest` y parámetros.
+- **Un solo corpus por celda**: no hay repeticiones de prompt en el factorial.
+  Las repeticiones de la Fase A se midieron en los brazos 7b/14b
+  (`docs/repetitions.md` §8.2), no en `qwen3:8b` ni en `qwen2.5:14b`.
 
 ---
 
 ## 8. Reproducción
 
+Comandos en una sola línea (regla 10 de `AGENTS.md`: sin continuaciones `\`).
+
 ```bash
-# 1) Barrido (servidor; regla 8 de AGENTS.md: lanzador desde ~/data)
-~/data/launch_lsi.sh --proc run_ACL.sh --time 12:00:00 -- \
-  --proc GENERATE --experiment degradation --subject WESAD \
-  --decision-mode binary --nonstress-variant schmidt --temperature exclude \
-  --model qwen3:14b
-# repetir con --model qwen2.5:7b; los jobs son reanudables por (ventana, condición)
+# 0) Generar las cuatro celdas (servidor; regla 8: lanzador desde ~/data).
+#    El barrido es reanudable por (ventana, condición) y aborta si el modelo no está.
+~/data/launch_lsi.sh --proc run_ACL.sh --time 12:00:00 -- --proc GENERATE --experiment degradation --subject WESAD --decision-mode binary --nonstress-variant schmidt --temperature exclude --model qwen2.5:7b
+~/data/launch_lsi.sh --proc run_ACL.sh --time 12:00:00 -- --proc GENERATE --experiment degradation --subject WESAD --decision-mode binary --nonstress-variant schmidt --temperature exclude --model qwen3:8b
+~/data/launch_lsi.sh --proc run_ACL.sh --time 12:00:00 -- --proc GENERATE --experiment degradation --subject WESAD --decision-mode binary --nonstress-variant schmidt --temperature exclude --model qwen2.5:14b
+~/data/launch_lsi.sh --proc run_ACL.sh --time 12:00:00 -- --proc GENERATE --experiment degradation --subject WESAD --decision-mode binary --nonstress-variant schmidt --temperature exclude --model qwen3:14b
 
-# 2) Clasificación por condición y variantes (sin LLM)
-python main.py --proc EVALUATE --experiment degradation --model qwen3:14b \
-  --hierarchy --bootstrap 2000 \
-  --output results/output/WESAD/PHASE2/evaluation_binary_hierarchy_qwen3_14b.json
+# 1) Clasificación por condición y variantes (sin LLM)
+python main.py --proc EVALUATE --experiment degradation --model qwen3:14b --hierarchy --bootstrap 2000 --output results/output/WESAD/PHASE2/evaluation_binary_hierarchy_qwen3_14b.json
 
-# 3) H1, H2a, H2b, H4, H5 y H6 (sin LLM; minutos)
-.venv/bin/python scripts/analyze_degradation.py --model qwen2.5:7b \
-  --decision-mode binary --nonstress-variant schmidt --temperature exclude \
-  --output results/output/WESAD/PHASE2/degradation_report_schmidt_qwen2_5_7b.json
-.venv/bin/python scripts/analyze_degradation.py --model qwen3:14b \
-  --decision-mode binary --nonstress-variant schmidt --temperature exclude \
-  --output results/output/WESAD/PHASE2/degradation_report_schmidt_qwen3_14b.json
+# 2) H1, H2a, H2b, H4, H5 y H6 por celda (sin LLM; minutos)
+.venv/bin/python scripts/analyze_degradation.py --model qwen2.5:7b --decision-mode binary --nonstress-variant schmidt --temperature exclude --output results/output/WESAD/PHASE2/degradation_report_schmidt_qwen2_5_7b.json
+.venv/bin/python scripts/analyze_degradation.py --model qwen3:8b --decision-mode binary --nonstress-variant schmidt --temperature exclude --output results/output/WESAD/PHASE2/degradation_report_schmidt_qwen3_8b.json
+.venv/bin/python scripts/analyze_degradation.py --model qwen2.5:14b --decision-mode binary --nonstress-variant schmidt --temperature exclude --output results/output/WESAD/PHASE2/degradation_report_schmidt_qwen2_5_14b.json
+.venv/bin/python scripts/analyze_degradation.py --model qwen3:14b --decision-mode binary --nonstress-variant schmidt --temperature exclude --output results/output/WESAD/PHASE2/degradation_report_schmidt_qwen3_14b.json
 
-# 4) Comparación pareada (bootstrap por sujeto + accuracy a cobertura comparable)
-python scripts/compare_models.py --models qwen2.5:7b,qwen3:14b \
-  --mode degradation --decision-mode binary --nonstress-variant schmidt \
-  --temperature exclude \
-  --output results/output/WESAD/PHASE2/model_comparison_schmidt.json
+# 3) Comparación pareada de §6 (deltas de acc/acc*/bal/bal* con bootstrap por sujeto)
+python scripts/compare_models.py --models qwen2.5:7b,qwen3:14b --mode degradation --decision-mode binary --nonstress-variant schmidt --temperature exclude --output results/output/WESAD/PHASE2/model_comparison_schmidt.json
+
+# 4) Factorial de §6.1 (los tres contrastes; Δ = segundo − primero)
+python scripts/compare_models.py --models qwen3:8b,qwen3:14b --mode degradation --decision-mode binary --nonstress-variant schmidt --temperature exclude --output results/output/WESAD/PHASE2/model_comparison_qwen3_size.json
+python scripts/compare_models.py --models qwen2.5:7b,qwen2.5:14b --mode degradation --decision-mode binary --nonstress-variant schmidt --temperature exclude --output results/output/WESAD/PHASE2/model_comparison_qwen25_size.json
+python scripts/compare_models.py --models qwen3:14b,qwen2.5:14b --mode degradation --decision-mode binary --nonstress-variant schmidt --temperature exclude --output results/output/WESAD/PHASE2/model_comparison_family14b.json
 ```
+
+La sensibilidad del typo de §6.1.6 **no** es una bandera del comparador: se
+calcula sustituyendo `"non-ststress"` por `"non-stress"` en las etiquetas de las
+respuestas de `qwen2.5:14b` y reevaluando con `evaluate_binary_records`; el
+corpus no se modifica y la cifra se publica solo como sensibilidad.
 
 Documentos relacionados: [`resultados_binario.md`](resultados_binario.md)
 (corpus histórico `all` + temperatura, 567 ventanas),

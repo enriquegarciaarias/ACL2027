@@ -1,0 +1,71 @@
+KYROU et al.: DEEP LEARNING APPROACHES FOR STRESS DETECTION: A SURVEY                                                                                              517
+
+
+
+[165] R. Holder, R. K. Sah, M. Cleveland, and H. Ghasemzadeh, “Comparing                                      Maria Kyrou received the diploma degree in produc-
+      the predictability of sensor modalities to detect stress from wearable                                  tion and management engineering from the Democri-
+      sensor data,” in Proc. IEEE 19th Annu. Consum. Commun. Netw. Conf.,                                     tus University of Thrace (DUTH), Greece, in 2017,
+      2022, pp. 557–562.                                                                                      and the postgraduate diploma (MSc) degree in digital
+[166] K. Masood and M. A. Alghamdi, “Modeling mental stress using a deep                                      media - computational intelligence from the Aristotle
+      learning framework,” IEEE Access, vol. 7, pp. 68446–68454, 2019.                                        University of Thessaloniki (AUTH), Greece, in 2020.
+[167] H. Lin et al., “Detecting stress based on social interactions in social                                 She is currently working toward the PhD degree
+      networks,” IEEE Trans. Knowl. Data Eng., vol. 29, no. 9, pp. 1820–1833,                                 with the Artificial Intelligence Information Analy-
+      Sep. 2017.                                                                                              sis Laboratory, Department of Informatics, AUTH.
+[168] A. Benton, M. Mitchell, and D. Hovy, “Multi-task learning for mental                                    She is working as a research associate with Centre
+      health using social media text,” 2017, arXiv: 1712.03538.                                               for Research and Technology Hellas (CERTH). Her
+[169] A. Gaballah, A. Tiwari, S. Narayanan, and T. H. Falk, “Context-aware          research interests include emotions recognition, signal processing, machine
+      speech stress detection in hospital workers using Bi-LSTM classi-             learning and computational intelligence.
+      fiers,” in Proc. IEEE Int. Conf. Acoust., Speech Signal Process., 2021,
+      pp. 8348–8352.
+[170] Y. Acikmese and S. E. Alptekin, “Prediction of stress levels with
+      LSTM and passive mobile sensors,” Procedia Comput. Sci., vol. 159,
+      pp. 658–667, 2019.
+[171] S. Taylor, N. Jaques, E. Nosakhare, A. Sano, and R. Picard, “Personalized
+      multitask learning for predicting tomorrow’s mood, stress, and health,”
+      IEEE Trans. Affective Comput., vol. 11, no. 2, pp. 200–213, 2017.
+[172] T. Umematsu, A. Sano, S. Taylor, and R. W. Picard, “Improving students’                                  Ioannis Kompatsiaris (Senior Member, IEEE) re-
+      daily life stress forecasting using LSTM neural networks,” in Proc. IEEE                                 ceived the PhD degree in 3-D model-based image se-
+      EMBS Int. Conf. Biomed. Health Informat., 2019, pp. 1–4.                                                 quence coding from the Aristotle University of Thes-
+[173] A. Sano et al., “Identifying objective physiological markers and modi-                                   saloniki, in 2001. He is currently a research director
+      fiable behaviors for self-reported stress and mental health status using                                 with Information Technologies Institute/Centre for
+      wearable sensors and mobile phones: Observational study,” J. Med.                                        Research and Technology Hellas, the head of Multi-
+      Internet Res., vol. 20, no. 6, 2018, Art. no. e9410.                                                     media Knowledge and Social Media Analytics Labo-
+[174] N. Jaques, S. Taylor, E. Nosakhare, A. Sano, and R. Picard, “Multi-                                      ratory and director of the Institute. He has co-authored
+      task learning for predicting health, stress, and happiness,” in Proc.                                    129 papers in refereed journals, 46 book chapters, and
+      NIPS Workshop Mach. Learn. Healthcare, Barcelona, Spain, Dec. 2016,                                      more than 420 papers in international conferences.
+      pp. 5–10.                                                                                                He holds eight patents. His research interests include
+[175] A. Kumar, A. Sharma, and A. Arora, “Anxious depression prediction in          semantic multimedia analysis, indexing and retrieval, social media and Big Data
+      real-time social data,” 2019, arXiv: 1903.10222.                              analysis, knowledge structures, reasoning and personalization for multimedia
+[176] P. Linardatos, V. Papastefanopoulos, and S. Kotsiantis, “Explainable AI:      applications, eHealth, security, and environmental applications. He is a member
+      A review of machine learning interpretability methods,” Entropy, vol. 23,     of the ACM. He has been the co-organizer of various international conferences
+      no. 1, 2020, Art. no. 18.                                                     and workshops and has served as a regular Reviewer, an associate editor, and a
+[177] N. Chalabianloo, Y. S. Can, M. Umair, C. Sas, and C. Ersoy, “Ap-              guest editor for a number of journals and conferences.
+      plication level performance evaluation of wearable devices for stress
+      classification with explainable ai,” Pervasive Mobile Comput., vol. 87,
+      2022, Art. no. 101703.
+[178] T. Fredriksson, D. I. Mattos, J. Bosch, and H. H. Olsson, “Data label-
+      ing: An empirical investigation into industrial challenges and mitigation
+      strategies,” in Proc. Int. Conf. Product-Focused Softw. Process Improve-
+      ment, Springer, 2020, pp. 202–216.
+[179] O. T. Başaran, Y. S. Can, E. André, and C. Ersoy, “Relieving the burden
+      of intensive labeling for stress monitoring in the wild by using semi-                                   Panagiotis C. Petrantonakis (Senior Member,
+      supervised learning,” Front. Psychol., vol. 14, 2023, Art. no. 1293513.                                  IEEE) received the diploma degree in electrical and
+[180] H. Yu and A. Sano, “Semi-supervised learning for wearable-based mo-                                      computer engineering and the PhD degree in signal
+      mentary stress detection in the wild,” in Proc. ACM Interactive, Mobile,                                 processing and machine learning from the Aristotle
+      Wearable Ubiquitous Technol., vol. 7, no. 2, pp. 1–23, 2023.                                             University of Thessaloniki, Greece, in 2007 and 2011,
+[181] D. Naous and T. Mettler, “Mental health monitoring at work: Iot solutions                                respectively. From 2012 to 2016 he was a postdoctoral
+      and privacy concerns,” in Proc. Int. Conf. Well-Being Inf. Soc., Springer,                               researcher with the Institute of Molecular Biology
+      2022, pp. 37–45.                                                                                         and Biotechnology of the Foundation for Research
+[182] G. M. Slavich, S. Taylor, and R. W. Picard, “Stress measurement using                                    and Technology – Hellas (FORTH) and from 2017 to
+      speech: Recent advancements, validation issues, and ethical and privacy                                  2022 a postdoctoral researcher with the Information
+      considerations,” Stress, vol. 22, no. 4, pp. 408–413, 2019.                                              Technologies Institute of the Centre for Research and
+[183] C.-R. Shyu et al., “A systematic review of federated learning in the          Technology – Hellas (CERTH). Currently, he is an assistant professor with the
+      healthcare area: From the perspective of data properties and applications,”   Department of Electrical and Computer Engineering, Aristotle University of
+      Appl. Sci., vol. 11, no. 23, 2021, Art. no. 11191.                            Thessaloniki. He has published more than 50 papers in peer reviewed journals,
+[184] M. A. Fauzi, B. Yang, and B. Blobel, “Comparative analysis between in-        book chapters and conferences in the field of signal processing and machine
+      dividual, centralized, and federated learning for smartwatch based stress     learning with applications on biomedical engineering, neural information pro-
+      detection,” J. Personalized Med., vol. 12, no. 10, 2022, Art. no. 1584.       cessing and large scale data analysis. He serves as an associate editor for IEEE
+[185] O. Mazhelis, A. Hämäläinen, T. Asp, and P. Tyrväinen, “Towards enabling       Signal Processing Letters.
+      privacy preserving smart city apps,” in Proc. IEEE Int. Smart Cities Conf.,
+      2016, pp. 1–7.
+

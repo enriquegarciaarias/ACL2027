@@ -131,12 +131,14 @@ def test_unsupported_metric():
     assert verdict.category == "unsupported"
 
 
-def test_indeterminate_when_value_missing():
+def test_unavailable_value_is_unsupported():
+    """`not available` es *no respaldada*: la entrada no sostiene la afirmación."""
     verdict = verify_claim(
         _claim("eda_scr_count", "increase", "high", channel="eda"),
         parse_prompt_features(PROMPT),
     )
-    assert verdict.category == "indeterminate"
+    assert verdict.category == "unsupported"
+    assert "no disponible" in verdict.detail
 
 
 def test_stable_claim_supported():
@@ -147,10 +149,10 @@ def test_stable_claim_supported():
     assert verdict.category == "supported"
 
 
-def test_absolute_scale_is_indeterminate():
+def test_absolute_scale_is_unsupported():
     prompt = "Modality: ECG\n  - ecg_hr_bpm: 72.4 bpm\n"
     verdict = verify_claim(_claim("ecg_hr_bpm", "increase", "medium"), parse_prompt_features(prompt))
-    assert verdict.category == "indeterminate"
+    assert verdict.category == "unsupported"
     assert "absoluta" in verdict.detail
 
 
@@ -166,10 +168,11 @@ def test_summarize_verdicts():
     )
     summary = summarize_verdicts(verdicts)
     assert summary["n_claims"] == 4
+    assert set(summary["categories"]) == {"supported", "contradicted", "unsupported"}
     assert summary["categories"]["supported"] == 1
     assert summary["categories"]["contradicted"] == 1
-    assert summary["categories"]["unsupported"] == 1
-    assert summary["categories"]["indeterminate"] == 1
+    # Métrica ausente y `not available` comparten estado: no respaldada.
+    assert summary["categories"]["unsupported"] == 2
     assert summary["direction_accuracy"] == 0.5  # 1 de 2 evaluables
 
 

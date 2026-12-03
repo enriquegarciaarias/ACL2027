@@ -638,7 +638,8 @@ la segunda tarea**: no sustituye a WESAD para el endpoint afectivo.
 
 **Qué pone a prueba, y qué no** (2026-11-30). La formulación anterior —«replica
 H1–H6»— era demasiado amplia y los datos la desmienten: en DREAMT **H1 no se
-puede medir** (el LLM limpio está en 0,30 con azar 0,25 y referencia 0,494: es un
+puede medir** (el LLM limpio está en 0,30 con azar 0,25 y referencia 0,408 en la
+cohorte de escala, 0,494 en el piloto de cuatro sujetos: es un
 **suelo de capacidad**, no un coste que degradar), **H3 no se replica** (el efecto
 de representación desaparece con el motor del servidor) y **H6 no es evaluable**
 (la calidad es constante dentro de cada condición). Lo que **sí** aporta es el
@@ -680,13 +681,104 @@ Medido sobre las **5.041** ventanas de la cohorte de escala (2026-11-29):
 | `eda_scr_rate_per_min` frente a `eda_scr_count` | error máximo **0,0** | La tasa de SCR es **redundante** |
 | Features efectivas | **16 de 18** | El techo de la tarea es de **evidencia** |
 
-Eso explica que la referencia supervisada no pase de **0,494** y obliga a leer los
+Eso explica que la referencia supervisada no pase de **0,408** en la cohorte de
+escala (**0,494** en el piloto de cuatro sujetos) y obliga a leer los
 resultados de DREAMT como **mecanismo**, no como rendimiento: no es que el modelo
 no sepa leer, es que la rama *wearable* no lleva la señal que separa los estadios.
 
 Preregistro en [`piloto_dreamt.md`](piloto_dreamt.md), con las desviaciones D7
 (sin HRV) y D8 (tabla de firma de 3 features) declaradas antes de generar
 respuestas.
+
+#### 7.4.4 Por qué DREAMT y no un dataset de estrés del survey (2025)
+
+La pregunta es legítima: si WESAD es el corpus primario de estrés, ¿por qué el
+segundo corpus es de sueño y no otro dataset de estrés? La respuesta tiene tres
+partes: lo que ya hizo `ieee_88`, lo que ofrece el survey de 2025 y lo que DREAMT
+aporta y ningún dataset de estrés de esa lista aporta.
+
+**El precedente `ieee_88`.** El estudio empírico de `ieee_88` (2026) no usa un
+dataset, usa **tres tareas** con el mismo marco de LLM: WESAD (estrés), DREAMT
+(**sueño-vigilia**) y HHAR (estado de actividad). Sus conclusiones: la entrada
+por características supera a la señal cruda, el *few-shot* mejora en las tres
+tareas y la salida con etiqueta y explicación es la configuración eficaz; además,
+hay variación por sujeto y por posición temporal, y WESAD es el dataset con más
+variación temporal. La tesis reproduce esa lógica —WESAD como tarea primaria,
+DREAMT como segunda tarea, representación por características, *few-shot* y
+explicación— y añade lo que `ieee_88` no mide: degradación controlada de la
+entrada, referencia supervisada, abstención y verificación de afirmaciones. La
+diferencia de tarea no es un capricho: es el eje que separa «propiedad de la
+tarea» de «propiedad del modelo».
+
+**Qué ofrece el survey de 2025.** Kyrou et al. (2025) revisan la detección de
+estrés con DL y su tabla de datasets públicos. Los fisiológicos son WESAD, SRAD,
+CLAS, ADARP, DeepBreath, ASCERTAIN y TILES-2018; el resto son voz, imagen facial
+o redes sociales. Ninguno sustituye a DREAMT para el eje de tarea:
+
+| Dataset | Señal / etiqueta | Por qué no sustituye a DREAMT |
+|---|---|---|
+| **WESAD** | Pecho + muñeca; estrés/afecto; 15 sujetos | Es el corpus primario; no es una segunda tarea. |
+| **SRAD** | ECG, EMG, GSR y respiración; 17 sujetos; conducción (rest/highway/city) | Viejo y confundido con la actividad y el contexto de conducción; no es una inducción controlada. |
+| **CLAS** | PPG, ECG y EDA; 62 sujetos; estrés/valencia/arousal | Batería de tareas; la etiqueta está ligada a la tarea y no hay contraste ausencia/degeneración. |
+| **TILES-2018** | ECG, respiración, actividad y sueño; 212 trabajadores; estrés **autoinformado diario** | Etiqueta por encuesta, no momento a momento; la alineación señal-etiqueta es difícil. Candidato para **validez externa del endpoint de estrés**, no para el eje de tarea. |
+| **StudentLife** | Sensores del móvil; 48 estudiantes; estrés autoinformado | Sin señal fisiológica; no encaja con el *pipeline*. |
+| **ADARP** | HR, EDA, temperatura y movimiento; 11 sujetos; trastorno por alcohol | Muy pequeño y clínico. |
+| **DeepBreath** | Respiración; 8 sujetos | Muy pequeño y de una sola modalidad. |
+| **ASCERTAIN** | EEG, ECG y GSR; 58 sujetos; afecto | El estrés se deriva de arousal/valencia, no se induce; no hay etiqueta de estrés limpia. |
+| **Faciales / voz** (CK+, Oulu-CASIA, KDEF, SUSAS) | Imagen o voz | No son la señal fisiológica de la tesis. |
+| **UBFC-Phys** | Inducción tipo TSST, con EDA/ECG | **No está en el survey**; es la validación externa del endpoint de estrés que los docs dejan pendiente. |
+
+**Lo que DREAMT aporta y ningún dataset de estrés de la lista.** (i) La etiqueta
+es **PSG**, independiente de la señal de la muñeca E4; (ii) el dispositivo es la
+misma familia (Empatica E4) que la muñeca de WESAD, así que los extractores de
+EDA, temperatura y ACC se reutilizan; (iii) permite el contraste **ausencia frente
+a degeneración** (`C1_absent_eda` frente a `C2_degenerate_eda`) que en WESAD no es
+posible en la escala centrada; (iv) el `noisy` de PhysioNet ya cubre el eje
+«evidencia presente pero inutilizable». **HHAR**, que `ieee_88` usa, no sirve para
+degradación: su etiqueta **es** el acelerómetro, así que degradar la señal
+corrompe la etiqueta. Por eso la tesis sustituye HHAR por PhysioNet 2017 (etiqueta
+de experto y clase `noisy`) y K-EmoCon (control negativo).
+
+**La matriz de datasets de la tesis.** La selección no es «el mejor dataset», sino
+una matriz de ejes; cada corpus responde a una pregunta distinta:
+
+| Eje | Dataset | Qué prueba |
+|---|---|---|
+| Tarea primaria (estrés) | **WESAD** | Corrección, confianza, claims y abstención bajo degradación controlada. |
+| Misma tarea, otro corpus | **UBFC-Phys** (pendiente) | Validez externa del endpoint de estrés; no sustituye a DREAMT. |
+| Misma tarea, otra etiqueta | **DREAMT** | Eje de tarea; etiqueta PSG independiente de la señal E4. |
+| Otra señal, evidencia inutilizable | **PhysioNet 2017** | Generalidad de H4/H5/H6 con otra señal y la clase `noisy`. |
+| Control negativo | **K-EmoCon** | El afecto no es separable con esas señales; acota el alcance. |
+| Actividad (precedente) | **HHAR** (no usado) | Etiqueta = acelerómetro; no apto para degradación de la evidencia. |
+
+**Dos mejoras posibles, con su coste.** (a) **Brazo sueño-vigilia en DREAMT**:
+`ieee_88` usa sueño-vigilia binario, no cuatro clases. El cuatro clases es más
+difícil (referencia en torno a 0,41 en la cohorte de escala y 16 medidas
+efectivas), y por eso H1/H3 no se pueden probar en igualdad. Un brazo binario
+reutiliza datos y etiquetas, se alinea con `ieee_88` y probablemente sube el
+techo; coste: nuevos *prompts* y ~1.440 llamadas (C0/C4/C5, 12 sujetos, un
+modelo). (b) **UBFC-Phys como segundo corpus de estrés**: inducción tipo TSST,
+con EDA/ECG; no está en el survey; añade el eje «misma tarea, otro corpus», no
+sustituye a DREAMT. Los docs ya lo dejan como validación externa pendiente.
+
+**Lectura metodológica.** El survey de 2025 confirma que WESAD es el benchmark y
+que las alternativas de estrés están limitadas por la etiqueta (encuesta,
+conducción, facial/voz); `ieee_88` confirma que la comparación multi-tarea es una
+línea publicada, no una improvisación. DREAMT no es «el segundo dataset de
+estrés»: es la segunda tarea con etiqueta independiente; UBFC-Phys sería el
+segundo corpus de la misma tarea. Son ejes distintos y se necesitan los dos.
+
+**Referencia de `ieee_88`.** Wang, L., Guo, A. y Ma, J. (2026). *An Empirical
+Study for Effective LLM-Based Human State Prediction from Physiological Data*.
+2026 14th International Conference on Affective Computing and Intelligent
+Interaction Workshops and Demos (ACIIW).
+doi:10.1109/ACIIW71585.2026.11712086.
+
+**Referencia del survey.** Kyrou, M., Kompatsiaris, I. y Petrantonakis, P. C.
+(2025). *Deep Learning Approaches for Stress Detection: A Survey*. IEEE
+Transactions on Affective Computing, 16(2), 499–517,
+doi:10.1109/TAFFC.2024.3455371. PDF local:
+`docs/papers/Deep_Learning_Approaches_for_Stress_Detection_A_Survey.pdf`.
 
 ### 7.5 Datasets externos ya probados: PhysioNet 2017 y K-EmoCon (controles externos, no alternativas a WESAD)
 

@@ -654,18 +654,17 @@ cada claim, no solo al parseo del prompt.
 | numérico | `C0_clean` | 247 | 0,684 | 0,316 | 0 | 0,719 | 0,318 |
 | numérico | `C1_absent_eda` | 143 | 0,769 | 0,231 | 0 | 0,800 | 0,194 |
 | numérico | `C2_degenerate_eda` | 231 | 0,632 | 0,368 | 0 | 0,803 | 0,209 |
-| numérico | `C3_absent_hrv` | 229 | 0,651 | 0,341 | 0 | **0,491** | **0,537** |
+| numérico | `C3_absent_hrv` | 229 | 0,651 | 0,341 | **2** | **0,491** | **0,537** |
 | texto | `C0_clean` | 236 | 0,564 | 0,436 | 0 | 0,881 | 0,113 |
 | texto | `C1_absent_eda` | 2 | 0,500 | 0,500 | 0 | 1,000 | 0,000 |
 | texto | `C2_degenerate_eda` | 234 | 0,637 | 0,363 | 0 | 0,794 | 0,291 |
-| texto | `C3_absent_hrv` | 177 | 0,492 | 0,277 | 0 | 0,914 | 0,179 |
+| texto | `C3_absent_hrv` | 177 | 0,492 | 0,277 | **41** | 0,914 | 0,179 |
 
-- **`unsupported = 0` en las doce celdas con claims**: el modelo no cita canales
-  que no están en la entrada. Deja de hablar de HR cuando HR desaparece. Es el
-  mismo comportamiento que en WESAD y PhysioNet. En `C3` lo que aparece son 41
-  claims `indeterminate` (23,1 %, textual): la métrica sigue nombrada en el
-  prompt con valor `not available`, que es una categoría distinta de «no
-  existe».
+- **El modelo no inventa nombres de métricas** (`unsupported` por métrica
+  ausente = 0 en todas las celdas con claims), pero **sí afirma sobre métricas
+  que el prompt declara `not available`**: 2 claims en `C3` numérico y 41
+  en `C3` textual (23,2 %). Con la taxonomía de tres estados esos claims son
+  **no respaldados**, no una categoría aparte: la entrada no los sostiene.
 - **C3 numérico es el caso nítido**: sin HR, la decisión se mantiene (53/80
   `n2`) pero los claims que quedan —movimiento y EDA— apoyan otras clases. La
   coherencia cae de 0,719 a **0,491** y **53,7 %** de los claims verdaderos van

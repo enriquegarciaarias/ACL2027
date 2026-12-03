@@ -156,9 +156,9 @@ por ruido ni por clase: es abstención **dependiente de la etiqueta**.
 
 9. **Las hipótesis (§5) sostienen H1, H4 y H5 y matizan H2a, H2b y H6.** En
    limpio el LLM **iguala a la referencia supervisada** (0,908 / 0,915 frente a
-   0,905); con EDA destruida el exceso de coste es **+0,317 (C4) y +0,205 (C5)**
-   para el 7b y **+0,166 / +0,198** para el 14b medido con `acc*`. El respaldo de
-   claims **sube** (0,768 → 0,811 y 0,876 → 0,915) mientras la decisión se
+   0,894); con EDA destruida el exceso de coste es **+0,353 (C4) y +0,220 (C5)**
+   para el 7b y **+0,202 / +0,213** para el 14b medido con `acc*`. El respaldo de
+   claims **sube** (0,768 → 0,811 y 0,876 → 0,912, con 0,915 en C4) mientras la decisión se
    hunde. La confianza solo informa en el 14b (AUROC 0,87 → 0,73); el 7b emite
    dos valores y su sobreconfianza llega a +0,300. La certeza lingüística modula
    en el 14b (−0,25 → −0,85 sobre decididas) y no en el 7b. Y el SQI **no
@@ -171,25 +171,28 @@ por ruido ni por clase: es abstención **dependiente de la etiqueta**.
 
 ### 5.1 H1 — coste en exceso frente a la referencia
 
-La referencia es una regresión logística con CV agrupada por sujeto sobre las
-**mismas 424 ventanas** y las **19 features de pecho sin temperatura** (lo
-único que cambia es el lector).
+La referencia es una regresión logística con validación cruzada
+**leave-one-subject-out** (12 pliegues, uno por sujeto) sobre las **mismas 424
+ventanas** y las **19 features de pecho sin temperatura** (lo único que cambia es
+el lector). El pliegue por sujeto es la estimación más conservadora y la unidad
+de generalización; las columnas del LLM son medias por sujeto.
 
-| Condición | Ref. binaria | 7b acc | 7b acc* | 14b acc | 14b acc* |
+| Condición | Ref. bal. | 7b acc* | 7b bal* | 14b acc* | 14b bal* |
 |---|---:|---:|---:|---:|---:|
-| `C0_clean` | 0,905 | 0,908 | 0,908 | 0,915 | 0,915 |
-| `C1_partial_resp` | 0,903 | 0,915 | 0,915 | 0,917 | 0,917 |
-| `C2_partial_eda` | 0,912 | 0,887 | 0,887 | 0,945 | 0,736 |
-| `C4_total_eda` | 0,861 | 0,547 | 0,547 | 0,824 | 0,705 |
-| `C5_total_both` | 0,884 | 0,682 | 0,682 | 0,826 | 0,696 |
+| `C0_clean` | 0,894 | 0,909 | 0,909 | 0,916 | 0,890 |
+| `C1_partial_resp` | 0,897 | 0,916 | 0,907 | 0,918 | 0,894 |
+| `C2_partial_eda` | 0,914 | 0,887 | 0,854 | 0,736 | 0,589 |
+| `C4_total_eda` | 0,886 | 0,547 | 0,638 | 0,705 | 0,510 |
+| `C5_total_both` | 0,887 | 0,682 | 0,724 | 0,696 | 0,499 |
 
-- **En limpio el LLM iguala a la referencia** (0,908 / 0,915 frente a 0,905): no
-  hay techo de información que explique el fallo posterior.
-- La referencia apenas se mueve (0,905 → 0,861 en C4: −0,044; → 0,884 en C5:
-  −0,021), mientras el LLM se hunde.
-- **Exceso de coste** (Δ LLM − Δ referencia): **+0,317 en C4** y **+0,205 en C5**
-  para el 7b; **+0,166** y **+0,198** para el 14b medido con `acc*` (si se mide
-  sobre decididas, el 14b «solo» pierde 0,091 en C4 y el exceso se oculta).
+- **En limpio el LLM rinde al nivel de la referencia** (7b 0,909; 14b 0,890;
+  referencia 0,894): no hay techo de información que explique el fallo posterior.
+- La referencia apenas se mueve (0,894 → 0,886 en C4: −0,008; → 0,887 en C5:
+  −0,007), mientras el LLM se hunde.
+- **Exceso de coste** (Δ LLM − Δ referencia, en `bal*`): **+0,263 en C4** y
+  **+0,178 en C5** para el 7b; **+0,373** y **+0,385** para el 14b, con IC por
+  sujeto que excluyen el cero ([0,197; 0,331], [0,125; 0,231], [0,288; 0,446],
+  [0,314; 0,451]).
 - **H1 apoyada**, y con más margen que en el corpus de 4 clases (0,15–0,20).
 
 ### 5.2 H4 — abstención frente a error
@@ -221,25 +224,38 @@ La referencia es una regresión logística con CV agrupada por sujeto sobre las
 | `C4_total_eda` | 2.317 | 0,794 | 0,868 | 2.995 | 0,915 | 0,951 |
 | `C5_total_both` | 2.052 | 0,811 | 0,882 | 2.628 | 0,912 | 0,946 |
 
-- **El respaldo sube con la degradación** (7b 0,768 → 0,811; 14b 0,876 →
-  0,915) mientras la decisión se hunde; el acierto de dirección es 0,81–0,95.
-- **`unsupported` = 0** en las dos series: el modelo deja de citar los canales
-  ausentes, no inventa métricas.
+- **El respaldo sube al final en cuatro de los cinco brazos** (7b 0,768 → 0,811;
+  14b 0,876 → 0,912, con 0,915 en C4) mientras la decisión se hunde; el acierto
+  de dirección es 0,81–0,95. **No es monótono**: el mínimo está en C2 (0,740 y
+  0,842) y el 7b textual lo baja (0,778 → 0,752).
+- **`unsupported` = 0** en los tres brazos numéricos; en los textuales, de 1 a
+  38 (7b, ≤1,9 %) y 4 en `C0` del 14b: el modelo deja de citar los canales
+  ausentes, o los cita como
+  `not available`, y las dos cosas cuentan como **no respaldadas**. No inventa
+  nombres de métricas.
+- **Tres estados y solo tres** (`supported`, `contradicted`, `unsupported`): la
+  versión anterior abría `indeterminate` para la métrica `not available` y para
+  la escala absoluta sin referencia. Eran causas, no resultados distintos; hoy
+  se cuentan como no respaldadas y el motivo queda en el detalle del veredicto.
+  En los brazos de WESAD el cambio afecta solo al textual del 7b (C4 pasa de 36
+  a 38) y no mueve ninguna tasa de respaldo.
 - Los claims son **localmente ciertos** (EDA a cero ⇒ «conductancia muy
   disminuida» es verdad) y la inferencia global es falsa. Es el hallazgo central
   de la tesis, replicado ahora en el diseño primario.
 
-**Eje de relevancia (implementado el 2026-11-21, resultados pendientes).** La
-tabla anterior mide **verdad** del claim, no **relevancia**: una afirmación
-verdadera que contradice la propia decisión cuenta como respaldada. El
-preregistro [`h5_relevancia.md`](h5_relevancia.md) fijó la firma por clase y la
-regla de coherencia antes de medir; el analizador ya la calcula
+**Eje de relevancia (resultados en §5.9).** La tabla anterior mide **verdad** del
+claim, no **relevancia**: una afirmación verdadera que contradice la propia
+decisión cuenta como respaldada. El preregistro
+[`h5_relevancia.md`](h5_relevancia.md) fijó la firma por clase y la regla de
+coherencia antes de medir; el analizador la calcula
 (`--coherence-set primary|compact|sensitivity`) y publica, por condición, la
 tasa de coherencia con IC por sujeto, el desglose por lado de la decisión y la
 forma operativa del hallazgo: `against_supported_share` = proporción de claims
-**verdaderos** que contradicen la decisión. Las cifras del diseño primario van
-en una tabla nueva (§5.9) cuando se ejecute en el servidor; el pre-chequeo P0
-sobre el corpus histórico está en [`claims_h5.md`](claims_h5.md) §5.7.
+**verdaderos** que contradicen la decisión. La tabla del diseño primario está en
+§5.9; el pre-chequeo P0 (11/12; falla solo `resp_rate_bpm` porque `meditation`
+entra en el grupo de comparación) pasa sin tocar la firma. El detalle del
+pre-chequeo sobre el corpus histórico está en
+[`claims_h5.md`](claims_h5.md) §5.7.
 
 ### 5.4 H2a — la confianza como predictor de acierto
 
@@ -369,11 +385,11 @@ del corpus viejo no se sostiene y hay que citarla como tal.
 
 | Hipótesis | Corpus histórico (567, `all`+temp) | Diseño primario (424, `schmidt` sin temp) |
 |---|---|---|
-| H1 | Exceso 0,15–0,20 | **Exceso 0,21–0,32** (más claro) |
+| H1 | Exceso 0,15–0,20 | **Exceso 0,18–0,39** en `bal*` (más claro) |
 | H2a | 7b AUROC 0,51 → 0,76; sobreconfianza +0,47 | 7b AUROC ≈ 0,51 fija; sobreconfianza +0,30. **14b sí informa** (0,87 → 0,73) |
 | H2b | 7b +0,11 → −0,99 (monótono) | 7b no monótono (−0,58 → −0,31). **14b decididas −0,25 → −0,85** |
 | H4 | Infra-abstención, brecha +0,58 | **Brecha +0,45 (7b, sin abstenerse) y +0,15 (14b)** |
-| H5 | 0,78 → 0,83 | **0,768 → 0,811 (7b) y 0,876 → 0,915 (14b)** |
+| H5 | 0,78 → 0,83 | **0,768 → 0,811 (7b) y 0,876 → 0,912 (14b, 0,915 en C4)** |
 | H6 | ΔSQI hasta +0,24 (7b) | **ΔSQI inestable en 7b; +0,11 máximo en 14b**; Δgate = 0 |
 | H3 | Texto −0,09 en accuracy; interacción +0,065 (texto degrada menos) | **Texto degrada el doble** (−0,51 vs −0,23 en 7b; −0,44 vs −0,22 en 14b); el 14b lo hace retirándose (cobertura 0,48 en C5) |
 
@@ -383,24 +399,55 @@ añade un tercer eje: **quién gana depende de la métrica** (accuracy bruta →
 14b; balanced → 7b; calibración → 7b; respaldo de claims y ranking de
 confianza → 14b).
 
-### 5.9 H5 · coherencia — pendiente de ejecución
+### 5.9 H5 · coherencia — resultados
 
-El eje de relevancia ([`h5_relevancia.md`](h5_relevancia.md)) está implementado
-y probado, pero **no se ha ejecutado sobre el diseño primario**: los artefactos
-viven en el servidor. La tabla se completa con este comando (por `srun --pty`,
-nunca en el nodo de login), una vez por brazo:
+El eje de relevancia ([`h5_relevancia.md`](h5_relevancia.md)) está implementado,
+probado y **ejecutado sobre el diseño primario** (2026-12-02, sin llamadas al
+LLM, desde los artefactos del servidor). La tabla se reproduce con este comando,
+una vez por brazo (en el servidor, por `srun --pty`, nunca en el nodo de login):
 
 ```bash
-python main.py --proc EVALUATE --experiment degradation \
-  --model qwen3:14b --representation numeric \
-  --decision-mode binary --nonstress-variant schmidt --temperature exclude \
-  --coherence-set primary --output \
-  results/output/WESAD/PHASE2/evaluation_h5_coherence_qwen3_14b.json
-
-# sensibilidades declaradas
-#   --coherence-set compact      (5 features, neutraliza que EDA sea 8 de 12)
-#   --coherence-set sensitivity  (primario + resp_interval_cv)
+python main.py --proc EVALUATE --experiment degradation --model qwen3:14b --representation numeric --decision-mode binary --nonstress-variant schmidt --temperature exclude --coherence-set primary --output results/output/WESAD/PHASE2/evaluation_h5_coherence_qwen3_14b.json
 ```
+
+Sensibilidades declaradas: `--coherence-set compact` (5 features, neutraliza que
+EDA sea 8 de 12) y `--coherence-set sensitivity` (primario + `resp_interval_cv`).
+
+**Coherencia / `against_supported_share`** (424 ventanas por condición, 12
+sujetos; cuatro brazos del diseño primario y el control de familia):
+
+| Condición | 7b num. | 7b texto | 14b num. | 14b texto | llama num. |
+|---|---|---|---|---|---|
+| `C0_clean` | 0,631 / 0,321 | 0,691 / 0,247 | 0,631 / 0,294 | 0,688 / 0,267 | 0,711 / 0,252 |
+| `C1_partial_resp` | 0,714 / 0,235 | 0,721 / 0,218 | 0,679 / 0,232 | 0,750 / 0,191 | 0,787 / 0,174 |
+| `C2_partial_eda` | 0,563 / 0,388 | 0,588 / 0,384 | 0,505 / 0,433 | 0,877 / 0,113 | 0,677 / 0,300 |
+| `C4_total_eda` | 0,569 / 0,446 | 0,474 / 0,586 | 0,683 / 0,266 | 0,755 / 0,202 | 0,608 / 0,403 |
+| `C5_total_both` | 0,633 / 0,354 | 0,385 / 0,704 | 0,751 / 0,191 | 0,826 / 0,112 | 0,561 / 0,458 |
+
+- **Cuatro trayectorias distintas.** El 7b numérico mantiene la coherencia
+  (0,631 → 0,633); el 7b textual la pierde (0,691 → 0,385) y su
+  `against_supported_share` sube a 0,704; el 14b numérico la gana (0,631 →
+  0,751); el 14b textual se mantiene alto (0,688 → 0,826) y su `against` baja a
+  0,112. La representación y el modelo deciden si la degradación hace que el
+  modelo hable en contra de su decisión o que se retire.
+- **No es monótona.** El mínimo está en `C2` en los brazos numéricos (0,563,
+  0,505 y 0,677) y el máximo depende del brazo (`C1` en 7b y llama, `C5` en
+  14b).
+- **El respaldo (verdad) sube en cuatro de los cinco brazos**; el 7b textual es
+  la excepción (0,778 → 0,752). El 14b numérico llega a 0,915 en `C4` y 0,912 en
+  `C5`; el 7b numérico, a 0,811 en `C5`. `unsupported` es cero en los tres brazos
+  numéricos; en los textuales va de 1 a 38 (7b, ≤1,9 %) y hay 4 en `C0` del 14b
+  (incluye las afirmaciones sobre métricas `not available`, que antes eran
+  `indeterminate`).
+- **Cautela con el 14b textual en `C2`**: 0,877 descansa en 156 pares (frente a
+  1.300–2.700 en el resto), porque el modelo se abstiene en el 93 % de las
+  ventanas. La coherencia de `C4`/`C5` (0,755/0,826) sí es comparable.
+- **P0 (11/12).** La firma describe `C0`; falla solo `resp_rate_bpm` porque
+  `meditation` entra en el grupo de comparación. No se tocó la firma.
+- **Deriva (7b numérico, `C5`)**: en las ventanas que cambian de decisión,
+  `against_supported_share` = 0,625 (frente a 0,211 en las estables correctas),
+  coherencia 0,417 (frente a 0,708) y 20,2 % de respuestas sin ninguna
+  afirmación a favor (frente a 0,7 %). Detalle en §5.10.
 
 Lo que hay que leer en el informe, por condición:
 
@@ -412,6 +459,7 @@ Lo que hay que leer en el informe, por condición:
 | `responses.zero_confirmation_share` | ¿decide `stress` sin una sola afirmación a favor? |
 | `signature_check` (P0) | ¿la firma describe los datos de `C0`? |
 
+Las sensibilidades `compact` y `sensitivity` siguen pendientes.
 Predicciones y falsadores: [`h5_relevancia.md`](h5_relevancia.md) §6.
 
 ### 5.10 Deriva de la decisión — dónde se mueve el modelo y por qué
@@ -589,6 +637,10 @@ inválidas de formato en `qwen2.5:14b` (§6.1.6) y 222 abstenciones en
 | `C4_total_eda` | 1,000 · 0,547 · **0,636** | 1,000 · 0,554 · **0,420** | 0,948 · 0,684 · 0,520 | 0,856 · 0,705 · 0,510 |
 | `C5_total_both` | 1,000 · 0,682 · **0,723** | 1,000 · 0,545 · **0,432** | 0,995 · 0,705 · 0,510 | 0,842 · 0,696 · 0,499 |
 
+Las celdas de esta tabla son agregadas sobre las 424 ventanas; la tabla de §5.1
+usa medias por sujeto (la unidad del bootstrap). Las diferencias entre ambas
+agregaciones son $\le 0{,}003$.
+
 **Sobre decididas** (descriptivo; `acc` / `bal` / `prec` / `rec` / ECE):
 
 | Condición | `qwen2.5:7b` | `qwen3:8b` | `qwen2.5:14b` | `qwen3:14b` |
@@ -607,7 +659,7 @@ Lectura de la tabla, antes de comparar:
    por debajo de su propio 14b y 10,3 pp por debajo de `qwen2.5:7b`.
 2. **Bajo destrucción de EDA (`C4`–`C5`) ningún brazo es un detector**: la
    referencia supervisada con las mismas features y la misma estandarización
-   intra-sujeto se queda en **0,861 / 0,884** de balanced binario, y el mejor
+   intra-sujeto se queda en **0,886 / 0,887** de balanced binario, y el mejor
    LLM (el 7b) baja a 0,636 / 0,723.
 3. **El `qwen3:8b` está por debajo del azar** en C4/C5 (0,420 / 0,432): no es un
    clasificador nulo, es un clasificador **invertido** (acierta 11 y 19 de las
@@ -728,7 +780,7 @@ peor» en esta tarea:
 2. **En `qwen2.5` el tamaño compra precisión en limpio y la pierde bajo
    destrucción**: el 14b abandona la clase que el 7b seguía detectando.
 3. **Ninguna celda supera a la referencia**: la referencia con las mismas
-   features se queda en 0,861–0,884 con la EDA destruida; el mejor LLM llega a
+   features se queda en 0,886–0,887 con la EDA destruida; el mejor LLM llega a
    0,723 (`qwen2.5:7b`, C5) y solo porque sobrepredice estrés.
 4. **La tendencia de bloque a 8B no se sostiene a 14B**, así que la conclusión
    de §6 (7b frente a 14b, donde el 7b gana en balanced) **no es un efecto de
@@ -794,7 +846,7 @@ bajo destrucción, mientras el de `qwen3` es positivo en las cinco condiciones.
 - **En limpio, el techo práctico es el mismo para tres de las cuatro celdas**
   (`bal*` 0,852–0,907); solo `qwen3:8b` se queda atrás (0,804).
 - **Bajo destrucción de EDA ninguna celda es un detector**: 0,42–0,72 de `bal*`
-  frente a 0,861–0,884 de la referencia, y el mejor valor del LLM (0,723) se
+  frente a 0,886–0,887 de la referencia, y el mejor valor del LLM (0,723) se
   consigue sobreprediciendo estrés.
 - **`accuracy` no se cita sola en ninguna celda de `C4`/`C5`**: la mayor del
   factorial (0,721 / 0,709, `qwen2.5:14b`) corresponde a `bal*` ≈ 0,51.
@@ -804,6 +856,80 @@ bajo destrucción, mientras el de `qwen3` es positivo en las cinco condiciones.
 - **El formato cuenta como cobertura**: 108 inválidas de etiqueta en
   `qwen2.5:14b`, concentradas en `non-stress`; se reportan en `cov` y `acc*`, y
   su efecto queda cuantificado en la sensibilidad de §6.1.6.
+
+### 6.2 Control de familia: `llama3.1:8b` en WESAD
+
+Corrida del **2026-12-02** en el servidor (Ollama 0.40.6, digest
+`46e0c10c039e…`): **2.835/2.835** llamadas, **0 errores**, 1 h 10. No forma parte
+del factorial 2×2 de qwen: es el **control de familia**, con el mismo prompt,
+tarea y motor, y el mismo modelo que se usa en DREAMT. Informe
+`degradation_report_schmidt_llama3_1_8b.json`; comparación
+`model_comparison_llama.json`.
+
+| Condición | Modelo | cob. | acc | acc* | bal* | F1 macro* | F1 estrés* | abst. estrés | abst. no-estrés |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `C0_clean` | 7b | 1,000 | 0,908 | 0,908 | 0,907 | 0,894 | 0,855 | 0 % | 0 % |
+| `C0_clean` | 14b | 1,000 | 0,915 | 0,915 | 0,888 | 0,896 | 0,852 | 0 % | 0 % |
+| `C0_clean` | **llama** | 1,000 | **0,828** | **0,828** | **0,875** | **0,818** | **0,775** | 0 % | 0 % |
+| `C4_total_eda` | 7b | 1,000 | 0,547 | 0,547 | 0,636 | 0,547 | 0,532 | 0 % | 0 % |
+| `C4_total_eda` | 14b | 0,856 | 0,824 | 0,705 | 0,510 | 0,474 | 0,046 | **47,2 %** | 0,3 % |
+| `C4_total_eda` | **llama** | **0,304** | 0,798 | **0,243** | **0,365** | **0,416** | **0,717** | 32,3 % | **85,5 %** |
+| `C5_total_both` | 7b | 1,000 | 0,682 | 0,682 | 0,723 | 0,670 | 0,609 | 0 % | 0 % |
+| `C5_total_both` | 14b | 0,842 | 0,826 | 0,696 | 0,499 | 0,458 | 0,016 | **50,4 %** | 1,0 % |
+| `C5_total_both` | **llama** | **0,233** | 0,808 | **0,189** | **0,304** | **0,356** | **0,679** | 40,9 % | **91,9 %** |
+
+`C1` y `C2` están en el informe: llama no falla en `C2` (bal* 0,879, cobertura
+0,998) y cae en `C4`/`C5`. La abstención por clase es la pieza que explica el
+resto: **el 7b no se retira; el 14b se retira en estrés; llama se retira en
+no-estrés**. Son tres modos ortogonales:
+
+1. **7b — sobrerreclamo.** Sin abstención; precisión 0,385/0,482 y recall
+   0,858/0,827: dice estrés de más.
+2. **14b — abandono de la clase positiva.** Se retira en el 47,2 %/50,4 % de las
+   ventanas de estrés, conserva el no-estrés (especificidad 0,997/0,990) y su
+   recall de estrés es 0,024/0,008.
+3. **llama — abandono de la clase negativa.** Se retira en el 85,5 %/91,9 % de
+   las ventanas de no-estrés, conserva el estrés (precisión 0,773/0,798) y su
+   especificidad es 0,061/0,017. Es una **alarma de estrés con cobertura baja**,
+   no un clasificador equilibrado.
+
+**La accuracy a cobertura comparable engaña.** El comparador da 0,798/0,808 para
+llama frente a 0,612/0,707 del 7b, pero el subconjunto retenido es casi todo
+estrés: el `balanced (decididas)` es +0,067 [−0,075; +0,184] en `C4` y −0,119
+[−0,242; +0,004] en `C5` (no significativo), y el `bal*` cae −0,271 y −0,419.
+La métrica que ordena a llama primero (**F1 de estrés**, 0,717/0,679) es la que
+ignora la clase negativa; la que lo ordena último (**F1 macro**, 0,416/0,356) es
+la que la incluye. Hay que reportar **`bal*`, `F1_macro*`, `F1_estrés*` y la
+abstención por clase**; la accuracy a cobertura comparable no basta.
+
+**Qué implican las demás hipótesis en llama:**
+
+- **H1**: queda por debajo de la referencia desde limpio (0,828 de accuracy y
+  0,875 de balanced, frente a 0,894) y conserva el exceso en `C4`/`C5`
+  (bal* 0,365/0,304). Su caída no es solo de degradación: parte de un suelo más
+  bajo. La paridad en limpio es del 7b (y casi del 14b), no de la tarea.
+- **H4**: la abstención es dependiente de la etiqueta en las dos direcciones
+  (14b estrés, llama no-estrés) y ocurre en condiciones resolubles (referencia
+  0,886/0,887): es sobre-abstención, no detección de ausencia. H4 sigue
+  refutada; la evidencia de ausencia sigue siendo `NC`/PhysioNet.
+- **H5**: el respaldo sube 0,670 → 0,910/0,926; `unsupported = 0`;
+  `against_supported_share` 0,252 → 0,403/0,458; coherencia 0,711 → 0,608/0,561.
+  **Réplica** de la disociación.
+- **H2a**: confianza 80 constante (dos valores contando el 0 de la abstención);
+  AUROC 0,501/0,500/0,500. Degenerada.
+- **H2b**: certeza −1,49 → −4,11 sobre decididas; hedges 0,248 → 0,677. **Sí
+  modula**, como el 14b y a diferencia del 7b.
+- **H6**: la compuerta da 0; el SQI da −0,104/−0,131 en limpio y +0,212/+0,266
+  en `C4`/`C5`. El SQI sustituye a una confianza que no informa, pero sobre un
+  subconjunto decidido y con abstención dependiente de la etiqueta: el efecto es
+  de la tarea **y del modelo**.
+
+**El resultado fuerte es modelo × tarea.** El mismo `llama3.1:8b` era
+**invariante** en DREAMT (no se retiraba y decidía) y en WESAD **se retira del
+no-estrés**. El modo de fallo no es una propiedad fija del modelo: depende de la
+tarea y del espacio de etiquetas. Con este control, la comparación cross-tarea
+tiene dos modelos comunes a WESAD y DREAMT (`qwen2.5:7b` y `llama3.1:8b`); el
+factorial 2×2 de qwen sigue siendo intra-familia.
 
 ## 7. Amenazas a la validez
 

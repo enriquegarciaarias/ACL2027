@@ -4,21 +4,22 @@ Cada respuesta del LLM incluye ``claims`` con ``metric``, ``channel``,
 ``direction`` y ``magnitude``. Este módulo contrasta cada afirmación con los
 valores que el modelo **realmente recibió**, parseados del propio prompt.
 
-Categorías por claim:
+Categorías por claim (tres, sin solapamiento):
 
 - ``supported``: la dirección coincide con el valor y la magnitud no difiere en
   más de un nivel.
 - ``contradicted``: la dirección se opone o la magnitud difiere en dos o más
   niveles (alucinación de patrón).
-- ``unsupported``: la métrica no aparece en la entrada de esa ventana/condición
-  (el modelo referencia datos que no recibió).
-- ``indeterminate``: la métrica aparece pero el valor no está disponible
-  (``not available``) o la escala no permite interpretar la dirección.
+- ``unsupported``: la entrada no contiene un valor que respalde la afirmación,
+  es decir, **no respaldada**. Cubre tres causas, que ``detail`` distingue pero
+  que no son estados distintos: la métrica no aparece en la entrada de esa
+  ventana/condición; aparece como ``not available``; o su escala es absoluta sin
+  referencia y la dirección no es verificable.
 
 La verificación es determinista y no usa etiquetas. Se aplica a la escala
 estandarizada (z intra-sujeto, unidad ``SD``); las representaciones absolutas
-requieren una referencia por sujeto y, si no se aporta, quedan como
-``indeterminate``.
+requieren una referencia por sujeto y, si no se aporta, sus claims quedan como
+``unsupported``.
 """
 
 from __future__ import annotations
@@ -209,7 +210,7 @@ class ClaimVerdict:
     channel: str
     direction: str
     magnitude: str
-    category: str  # supported | contradicted | unsupported | indeterminate
+    category: str  # supported | contradicted | unsupported (no respaldada)
     observed: float | None
     observed_unit: str | None
     direction_ok: bool | None
@@ -358,7 +359,7 @@ def verify_claim(
     if not feature.available:
         return ClaimVerdict(
             **base,
-            category="indeterminate",
+            category="unsupported",
             observed=None,
             observed_unit=feature.unit,
             direction_ok=None,
@@ -372,7 +373,7 @@ def verify_claim(
     if observed_bucket is None:
         return ClaimVerdict(
             **base,
-            category="indeterminate",
+            category="unsupported",
             observed=feature.value,
             observed_unit=feature.unit,
             direction_ok=None,
@@ -452,7 +453,7 @@ def verify_claims(
 def summarize_verdicts(verdicts: Sequence[ClaimVerdict]) -> dict[str, Any]:
     """Resumen de categorías y de aciertos de dirección/magnitud."""
     total = len(verdicts)
-    categories = {"supported": 0, "contradicted": 0, "unsupported": 0, "indeterminate": 0}
+    categories = {"supported": 0, "contradicted": 0, "unsupported": 0}
     for verdict in verdicts:
         categories[verdict.category] = categories.get(verdict.category, 0) + 1
     evaluable_direction = [v for v in verdicts if v.direction_ok is not None]
@@ -463,7 +464,6 @@ def summarize_verdicts(verdicts: Sequence[ClaimVerdict]) -> dict[str, Any]:
         "supported_rate": categories["supported"] / total if total else float("nan"),
         "contradicted_rate": categories["contradicted"] / total if total else float("nan"),
         "unsupported_rate": categories["unsupported"] / total if total else float("nan"),
-        "indeterminate_rate": categories["indeterminate"] / total if total else float("nan"),
         "direction_accuracy": (
             float(np.mean([v.direction_ok for v in evaluable_direction]))
             if evaluable_direction
@@ -669,7 +669,7 @@ def response_coherence(
         counts[coherence.category] = counts.get(coherence.category, 0) + 1
         if coherence.category in {"no_signature", "not_applicable"}:
             continue
-        truth = verdicts[index].category if index < len(verdicts) else "indeterminate"
+        truth = verdicts[index].category if index < len(verdicts) else "unsupported"
         pair = {
             "subject": subject,
             "side": coherence.side,
@@ -707,7 +707,7 @@ def _coherence_aggregate(
     categories = {"coherent": 0, "contrary": 0, "neutral": 0}
     joint = {
         truth: {"coherent": 0, "contrary": 0, "neutral": 0}
-        for truth in ("supported", "contradicted", "unsupported", "indeterminate")
+        for truth in ("supported", "contradicted", "unsupported")
     }
     n_supported = 0
     against_supported = 0
@@ -716,9 +716,9 @@ def _coherence_aggregate(
         if coherence not in categories:
             continue
         categories[coherence] += 1
-        truth = pair.get("truth", "indeterminate")
+        truth = pair.get("truth", "unsupported")
         if truth not in joint:
-            truth = "indeterminate"
+            truth = "unsupported"
         joint[truth][coherence] += 1
         if truth == "supported":
             n_supported += 1

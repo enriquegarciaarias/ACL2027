@@ -195,7 +195,7 @@ No es suficiente comparar modelos que reciben formatos diferentes: necesitas man
 
 H5 va más allá de evaluar si la respuesta general es correcta.
 
-Analiza afirmaciones concretas, distinguiendo entre respaldadas, contradichas, no respaldadas e indeterminadas.
+Analiza afirmaciones concretas, distinguiendo entre respaldadas, contradichas y no respaldadas (la métrica ausente o con valor `not available` cuenta como no respaldada).
 
 Esta granularidad puede ser especialmente interesante para ACL porque conecta la evaluación de señales numéricas con la fidelidad factual del lenguaje generado.
 

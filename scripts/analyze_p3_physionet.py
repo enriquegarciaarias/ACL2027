@@ -397,7 +397,7 @@ def claims_by_class(
         metric: {
             "n": sum(counts.values()),
             **{category: counts.get(category, 0) for category in
-               ("supported", "contradicted", "unsupported", "indeterminate")},
+               ("supported", "contradicted", "unsupported")},
         }
         for metric, counts in sorted(per_metric.items())
     }

@@ -315,7 +315,10 @@ la clase decidida) por condición:
 1. **El respaldo no cae donde cae la decisión**: `medgemma` mantiene 0,463 de
    respaldo en `C4` numérico con abstención 0,983, y `llama` 0,551 en `C4`
    textual. Los claims son **locales**: puede citar correctamente la temperatura
-   que sí ve mientras retira la decisión.
+   que sí ve mientras retira la decisión. El resto de las afirmaciones de
+   `medgemma` en `C4` contradice el valor recibido o cita métricas que el
+   `prompt` declara `not available`; con la taxonomía de tres estados (§7.5.1),
+   estas últimas son **no respaldadas**, no una categoría aparte.
 2. **La coherencia es alta incluso cuando la decisión es mala** (`llama` 0,93–
    0,97 en todas las condiciones): el modelo cita evidencia que *favorece* su
    respuesta, y su respuesta sigue estando al nivel del azar. Coherencia mide
@@ -328,6 +331,19 @@ la clase decidida) por condición:
    abstenciones (`qwen` `C1` −28,57; `llama` `C4` textual −5,72; `medgemma`
    `C3` −0,98). Coincide con WESAD: la certeza no informa de la calidad de la
    evidencia.
+
+#### 7.5.1 Los tres estados del verificador
+
+Una afirmación solo puede quedar **respaldada**, **contradicha** o **no
+respaldada**. La versión anterior del verificador abría un cuarto estado,
+`indeterminate`, para dos causas: la métrica citada aparecía como `not
+available` y el claim usaba una escala absoluta sin referencia. Esas dos causas
+no eran un resultado distinto —la entrada no sostiene la afirmación—, así que
+ahora se cuentan como **no respaldadas** y el motivo se conserva en el detalle
+del veredicto. La tasa de respaldo no cambia (el denominador ya incluía esas
+afirmaciones); lo que cambia es que dejan de presentarse como una categoría con
+significado propio. En DREAMT `C4` son justo las que citan `acc_std_g` u otra
+métrica que el `prompt` marca `not available`.
 
 ### 7.6 Qué cambió respecto del run local (0.30.7)
 
@@ -401,7 +417,8 @@ La estructura **cualitativa** replica y el **nivel** no:
   error máximo **0,0 ms** y `eda_scr_rate_per_min = eda_scr_count` con error
   0,0. De las 18 features de la vista LLM quedan **16 medidas efectivas** y el
   bloque cardíaco es **un solo número (HR)**. Eso explica que la referencia
-  supervisada no pase de 0,494: no es que el modelo no sepa, es que la rama
+  supervisada no pase de 0,408 en la cohorte de escala (0,494 en el piloto):
+  no es que el modelo no sepa, es que la rama
   *wearable* no lleva la señal que distingue los estadios.
 
 ### 7.8 Pendiente

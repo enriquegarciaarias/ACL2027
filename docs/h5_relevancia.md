@@ -313,8 +313,9 @@ inferencia; si caen juntos, hay además fallo de lectura.
    features citadas), que queda fuera de alcance por coste (1 llamada por
    respuesta).
 7. **El esquema no tiene categoría de «claim de ausencia»**, y no se añade
-   (sería post hoc y solo para un brazo). Los claims con `not available` siguen
-   cayendo en `indeterminate`.
+   (sería post hoc y solo para un brazo). Los claims con `not available` cuentan
+   como `unsupported`, igual que los de una métrica ausente: el verificador
+   distingue la causa (`detail`) pero no el estado.
 
 ---
 

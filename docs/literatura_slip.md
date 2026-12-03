@@ -738,8 +738,9 @@ y de evaluación de claims, no solo de clasificación.
 - **Diseño:** definir eventos verificables por ventana (ráfaga SCR, HR
   elevada sostenida, movimiento, HRV baja) con umbrales y persistencia.
   Parsear los `claims` del LLM y clasificarlos en
-  `supported / contradicted / unsupported / indeterminate` contra los
-  eventos/features.
+  `supported / contradicted / unsupported` contra los eventos/features (tres
+  estados; una métrica que la entrada declara `not available` es
+  `unsupported`, no una categoría aparte).
 - **Métricas:** `event recall`, `duration recall`, `measurement coverage`,
   `hallucinated event rate`, precisión de claims.
 - **Coste:** medio (parser + extractor de eventos).

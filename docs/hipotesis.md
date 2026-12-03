@@ -37,7 +37,9 @@ La literatura previa ha abordado la degradación de telemetría, la calibración
 ¿Cómo se relacionan la confianza declarada, la certeza expresada lingüísticamente y la decisión de abstenerse con la corrección de las respuestas y con la información disponible de entrada?
 
 **RQ3. Respaldo de las afirmaciones generadas**
-¿Cómo cambia la distribución de afirmaciones categorizadas como respaldadas, contradichas, no respaldadas e indeterminadas en función del tipo y la severidad de la degradación?
+¿Cómo cambia la distribución de afirmaciones categorizadas como respaldadas,
+contradichas y no respaldadas en función del tipo y la severidad de la
+degradación?
 
 **RQ4. Efecto de la representación de la señal**
 ¿Hasta qué punto la representación de la señal (secuencia numérica o resumen estadístico) modifica los efectos de la degradación sobre las respuestas de los LLM?
@@ -90,7 +92,7 @@ tabla de firma por clase que usa H5.
 
 ### H5. Respaldo de las afirmaciones generadas
 *   **Enunciado:** La proporción de afirmaciones contradichas (alucinaciones) y no respaldadas aumentará con la degradación y variará según el tipo de perturbación, y las afirmaciones numéricas se comportarán de forma distinta a las interpretativas.
-*   **Operacionalización:** Salida estructurada. Verificación por cálculo reproducible. Categorías: respaldada, contradicha, no respaldada, indeterminada. Validación con anotación humana.
+*   **Operacionalización:** Salida estructurada. Verificación por cálculo reproducible. Categorías: respaldada, contradicha y no respaldada (incluye la métrica ausente y el valor `not available`; la causa se registra aparte). Validación con anotación humana.
 *   **Criterio de refutación:** La diferencia de proporciones respecto a la condición original queda dentro del margen en todas las perturbaciones.
 
 ### H6. Valor adicional de un indicador externo de calidad (Análisis secundario)

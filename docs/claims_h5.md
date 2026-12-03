@@ -29,8 +29,12 @@ feature correspondiente **parseada del prompt** (`- nombre: valor unidad`).
 |---|---|
 | `supported` | dirección compatible y magnitud dentro de ±1 nivel |
 | `contradicted` | dirección incompatible, o magnitud a ≥2 niveles |
-| `unsupported` | la métrica no aparece en la entrada de esa ventana/condición |
-| `indeterminate` | la métrica aparece con `not available`, o la escala es absoluta sin referencia |
+| `unsupported` | no hay valor con el que contrastar: la métrica no aparece en la entrada **o** aparece con `not available` (o la escala es absoluta sin referencia) |
+
+No hay una cuarta categoría: la causa del fallo se conserva en
+`ClaimVerdict.detail` («métrica ausente» / «valor no disponible» / «escala
+absoluta»), pero el estado es uno. Dos estados que significaran lo mismo harían
+ambigua la tasa de respaldo.
 
 ### 2.2. Intervalos de compatibilidad (z intra-sujeto)
 
@@ -240,8 +244,8 @@ lo que había que comprobar.
 ## 6. Limitaciones
 
 - La verificación usa la escala z intra-sujeto; con representaciones absolutas
-  hace falta una referencia por sujeto (no implementado; se marca
-  `indeterminate`).
+  hace falta una referencia por sujeto (no implementado; esos claims quedan
+  `unsupported`).
 - El clipping en ±3 de la estandarización hace que `C4`/`C5` muestren `−3.0 SD`
   (no el valor real, que sería más extremo). Documentado en el análisis.
 - Las listas de hedges/boosters son cerradas y requieren validación con

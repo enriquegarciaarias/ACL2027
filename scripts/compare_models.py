@@ -470,9 +470,7 @@ def summarize(metrics: Mapping[str, Any]) -> dict[str, Any]:
             return 0.0
         return float(value)
 
-    evaluable = round(
-        n_claims * (1.0 - _rate("indeterminate_rate") - _rate("unsupported_rate"))
-    )
+    evaluable = round(n_claims * (1.0 - _rate("unsupported_rate")))
     return {
         "n": metrics.get("n", 0),
         "n_valid": metrics.get("n_valid", metrics.get("n_decided", 0)),
@@ -491,7 +489,7 @@ def summarize(metrics: Mapping[str, Any]) -> dict[str, Any]:
         "claims_evaluable": evaluable,
         "claims_supported": claims.get("supported_rate", float("nan")),
         "claims_contradicted": claims.get("contradicted_rate", float("nan")),
-        "claims_indeterminate_rate": _rate("indeterminate_rate"),
+        "claims_unsupported_rate": _rate("unsupported_rate"),
         "certainty_index": certainty.get("certainty_index_mean", float("nan")),
         "confidence_mean": metrics.get("confidence_mean", float("nan")),
     }

@@ -87,8 +87,8 @@ few-shot estandarizados de S2–S4 y la misma tarea de 4 clases.
    corrección, sobreconfianza, ECE/Brier; índice hedges−boosters por 100
    palabras sobre `reasoning`.
 3. **Respaldo de afirmaciones** (H5/RQ3): verificación de cada claim contra las
-   features de esa ventana y condición (respaldada / contradicha / no respaldada
-   / indeterminada).
+   features de esa ventana y condición (respaldada / contradicha / no respaldada;
+   la métrica ausente y el valor `not available` son no respaldadas).
 4. **Abstención** (H4): tasa por condición frente a la resolubilidad medida con
    el modelo de referencia.
 5. **Indicador externo** (H6): AUROC incremental de la compuerta de

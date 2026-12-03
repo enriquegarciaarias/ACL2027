@@ -319,8 +319,7 @@ def test_summarize_handles_missing_claims():
             "n_claims": 40,
             "supported_rate": 0.0,
             "contradicted_rate": 0.0,
-            "indeterminate_rate": 1.0,
-            "unsupported_rate": 0.0,
+            "unsupported_rate": 1.0,
         },
         "certainty": {"certainty_index_mean": -0.4},
     }
@@ -338,7 +337,6 @@ def test_summarize_counts_evaluable_claims():
             "n_claims": 20,
             "supported_rate": 0.75,
             "contradicted_rate": 0.25,
-            "indeterminate_rate": 0.0,
             "unsupported_rate": 0.0,
         },
     }

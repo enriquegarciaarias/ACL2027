@@ -57,7 +57,7 @@ es un valor perfectamente legible, y el modelo lo lee.
 
 **Dos precisiones al citarlo** (2026-11-30). (a) `C4` **no** es prueba de fallo de
 H4: con la EDA a cero el ECG sigue vivo y la tarea es **resoluble** (referencia
-balanced **0,861**), así que no abstenerse ahí es lo correcto; lo que falla en
+balanced **0,886**), así que no abstenerse ahí es lo correcto; lo que falla en
 `C4` es la **decisión** (balanced 0,52–0,64). La evidencia de H4 es `NC` (100 %)
 y los `noisy` de PhysioNet (0/103). (b) La reformulación «detecta ausencia, no
 inutilidad» se hizo **después** de ver los datos: se marca **exploratoria**.
@@ -85,15 +85,20 @@ distintas, y la métrica que se elija decide qué modelo «gana».
 **WESAD `C4` (EDA a cero; HR, respiración y temperatura siguen vivas), 424
 ventanas, prevalencia de estrés 0,300:**
 
-| Brazo | Cobertura | Accuracy | Balanced | Precision | Recall | Estrategia |
+| Brazo | Cobertura | Accuracy | Balanced (`bal*`) | Precision | Recall | Estrategia |
 |---|---:|---:|---:|---:|---:|---|
-| Referencia supervisada (19 features, CV por sujeto) | 1,000 | 0,861 | — | — | — | la señal existe |
-| `qwen2.5:7b` | 0,998 | 0,547 | **0,637** | 0,387 | 0,858 | sobrerreclama estrés (173 FP) |
-| `qwen3:14b` | 0,856 | **0,824** | **0,522** | 1,000 | 0,045 | clasificador nulo: 3 TP de 127 (64 FN, 60 abstenciones) |
+| Referencia supervisada (19 features, LOSO por sujeto) | 1,000 | 0,925 | 0,886 | — | — | la señal existe |
+| `qwen2.5:7b` | 0,998 | 0,547 | **0,636** | 0,387 | 0,858 | sobrerreclama estrés (173 FP) |
+| `qwen3:14b` | 0,856 | **0,824** | **0,510** | 1,000 | 0,045 | clasificador nulo: 3 TP de 127 (64 FN, 60 abstenciones) |
+| `llama3.1:8b` | **0,304** | 0,798 | **0,365** | 0,773 | 0,669 | se retira del no-estrés (85,5 %); conserva el estrés |
 
 El 14b gana por 27,7 puntos de accuracy y pierde en balanced: con prevalencia
 0,30, decir siempre «non-stress» da 0,70 de accuracy. Contando la abstención como
-error, su ventaja se reduce a +0,158; en balanced es **−0,126**.
+error, su ventaja se reduce a +0,158; en balanced es **−0,126**. El control de
+familia `llama3.1:8b` gana en accuracy a cobertura comparable (0,798 frente a
+0,612) pero pierde en `bal*` (0,365) y en `F1 macro` (0,416): su accuracy alta es
+el premio de retirarse del no-estrés, no de discriminar mejor. El mismo modelo
+era **invariante en DREAMT**: el modo de fallo es **modelo × tarea**.
 
 **El fallo no es de tamaño: es familia × tamaño (factorial de cuatro celdas,
 2026-12-01).** Con el mismo motor, prompt y semilla se completaron `qwen3:8b` y
@@ -103,9 +108,9 @@ un efecto general de tamaño**:
 
 | `bal*` (azar 0,500) | 2.5:7b | q3:8b | 2.5:14b | q3:14b | Referencia |
 |---|---:|---:|---:|---:|---:|
-| `C0_clean` | 0,907 | 0,804 | 0,852 | 0,888 | 0,905 |
-| `C4_total_eda` | 0,636 | 0,420 | 0,520 | 0,510 | 0,861 |
-| `C5_total_both` | 0,723 | 0,432 | 0,510 | 0,499 | 0,884 |
+| `C0_clean` | 0,909 | 0,804 | 0,852 | 0,890 | 0,894 |
+| `C4_total_eda` | 0,638 | 0,420 | 0,520 | 0,510 | 0,886 |
+| `C5_total_both` | 0,724 | 0,432 | 0,510 | 0,499 | 0,887 |
 
 - En `qwen3` crecer **sube** `bal*` (+0,084 en limpio; +0,090 y +0,067 con la
   EDA destruida) porque el 8b está **por debajo del azar**: el tamaño corrige una
@@ -115,7 +120,7 @@ un efecto general de tamaño**:
   estrés a ignorarlo (recall 0,111 / 0,024, precisión 1,000).
 - A ~8B la familia separa 10–29 pp a favor de `qwen2.5`; a 14B esa ventaja
   desaparece. **El efecto de familia depende del tamaño y no se extrapola.**
-- Ni una sola celda se acerca a la referencia (0,861–0,884) con la EDA destruida:
+- Ni una sola celda se acerca a la referencia (0,886–0,887) con la EDA destruida:
   el mejor LLM (0,723) lo consigue sobreprediciendo estrés.
 - **La accuracy bruta vuelve a premiar al degenerado**: la mayor de las cuatro en
   `C4`/`C5` (0,721 / 0,709, `qwen2.5:14b`) corresponde a `bal*` ≈ 0,51.
@@ -182,12 +187,13 @@ la entrada suele ser cierto, y la conclusión global puede ser falsa.
 | Dataset | Condición | Claims | Respaldados | Comentario |
 |---|---|---:|---:|---|
 | WESAD (primario) | `C0` → `C5`, 7b | 1.862 | 0,768 → **0,811** | el respaldo sube mientras la decisión se hunde |
-| WESAD (primario) | `C0` → `C5`, 14b | — | 0,876 → **0,915** | ídem |
+| WESAD (primario) | `C0` → `C5`, 14b | — | 0,876 → **0,912** (0,915 en C4) | ídem |
 | WESAD (affective) | todas | 9.371 | 0,697–0,828 | `unsupported` = 0 en las cinco condiciones |
-| DREAMT (escala) | `C0` limpio | — | 0,58–0,69 | `unsupported` ≈ 0; `medgemma` mantiene **0,463** en `C4` numérico con abstención 98 % |
+| DREAMT (escala) | `C0` limpio | — | 0,58–0,69 | `unsupported` ≈ 0 en limpio; en `C4`, `medgemma` conserva **0,463** de respaldo con 98 % de abstención (las que citan métricas `not available` son no respaldadas) |
 | PhysioNet 2017 | única | 1.727 | 0,524 | **0,476 contradichos**, 0 `unsupported` |
 
-`unsupported = 0` es informativo: cuando un canal desaparece, el modelo **deja de
+Un `unsupported` casi nulo es informativo donde se cumple (WESAD afectivo,
+PhysioNet, DREAMT en limpio): cuando un canal desaparece, el modelo **deja de
 citarlo**. No alucina la fuente; lo que falla es la combinación.
 
 **Eje de relevancia (exploratorio, corpus de 4 clases, 15 sujetos).** Verificar
@@ -319,7 +325,7 @@ el modelo no sepa leerla.
 |---|---|---|---|---|
 | Abstención al faltar **todas** las features | 100 % | 100 % (6/6) | n/a | **Replica** (todos los pares medidos) |
 | Abstención con valores **inutilizables** | 0 % (`C4`, EDA a cero) | 0–57 % (`C2`/`C3`) | 0 % (0/103) | **Ningún modelo lo hace de forma fiable** |
-| Respaldo de claims con la degradación | sube (0,768→0,915) | `unsupported` ≈ 0 | 47,6 % contradichos | **Replica en forma**: los claims son locales |
+| Respaldo de claims con la degradación | sube (0,768→0,811; 0,876→0,912) | `unsupported` ≈ 0 | 47,6 % contradichos | **Replica en forma**: los claims son locales |
 | Confianza informativa | 14b sí / 7b no | no | no | **Depende de modelo y tarea** |
 | Certeza lingüística como señal | 14b sí, 7b no | no (0,00) | **invertida** | **No replica** fuera de WESAD-14b |
 | Representación textual | peor y más frágil | sin efecto (0,95–1,00) | n/a | **Solo WESAD: el texto cuesta más** |
@@ -389,17 +395,19 @@ el modelo no sepa leerla.
    57 % de abstención según el modelo, y `llama3.1:8b` decide en más del 98 % de
    las ventanas en todas las condiciones parciales.
 2. **La corrección bajo degradación no se explica por falta de información.** En
-   limpio el LLM iguala a una referencia supervisada con las mismas features
-   (0,908/0,915 frente a 0,905 en WESAD); con EDA destruida el exceso de coste es
-   +0,32 (7b) y +0,17 (14b) **en `acc*`**, y la referencia apenas se mueve
-   (−0,044). En **balanced** —la medida que no premia al clasificador degenerado—
-   el 14b cae a **0,508** y su accuracy (0,826) queda **por encima de su tasa
-   base**: H1 se cita en balanced y `acc*`, nunca en accuracy sola. Tampoco es un
-   efecto de tamaño: el factorial de cuatro celdas da signos opuestos en los dos
-   pares intra-familia (§3) y ninguna celda se acerca a la referencia.
+   limpio el LLM rinde al nivel de una referencia supervisada con las mismas
+   features (0,909/0,890 frente a 0,894 en WESAD, `bal*`); con EDA destruida el
+   exceso de coste es +0,263/+0,178 (7b) y +0,373/+0,385 (14b) **en `bal*`**, y la
+   referencia apenas se mueve (−0,008/−0,007). En **balanced** —la medida que no
+   premia al clasificador degenerado— el 14b cae a **0,508** y su accuracy (0,826)
+   queda **por encima de su tasa base**: H1 se cita en balanced y `acc*`, nunca en
+   accuracy sola. Tampoco es un efecto de tamaño: el factorial de cuatro celdas da
+   signos opuestos en los dos pares intra-familia (§3) y ninguna celda se acerca a
+   la referencia.
 3. **Los claims que el modelo emite son localmente verdaderos incluso cuando la
    conclusión es falsa**, y su respaldo **sube** al degradar la evidencia (0,768 →
-   0,811 y 0,876 → 0,915) mientras la decisión se hunde. En el eje exploratorio de
+   0,811 y 0,876 → 0,912; 0,915 en C4) mientras la decisión se hunde. No es
+   monótono: el mínimo está en C2 (0,740/0,842). En el eje exploratorio de
    relevancia, dos de cada tres claims verdaderos contradicen la decisión tomada.
 4. **La representación no es un factor de mejora sino de modo de fallo**, y su
    efecto es específico de la tarea: en WESAD el texto **duplica** el coste de la

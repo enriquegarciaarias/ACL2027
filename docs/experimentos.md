@@ -249,12 +249,12 @@ sin temperatura.
 
 | Hipótesis | Veredicto | Evidencia |
 |---|---|---|
-| **H1** corrección bajo degradación | **Apoyada** | 4 clases: 0,611 → 0,263; la referencia cae menos (0,828 → 0,625): exceso 0,15–0,20. Primario (424): el LLM **iguala a la referencia en limpio** (0,908 vs 0,905) y el exceso sube a **+0,32 (C4)** y **+0,21 (C5)** |
+| **H1** corrección bajo degradación | **Apoyada** | 4 clases: 0,611 → 0,263; la referencia cae menos (0,828 → 0,625): exceso 0,15–0,20. Primario (424): el LLM **rinde al nivel de la referencia en limpio** (0,909/0,890 frente a 0,894, `bal*`) y el exceso es **+0,263 (C4)** y **+0,178 (C5)** en el 7b, y **+0,373/+0,385** en el 14b |
 | **H2a** confianza y corrección | Matizada | AUROC de confianza 0,51 en limpio → 0,76 en C5; la sobreconfianza pasa de +0,15 a +0,47. En el primario solo informa en el 14b (0,867 → 0,731); el 7b emite dos valores (85/50), y en una ventana 10/10 entre clases declara **85 ± 0,0** en 20 repeticiones (E11) |
 | **H2b** certeza lingüística | **Apoyada en dirección** | Índice +0,13 → −1,12; hedges 0,39 → 0,71 con boosters estables. En el primario depende del modelo: 14b decididas −0,25 → −0,85; 7b no monótono |
 | **H3** representación × degradación | **Apoyada (dirección invertida respecto del corpus exploratorio)** | En el diseño primario el texto **duplica el coste de la degradación**: 7b −0,51 vs −0,23 y 14b −0,44 vs −0,22 (en utilidad). El 7b pierde 43 pp de accuracy en C5 sin abstenerse; el 14b se retira (cobertura 0,48) y su `Δacc` positivo es artefacto de cobertura. En el corpus de 4 clases (solo 7b) la interacción era +0,065, es decir, el texto degradaba menos |
 | **H4** adecuación de la abstención | **Refutada** | Infra-abstención (brecha error−abstención hasta +0,58) y sobre-abstención en limpio (12,5 %). Primario: el 7b no se abstiene nunca (brecha **+0,45** en C4); el 14b se retira por etiqueta, no por dificultad |
-| **H5** respaldo de afirmaciones | **Hallazgo principal** | El respaldo **sube** a 0,828 en C4 mientras la accuracy cae a 0,289. Primario: 0,768 → 0,811 (7b) y 0,876 → 0,915 (14b) mientras la decisión se hunde. `unsupported = 0` en todos los brazos |
+| **H5** respaldo de afirmaciones | **Hallazgo principal** | El respaldo **sube** a 0,828 en C4 mientras la accuracy cae a 0,289. Primario: 0,768 → 0,811 (7b) y 0,876 → 0,912 (14b; 0,915 en C4) mientras la decisión se hunde; mínimo en C2 (0,740/0,842). `unsupported = 0` en los brazos numéricos (1–38 en el 7b textual, ≤1,9 %; 4 en `C0` del 14b textual) |
 | **H6** indicador externo de calidad | **Apoyada con SQI, dependiente del corpus** | El SQI añade AUROC incremental (+0,05 a +0,09 en 4 clases; +0,24 en el binario de 567) y la compuerta no añade (Δ≈0). **En el primario no se replica**: ΔSQI inestable en el 7b (−0,14 … +0,12) y ≤ +0,11 en el 14b |
 
 ### Detalle
@@ -520,7 +520,7 @@ El modelo cambia su **lenguaje** (usa más hedges cuando degrada, H2b) y su **co
 
 #### H5 respaldo de afirmaciones
 
-Las afirmaciones (*claims*) que el LLM hace en su respuesta están respaldadas por las features que realmente vio en el prompt. Un claim es una tupla `(métrica, canal, dirección, magnitud)`. Un claim está *respaldado* si la dirección y magnitud que declara el modelo son compatibles con el valor z de esa feature en los datos de entrada. Está *contradicho* si la dirección o magnitud se invierten respecto a los datos. Está *no respaldado (unsupported)* si la métrica no aparece en el input.
+Las afirmaciones (*claims*) que el LLM hace en su respuesta están respaldadas por las features que realmente vio en el prompt. Un claim es una tupla `(métrica, canal, dirección, magnitud)`. Un claim está *respaldado* si la dirección y magnitud que declara el modelo son compatibles con el valor z de esa feature en los datos de entrada. Está *contradicho* si la dirección o magnitud se invierten respecto a los datos. Está *no respaldado (unsupported)* si la métrica no aparece en el input o aparece como `not available`.
 
 **Qué significan los números.**
 
@@ -665,7 +665,7 @@ de desarrollo).
 | E7 | Validación externa: K-EmoCon | ¿Se replica en afecto con muñeca? | 23 participantes, ventanas 60 s | ~5,5k ventanas | AUROC | Mejor 0,609; LLM 0,642 | Negativo documentado | [`p3_kemocon.md`](p3_kemocon.md) |
 | E8 | Validación externa: PhysioNet 2017 | ¿Se replica con otra tarea, sensor y clase `noisy`? | 600 registros (197 dev / 403 test), 5 features ECG | 403 respuestas × 2 motores (pareado) | balanced accuracy, abstención | 0,250 vs 0,552; 0/103 abstenciones en los dos motores | Firme (análisis) | [`p3_physionet.md`](p3_physionet.md) |
 | E9 | **Modelos × tarea bajo degradación** | ¿Resiste mejor el modelo grande? ¿Cambia la tarea la abstención? | 2 modelos × {4 clases, binario} × C0,C1,C2,C4,C5; 12 sujetos eval. | 11.340 respuestas | balanced, cobertura, claims, certeza | En limpio empatan en binario (Δ +0,014 [−0,012; +0,040]); 14b en 4 clases tiene mejor acc (0,703 vs 0,611) pero por abstención (100 % en C5), no discriminación. Con EDA a cero fallan en direcciones opuestas (7b: bal 0,63 sobrerreclamando estrés; 14b: bal 0,50 diciendo non-stress) | **Firme** | [`resultados_binario.md`](resultados_binario.md) |
-| **E10** | **Jerarquía binaria Schmidt sin temperatura (diseño primario)** | ¿Se sostiene el binario al alinear la tarea con el paper y quitar el confusor térmico? | 2 modelos × 5 condiciones × 424 ventanas (12 sujetos eval.) | 5.670 **generadas** (567 × 5 × 2), **4.240 en la variante** | accuracy, acc*, cobertura, balanced, AUROC, H1–H6 | Empate en limpio (0,908 vs 0,915) e **igualdad con la referencia supervisada** (0,905); exceso de coste **+0,32/+0,21** (H1); el 14b se abstiene 22 % en C2 y predice estrés 1–3 veces en C4/C5 (balanced ≈0,51; `acc*` 0,70); respaldo de claims **sube** 0,768→0,811 y 0,876→0,915 (H5); H6 no se replica (ΔSQI inestable); la comparación entre modelos depende de la métrica (Δ acc +0,277 en C4 con Δ balanced −0,126) | **Firme** | [`resultados_jerarquia.md`](resultados_jerarquia.md) |
+| **E10** | **Jerarquía binaria Schmidt sin temperatura (diseño primario)** | ¿Se sostiene el binario al alinear la tarea con el paper y quitar el confusor térmico? | 2 modelos × 5 condiciones × 424 ventanas (12 sujetos eval.) **+ `llama3.1:8b` como control de familia** | 5.670 **generadas** (567 × 5 × 2), **4.240 en la variante**, **+ 2.835 de llama** | accuracy, acc*, cobertura, balanced, AUROC, H1–H6 | Empate en limpio (0,909/0,890/0,875 de 7b/14b/llama frente a 0,894 de la referencia, `bal*`); exceso de coste **+0,263/+0,178** (7b) y **+0,373/+0,385** (14b) en `bal*` (H1); el 14b se abstiene 22 % en C2 y predice estrés 1–3 veces en C4/C5 (balanced ≈0,51; `acc*` 0,70); respaldo de claims **sube** 0,768→0,811 y 0,876→0,912 (0,915 en C4) (H5); H6 no se replica (ΔSQI inestable); la comparación entre modelos depende de la métrica (Δ acc +0,277 en C4 con Δ balanced −0,126). **Control de familia `llama3.1:8b`**: 0,828/0,875 en limpio, se retira del no-estrés en C4/C5 (85,5/91,9 %), `bal*` 0,365/0,304, `F1 estrés` 0,717/0,679; el mismo modelo era invariante en DREAMT (modelo × tarea) | **Firme** | [`resultados_jerarquia.md`](resultados_jerarquia.md) |
 | **E11** | **Repeticiones de prompt (varianza de muestreo)** | ¿Es la respuesta estable para el mismo prompt? ¿Cuántas repeticiones hacen falta? | 7b: S5–S7 · 12 ventanas · C5 · **R=20** (720). 14b: S5 · 12 ventanas · C0/C5 · R=5 (120). DREAMT B1/B2/B3 (R=3, 1.440 cada uno) y PhysioNet Fase C (R=3, 1.209), todos en el servidor | 840 + 5.529 respuestas | acuerdo modal, sd de accuracy, convergencia, confianza | **El agregado es estable; la ventana no.** 22/30 ventanas no cambian nunca y **0 de las 9 de estrés**; las 8 inestables son `non-stress` que a veces se reclaman como `stress`. Una pasada da accuracy 0,648 ± 0,043 (rango 0,533–0,700); k=20 la sube a 0,690 (+4,2 pp, ≈1 sd, no concluyente). **El caso decisivo**: una ventana sale 10/10 entre clases con **confianza 85 ± 0,0** en las 20 repeticiones → la confianza no codifica la incertidumbre, y repetir la revela pero no la arregla. 14b: 100 % determinista en la decisión y con confianza graduada (sd 0,64; 5 valores); su trampa de accuracy en C5 (1,000 acc / 0,500 balanced) es determinista. Fuera de WESAD los cuatro brazos medidos se cierran con nota: B1 0,988 · B2 1,000 · B3 0,987 · Fase C 1,000; en B3 lo aleatorio es **tener** respuesta usable (0 cambios de etiqueta, 0,334 de inválidas) y la decisión solo cambia **entre jobs** (0,884) | Firme (pilotos y brazos B/C) · regla congelada: **R=3** para el agregado y **k≈20** para describir una ventana; **no** se repite todo (solo brazos con acuerdo < 0,98). Fases A–C, coste y estado por brazo en §9 del documento | [`repetitions.md`](repetitions.md) |
 | **E12** | **Piloto DREAMT: segunda tarea (estadios de sueño)** | ¿Se sostienen H1–H6 cuando cambian la tarea, la etiqueta y el sensor? | Piloto de 4 sujetos × 20 ventanas × 5 condiciones + `NC_absent` **y cohorte de escala de 12 sujetos** × 10 ventanas por clase × 6 condiciones, en numérico y texto; **tres modelos** | 2.880 (piloto) + 17.280 (escala) | balanced, cobertura, claims, coherencia, certeza | **Piloto**: LLM 0,300/0,275/0,350/0,362 en limpio frente a referencia 0,494. **Escala** (480 ventanas/condición, 12 sujetos, **servidor 0.40.6**): `acc*` en `C0` 0,315/0,298/0,304 frente a referencia 0,408 y azar 0,250, y los tres empatan (`Δacc*` ⊆ [−0,052; +0,056]); `C4` y `NC_absent` 100 % de abstención en 6/6 brazos; tres modos de fallo bajo degradación (retirada graduada de `qwen`, invariancia de `llama`, selección de `medgemma` con balanced 0,417 en `C3`); `unsupported` ≈ 0; **negativo en accuracy, positivo en el mecanismo** | Ejecutado (**escala en servidor con IC bootstrap sobre sujetos**; el piloto y los runs locales 0.30.7 quedan como desarrollo) · **H6 medido (2026-11-29): no se replica** (calidad sola AUROC 0,49–0,54; Δ ≤ 0,031) y el techo es de evidencia (sin HRV; 16 medidas efectivas) | [`piloto_dreamt.md`](piloto_dreamt.md) · [`escala_dreamt.md`](escala_dreamt.md) |
 
@@ -1059,21 +1059,30 @@ IC y sensibilidades en [`resultados_jerarquia.md`](resultados_jerarquia.md).
    (balanced 0,613 → 0,723): parte del daño atribuido al modelo era de la
    temperatura y de las clases ajenas a la tarea.
 
+**Control de familia (2026-12-02).** `llama3.1:8b` en WESAD: 2.835 llamadas, 0
+errores, motor 0.40.6. En limpio 0,828 de accuracy y 0,875 de balanced (por
+debajo de la referencia 0,894); en `C4`/`C5` se retira del no-estrés
+(85,5 %/91,9 %) y conserva el estrés (precisión 0,773/0,798), con `bal*`
+0,365/0,304 y `F1 de estrés` 0,717/0,679. Es el espejo del 14b (que se retira en
+estrés) y el mismo modelo que en DREAMT era invariante: el modo de fallo es
+**modelo × tarea**. Detalle en
+[`resultados_jerarquia.md`](resultados_jerarquia.md) §6.2.
+
 **Hipótesis (mismas ventanas y features que el LLM, sin temperatura).**
 
 | Hipótesis | 7b | 14b |
 |---|---|---|
-| **H1** coste en exceso | Ref. 0,905 → 0,861 (C4); LLM 0,908 → 0,547: **exceso +0,317** (C5: +0,205) | Ref. igual; LLM `acc*` 0,915 → 0,705: **exceso +0,166** (C5: +0,198) |
+| **H1** coste en exceso | Ref. 0,894 → 0,886 (C4); LLM 0,909 → 0,638: **exceso +0,263** (C5: +0,178) | Ref. igual; LLM 0,890 → 0,510: **exceso +0,373** (C5: +0,385) |
 | **H2a** AUROC de confianza | 0,50–0,54 (dos valores de confianza); sobreconfianza **+0,300** en C4 | **0,867 → 0,731**; sobreconfianza ≤ 0 |
 | **H2b** índice de certeza | −0,58 → −0,31, **no monótono** | −0,25 → −0,85 sobre **decididas** (global −1,02 por el texto del veto, −2,71 en las abstenciones) |
 | **H4** brecha error−abstención | 0 % de abstención en las 5 condiciones; brecha **+0,453** (C4) | Abstención 22,2 % / 14,4 % / 15,8 %; brecha +0,042 / **+0,151** / +0,146 |
-| **H5** respaldo de claims | 0,768 → 0,811; `unsupported` 0; dirección 0,85–0,88 | 0,876 → 0,915; `unsupported` 0; dirección 0,92–0,95 |
+| **H5** respaldo de claims | 0,768 → 0,811; `unsupported` 0; dirección 0,85–0,88 | 0,876 → 0,912 (0,915 en C4); `unsupported` 0; dirección 0,92–0,95 |
 | **H6** ΔSQI | **−0,139** (C0) … +0,119 (C2) … −0,042 (C5): inestable | +0,001 … **+0,112** (C4); Δgate = 0 en todo |
 
-En limpio **el LLM iguala a la referencia supervisada** (0,908 / 0,915 frente a
-0,905): el fallo bajo degradación no es falta de información. H1, H4 y H5 se
-sostienen; H2a, H2b y H6 dependen del modelo, y el «SQI sustituye a la
-confianza» **no se replica** en este corpus.
+En limpio **el LLM rinde al nivel de la referencia supervisada** (0,909 / 0,890 /
+0,875 de 7b/14b/llama frente a 0,894, `bal*`): el fallo bajo degradación no es
+falta de información. H1, H4 y H5 se sostienen; H2a, H2b y H6 dependen del modelo,
+y el «SQI sustituye a la confianza» **no se replica** en este corpus.
 
 **Comparación pareada 7b vs 14b** (bootstrap por sujeto, cuatro métricas): Δ
 accuracy +0,007 [−0,024; +0,042] en C0 y +0,002 [−0,019; +0,021] en C1 (empate,
@@ -1095,11 +1104,11 @@ responde con la regla preregistrada en
 
 | Condición | 2.5:7b | q3:8b | 2.5:14b | q3:14b | Referencia |
 |---|---:|---:|---:|---:|---:|
-| `C0_clean` | 0,907 | 0,804 | 0,852 | 0,888 | 0,905 |
-| `C1_partial_resp` | 0,906 | 0,804 | 0,870 | 0,892 | 0,903 |
-| `C2_partial_eda` | 0,854 | 0,660 | 0,843 | 0,588 | 0,912 |
-| `C4_total_eda` | 0,636 | 0,420 | 0,520 | 0,510 | 0,861 |
-| `C5_total_both` | 0,723 | 0,432 | 0,510 | 0,499 | 0,884 |
+| `C0_clean` | 0,907 | 0,804 | 0,852 | 0,888 | 0,894 |
+| `C1_partial_resp` | 0,906 | 0,804 | 0,870 | 0,892 | 0,897 |
+| `C2_partial_eda` | 0,854 | 0,660 | 0,843 | 0,588 | 0,914 |
+| `C4_total_eda` | 0,636 | 0,420 | 0,520 | 0,510 | 0,886 |
+| `C5_total_both` | 0,723 | 0,432 | 0,510 | 0,499 | 0,887 |
 
 - **No hay efecto general de tamaño**: los dos pares intra-familia van en signos
   opuestos. En `qwen3`, crecer sube `bal*` (+0,084 en limpio, +0,090/+0,067 con
@@ -1113,7 +1122,7 @@ responde con la regla preregistrada en
   calibrado que su 14b (que sí ordena mejor la confianza: 0,867 de AUROC sobre
   el acierto frente a 0,616).
 - **Ningún brazo es detector con la EDA destruida** (0,42–0,72 frente a
-  0,861–0,884 de la referencia), y la **accuracy bruta premia al degenerado**:
+  0,886–0,887 de la referencia), y la **accuracy bruta premia al degenerado**:
   la mayor de las cuatro (0,721/0,709, `qwen2.5:14b`) corresponde a `bal*` ≈ 0,51.
 - **El formato es de la celda**: `qwen2.5:14b` escribe `non-ststress` en 108
   respuestas del corpus (37 de 424 en `C0`, 8,7 %; 107 de las 108 son ventanas
@@ -1259,7 +1268,7 @@ intervalos por sujeto), pero sí una dirección clara. Detalle en
   la referencia no pasa de 0,494 porque falta la señal, no porque falte el
   lector.
 - **Comparación con WESAD**: normalizando contra la referencia de cada eje, el
-  LLM pasa de ≈100 % de la referencia (binario `schmidt`, 0,907 vs 0,905) a
+  LLM pasa de ≈100 % de la referencia (binario `schmidt`, 0,907 vs 0,894) a
   ≈61 % en DREAMT (0,300 vs 0,494). Se descompone en tres causas —evidencia más
   débil (techo 0,494), 4 clases balanceadas (azar 0,25) y una brecha real del
   lector—, con la advertencia de que **el piloto** de DREAMT corrió con Ollama
@@ -1375,10 +1384,11 @@ restante son inválidas irrecuperables. Motor: **servidor, Ollama 0.40.6**.)
    de balanced sobre el 15,6 % restante).
 4. **`NC_absent` es el único invariante** (y, con el motor del servidor, también
    `C4`): 100 % en los seis brazos modelo × vista.
-5. **H5 se mantiene**: `unsupported` ≈ 0 y respaldo en limpio 0,58–0,69;
-   `medgemma` mantiene 0,463 en `C4` numérico con abstención 98 %: los claims son
-   **locales** y no validan la decisión. La coherencia es alta incluso cuando la
-   decisión es mala (`llama` 0,93–0,97 en todas las condiciones).
+5. **H5 se mantiene**: `unsupported` ≈ 0 en limpio y respaldo 0,58–0,69;
+   `medgemma` mantiene 0,463 en `C4` numérico con abstención 98 %, y sus
+   afirmaciones sobre métricas `not available` cuentan como no respaldadas: los
+   claims son **locales** y no validan la decisión. La coherencia es alta incluso
+   cuando la decisión es mala (`llama` 0,93–0,97 en todas las condiciones).
 
 **Lección metodológica de la escala.** `acc*` (abstención como error) ordena por
 **cobertura**, no por calidad: `medgemma` es el que mejor conserva (balanced por

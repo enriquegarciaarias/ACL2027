@@ -258,3 +258,74 @@ def test_report_is_written_after_the_h3_comparison():
     comparison_block = source.index('report["comparison"] = {')
     dump = source.index("json.dump(report, fh")
     assert comparison_block < dump
+
+
+def test_reference_uses_leave_one_subject_out(monkeypatch):
+    """La referencia de H1 debe usar LOSO, no cinco pliegues.
+
+    El 2026-12-02 se cambió ``GroupKFold(5)`` por ``LeaveOneGroupOut``: con 12
+    sujetos, el pliegue por sujeto es la estimación conservadora y la unidad de
+    generalización. El test espía el splitter para que la regresión no vuelva a
+    pasar desapercibida.
+    """
+    import numpy as np
+    import sklearn.model_selection as skms
+
+    import sources.phase3.degradation as degradation
+
+    real_loso = skms.LeaveOneGroupOut
+
+    class SpyLOSO:
+        instantiations = 0
+
+        def __init__(self):
+            SpyLOSO.instantiations += 1
+            self._inner = real_loso()
+
+        def split(self, X, y, groups):
+            return self._inner.split(X, y, groups)
+
+    matrix = np.array(
+        [
+            [0.0, 0.0],
+            [1.0, 1.0],
+            [0.1, 0.1],
+            [0.9, 0.9],
+            [0.2, 0.2],
+            [0.8, 0.8],
+        ]
+    )
+    groups = ["S1", "S1", "S2", "S2", "S3", "S3"]
+    window_ids = ["w1", "w2", "w3", "w4", "w5", "w6"]
+    labels = {
+        "w1": "stress",
+        "w2": "baseline",
+        "w3": "stress",
+        "w4": "baseline",
+        "w5": "stress",
+        "w6": "baseline",
+    }
+
+    monkeypatch.setattr(skms, "LeaveOneGroupOut", SpyLOSO)
+    monkeypatch.setattr(
+        degradation,
+        "load_features",
+        lambda *args, **kwargs: {"w1": {"f1": 0.0, "f2": 0.0}},
+    )
+    monkeypatch.setattr(
+        degradation,
+        "condition_matrix",
+        lambda *args, **kwargs: (matrix, groups, window_ids),
+    )
+
+    result = ad.reference_by_condition(
+        ["C0_clean"],
+        ["S1", "S2", "S3"],
+        labels,
+        include_temperature=False,
+        variant="schmidt",
+    )
+
+    assert SpyLOSO.instantiations == 1
+    assert result["C0_clean"]["n"] == 6
+    assert np.isfinite(result["C0_clean"]["balanced_accuracy_binary"])

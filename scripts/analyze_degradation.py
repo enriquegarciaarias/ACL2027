@@ -9,7 +9,10 @@ condición:
   abstención como error**.
 - Calibración (ECE, Brier) y confianza media.
 - **Respaldo de afirmaciones** (H5): proporciones de claims respaldados,
-  contradichos, no respaldados e indeterminados, y acierto de dirección.
+  contradichos y no respaldados —tres estados y solo tres—, y acierto de
+  dirección. Un claim que cita una métrica ``not available`` o una escala
+  absoluta sin referencia cuenta como **no respaldado** y el motivo queda en el
+  detalle del veredicto.
 - **Relevancia de las afirmaciones** (H5, preregistro
   ``docs/h5_relevancia.md``): ¿el claim favorece la clase predicha? Tasa de
   coherencia con IC por sujeto, desglose por lado de la decisión y
@@ -900,7 +903,7 @@ def main(argv: list[str] | None = None) -> None:
     print("\n=== Respaldo de afirmaciones (H5) ===")
     print(
         f"{'condición':16s} {'claims':>7s} {'suport':>7s} {'contra':>7s} "
-        f"{'unsup':>7s} {'indet':>7s} {'dir_acc':>8s}"
+        f"{'unsup':>7s} {'dir_acc':>8s}"
     )
     for condition in conditions:
         entry = report["conditions"][condition]
@@ -911,7 +914,7 @@ def main(argv: list[str] | None = None) -> None:
         print(
             f"{condition:16s} {claims['n_claims']:7d} "
             f"{claims['supported_rate']:7.3f} {claims['contradicted_rate']:7.3f} "
-            f"{claims['unsupported_rate']:7.3f} {claims['indeterminate_rate']:7.3f} "
+            f"{claims['unsupported_rate']:7.3f} "
             f"{claims['direction_accuracy']:8.3f}"
         )
 
@@ -1239,7 +1242,7 @@ def reference_by_condition(
     from sklearn.impute import SimpleImputer
     from sklearn.linear_model import LogisticRegression
     from sklearn.metrics import balanced_accuracy_score
-    from sklearn.model_selection import GroupKFold
+    from sklearn.model_selection import LeaveOneGroupOut
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import StandardScaler
 
@@ -1274,7 +1277,7 @@ def reference_by_condition(
         y2 = np.array([1 if label == "stress" else 0 for label in y4])
         if len(set(groups)) < 2:
             continue
-        splitter = GroupKFold(n_splits=min(5, len(set(groups))))
+        splitter = LeaveOneGroupOut()
         bal4, bal2 = [], []
         for train_idx, test_idx in splitter.split(matrix, y4, groups):
             if len(set(y4[train_idx])) < 2 or len(set(y4[test_idx])) < 2:

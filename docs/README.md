@@ -20,7 +20,8 @@ pensado para dos lectores:
 | 4 | [`resultados_jerarquia.md`](resultados_jerarquia.md) | **Resultados del diseño primario**: binario `schmidt` sin temperatura (424 ventanas), dos modelos, con cobertura, tasa base e IC por sujeto |
 | 5 | [`deriva.md`](deriva.md) | **Por qué** cambia (no solo cuánto): hacia dónde deriva la decisión, qué parte del error induce la degradación y si la deriva es de la información o de la política de decisión |
 | 6 | [`resultados_degradacion.md`](resultados_degradacion.md) | Resultados completos del experimento principal (tablas y lecturas) |
-| 7 | [`evolucion.md`](evolucion.md) | Cómo se llegó hasta aquí: qué se descartó y por qué (útil para escribir la tesis) |
+| 7 | [`prompting.md`](prompting.md) | **El prompt y la respuesta, pieza a pieza**: qué ve el modelo, qué devuelve, cómo lo juzga el verificador y por qué se equivoca si el valor está escrito delante (5 ejemplos trabajados) |
+| 8 | [`evolucion.md`](evolucion.md) | Cómo se llegó hasta aquí: qué se descartó y por qué (útil para escribir la tesis) |
 
 Si solo se lee un documento, que sea [`experimentos.md`](experimentos.md).
 
@@ -46,11 +47,12 @@ Si solo se lee un documento, que sea [`experimentos.md`](experimentos.md).
 |---|---|---|
 | [`split_dev_test.md`](split_dev_test.md) | Split congelado (dev S2–S4, test S5–S17), corrección de la fuga del few-shot y desviaciones declaradas | Firme |
 | [`fase2_diseno.md`](fase2_diseno.md) | Diseño de Fase 2: prompts, JSON de salida, configuración del modelo, controles negativos, compuerta | Firme |
+| [`prompting.md`](prompting.md) | **Anatomía del prompt y de la respuesta**: notas de tarea/escala, few-shot, bloque de 19 features, esquema, validador, verificador de claims y la pregunta del signo con 5 ejemplos (prompt → respuesta → lectura de H1–H5) | Firme (instrumento) |
 | [`fase3_evaluacion.md`](fase3_evaluacion.md) | Diseño de Fase 3: métricas de corrección, calibración, abstención | Firme |
 | [`degradacion_llm.md`](degradacion_llm.md) | Diseño del barrido de degradación con LLM (condiciones, referencia solo C0, coste) | Firme |
 | [`experimento_binario_jerarquia.md`](experimento_binario_jerarquia.md) | Preregistro de la jerarquía binaria: `schmidt` (baseline+amusement) como primaria, sensibilidades 355/498/567, exclusión de temperatura y bootstrap agrupado por sujeto | Firme (especificación) |
 | [`repetitions.md`](repetitions.md) | Repeticiones de prompt: diseño, regla de decisión congelada (`R=3` para el agregado, `k≈20` para describir una ventana), resultados de los pilotos y **§9 plan completo pendiente** por brazo, `R` y coste | Firme (pilotos) · plan de campaña guardado |
-| [`h5_relevancia.md`](h5_relevancia.md) | **Relevancia en H5**: tabla de firma por clase (12 features primarias, 10 sin firma, 1 en sensibilidad), regla de coherencia, métricas, predicciones P0–P4 y falsadores F1–F5. Implementado (`signatures.py`, `claims.py`, `--coherence-set`) | Firme (especificación congelada) |
+| [`h5_relevancia.md`](h5_relevancia.md) | **Relevancia en H5**: tabla de firma por clase (12 features primarias, 10 sin firma, 1 en sensibilidad), regla de coherencia, métricas, predicciones P0–P4 y falsadores F1–F5; **resultados del diseño primario** (sensibilidad a los tres conjuntos y eje de selección, §12). Implementado (`signatures.py`, `claims.py`, `selection.py`, `--coherence-set`) | Firme (especificación congelada) · selección **exploratoria** |
 | [`piloto_dreamt.md`](piloto_dreamt.md) | **Segunda tarea: estadios de sueño (DREAMT, wearable)**. Preregistro congelado (mapa de canales, ventana de 60 s, exclusión de N3, matriz ausencia/degeneración, tabla de firma con P0, falsadores), **resultados del piloto** (4 sujetos, 960 llamadas con `qwen2.5:7b`) y **comparación con dos modelos más** (960 más cada uno, `medgemma:4b` y `llama3.1:8b`: el único invariante es `NC_absent`, la detección de ausencia como propiedad del par modelo × canal × representación, y la corrección de medición de `verify_claims`) | Ejecutado 2026-11-22/24 (n=4, dirección) |
 | [`escala_dreamt.md`](escala_dreamt.md) | **Escala de DREAMT**: cohorte de 12 sujetos congelada antes de generar (regla de disponibilidad ≥ 12 ventanas puras por clase, exclusión de desarrollo/piloto, reparto uniforme sobre 50 candidatos), 10 ventanas por clase, 5.760 llamadas por modelo en las dos vistas, y reglas de lectura con IC bootstrap **sobre sujetos**. Resultados de los tres modelos: la abstención es del par (modelo, canal, vista), `NC_absent` es el único invariante y ningún brazo alcanza la referencia | Final (17.280 respuestas) |
 

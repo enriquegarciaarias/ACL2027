@@ -62,7 +62,7 @@ tabla**: si falla, se reporta como predicción fallida.
 | Verdad | ¿el claim coincide con el valor mostrado? | implementado (`supported` / `contradicted`) |
 | **Relevancia** | ¿la dirección del claim favorece la clase predicha? | **este documento** |
 | Suficiencia | ¿bastan esos claims para sostener la decisión? | fuera de alcance (contraprueba costosa) |
-| Selección | ¿cita lo que apoya y omite lo que contradice? | parcialmente cubierto (percentil de \|z\|) |
+| Selección | ¿cita lo que apoya y omite lo que contradice? | implementado como eje aparte y **exploratorio** (§10.1, §12) |
 
 La coherencia es **independiente de la verdad**: se evalúa la dirección
 declarada contra la dirección esperada bajo la clase predicha, sin mirar el
@@ -340,7 +340,9 @@ Estado a **2026-11-21**: implementado y con tests. La tabla no cambió.
 | Bloque «H5 · coherencia» + IC por sujeto | `scripts/analyze_degradation.py` (`--coherence-set`) |
 | Comprobación P0 (medianas de z por clase en `C0`) | `scripts/analyze_degradation.py` (`signature_check`, campo `signature_check` del informe) |
 | CLI por fases | `--coherence-set` en `EVALUATE --experiment degradation` (`sources/pipelines.py`) |
-| Tests | `tests/test_signatures.py` (12), `tests/test_claims.py` (+16 de coherencia), `tests/test_pipelines.py` (+2). Total del proyecto: **582** |
+| **Eje de selección** (exploratorio) | `sources/phase3/selection.py` + `_selection_bootstrap_ci` en `scripts/analyze_degradation.py` (§10.1) |
+| Barrido de los tres conjuntos en una pasada | `scripts/analyze_coherence_sets.py` |
+| Tests | `tests/test_signatures.py` (12), `tests/test_claims.py` (+16), `tests/test_selection.py` (16), `tests/test_coherence_sets.py` (7), `tests/test_pipelines.py` (+2). Total del proyecto: **838** |
 
 Tres detalles de implementación que conviene conocer:
 
@@ -355,9 +357,36 @@ Tres detalles de implementación que conviene conocer:
    mismo mapa que la jerarquía Schmidt (`stress` frente al resto) y se declara
    como extensión, no como parte del preregistro.
 
+### 10.1 Eje de selección (exploratorio)
+
+El percentil de |z| que ya se publicaba solo describía **qué** cita; no decía si
+la ausencia de una feature contraria era **omisión** o **escasez**. El eje nuevo
+lo separa, y se declara **exploratorio** (`status: "exploratorio"` en el
+informe): se diseñó después de ver los resultados de coherencia, no está
+preregistrado y no sostiene ninguna conclusión por sí solo.
+
+Reglas, fijadas antes de medir (`sources/phase3/selection.py`):
+
+1. Una feature **informa** si `|z| ≥ 0,2`. Por debajo es plana y no cuenta como
+   evidencia disponible en ninguna dirección (si contara, inflaría el
+   denominador con ruido).
+2. Una feature informa **en contra** si su firma apunta al lado opuesto de la
+   decisión: `signo(firma) · z < 0`. Se juzga **por nombre de feature**, no por
+   la dirección que declara el claim: eso último es el eje de relevancia (§5).
+3. **Omisión** = había al menos una feature contraria en la ventana y el modelo
+   no citó ninguna.
+4. **Control aleatorio**: con `n` features informativas, `c` contrarias y `k`
+   features con firma citadas por el modelo, la probabilidad de no citar ninguna
+   contraria al azar es `C(n−c,k) / C(n,k)`. Condicionar a `k` es lo que separa
+   «omite» de «habla poco»: quien cita dos features no puede omitir diez.
+5. `exceso = omisión − omisión al azar`; positivo = **selección adversa**. El IC
+   se bootstrapea **por sujeto** (12), no por ventana, y se publica el IC del
+   **exceso** (el de la tasa bruta depende de cuántas features cite el modelo).
+
 El pre-chequeo P0 sobre el corpus histórico y la primera lectura exploratoria
-están en [`claims_h5.md`](claims_h5.md) §5.7. Resultados del diseño primario:
-pendientes de ejecución.
+están en [`claims_h5.md`](claims_h5.md) §5.7. Los resultados del diseño
+primario —coherencia con los tres conjuntos y eje de selección— están en §12 y
+en [`resultados_jerarquia.md`](resultados_jerarquia.md) §5.9.
 
 ---
 
@@ -387,9 +416,97 @@ En el servidor, por `srun --pty` (el nodo de login aborta con numpy).
 `--coherence-set compact` y `--coherence-set sensitivity` son las dos
 sensibilidades declaradas; `primary` es el valor por defecto.
 
+Los tres conjuntos sobre los cuatro brazos, en una sola pasada y sin reescribir
+los informes publicados (escribe donde diga `--output`):
+
+```bash
+for m in qwen2.5:7b qwen3:14b; do
+  for r in numeric text; do
+    python scripts/analyze_coherence_sets.py --model "$m" --representation "$r" \
+      --conditions C0_clean,C1_partial_resp,C2_partial_eda,C4_total_eda,C5_total_both \
+      --output "/tmp/opencode/coh_sets_${m}_${r}.json"
+  done
+done
+```
+
+El eje de selección se calcula **en la misma pasada** que la coherencia: no tiene
+bandera propia y aparece como bloque `selection` dentro del bloque de
+coherencia del informe (`--coherence-set compact` no lo altera, porque la
+selección usa siempre la tabla de firma primaria).
+
 ---
 
-## 12. Referencias
+## 12. Resultados del diseño primario (2026-12-03)
+
+Ejecutado sobre los **cuatro brazos** del diseño primario (binario `schmidt` sin
+temperatura, 424 ventanas por condición, 12 sujetos de evaluación, Ollama 0.40.6
+en el servidor), sin llamadas al LLM: todo sale de los artefactos. Las tablas
+completas están en [`resultados_jerarquia.md`](resultados_jerarquia.md) §5.9.
+
+### 12.1 Sensibilidad a la tabla de firma
+
+Coherencia con los tres conjuntos (`primary` 12 features · `compact` 5 ·
+`sensitivity` 13), `C0` → `C5`:
+
+| Brazo | `primary` | `compact` | `sensitivity` |
+|---|---|---|---|
+| 7b numérico | 0,631 → 0,633 (+0,002) | 0,619 → 0,658 (**+0,040**) | 0,631 → 0,633 (+0,002) |
+| 7b textual | 0,691 → 0,385 (**−0,306**) | 0,643 → 0,407 (**−0,236**) | 0,691 → 0,385 (**−0,306**) |
+| 14b numérico | 0,631 → 0,751 (+0,120) | 0,596 → 0,717 (+0,120) | 0,634 → 0,751 (+0,117) |
+| 14b textual | 0,688 → 0,826 (+0,139) | 0,642 → 0,817 (+0,174) | 0,677 → 0,826 (+0,149) |
+
+- En **tres de cuatro** brazos la diferencia entre conjuntos no pasa de 0,06 en
+  ninguna condición; el veredicto no cambia.
+- El **único cambio de signo** es el 7b numérico en `compact` (+0,040 frente a
+  +0,002), y son 4 pp: la lectura «mantiene la coherencia con la EDA destruida»
+  se sostiene.
+- La caída del 7b textual es **robusta** (−0,306 y −0,236). No es un artefacto
+  de que EDA aporte 8 de las 12 features con firma.
+- `sensitivity` no aporta nada (idéntico al primario en 17 de 20 celdas):
+  `resp_interval_cv` no lo cita ninguno de los dos modelos.
+
+### 12.2 Eje de selección (exploratorio)
+
+Exceso de omisión de la evidencia contraria sobre el azar (positivo = **selección
+adversa**; IC 95 % por sujeto):
+
+| Brazo | `C0` | `C1` | `C2` | `C4` | `C5` |
+|---|---:|---:|---:|---:|---:|
+| 7b numérico | −0,029 [−0,051; −0,004] | +0,041 [−0,000; +0,083] | +0,003 [−0,032; +0,039] | −0,030 [−0,065; +0,005] | **−0,042** [−0,068; −0,008] |
+| 7b textual | −0,015 [−0,050; +0,019] | **+0,052** [+0,019; +0,085] | **−0,057** [−0,080; −0,029] | −0,002 [−0,025; +0,033] | −0,004 [−0,012; +0,004] |
+| 14b numérico | **+0,083** [+0,052; +0,118] | **+0,074** [+0,027; +0,130] | −0,001 [−0,034; +0,039] | **−0,056** [−0,082; −0,024] | **−0,079** [−0,115; −0,041] |
+| 14b textual | **+0,075** [+0,037; +0,113] | **+0,134** [+0,102; +0,170] | +0,207 † | −0,019 [−0,056; +0,032] | **+0,070** [+0,008; +0,160] |
+
+† `insufficient`: 32 ventanas decididas y 16 con evidencia contraria. No se cita.
+
+1. **No hay selección adversa general.** El 7b está en el azar (|exceso| ≤ 0,06,
+   signos mezclados) y en `C5` cita la contraria **más** de lo que le tocaría
+   (−0,042 [−0,068; −0,008]).
+2. **El 14b sí tiene sesgo de confirmación, pero donde acierta**: sus excesos
+   significativos son de `C0`/`C1` (+0,083 y +0,074 en numérico; +0,075 y +0,134
+   en textual), que es donde su accuracy es 0,915–0,928.
+3. **Con la EDA destruida cita en contra.** En `C4`/`C5` el exceso es negativo en
+   numérico (−0,056 y −0,079) o nulo en textual (−0,019): omite la contraria
+   *menos* que el azar. Lee las features que sostienen la clase que no elige, y
+   esa es exactamente la forma de H5.
+4. **No hay sesgo de saliencia**: el percentil medio de |z| citado va de 52 a 67
+   (100 = siempre el más extremo, 50 = azar) y la tasa de confirmación es
+   0,83–1,00.
+
+### 12.3 Veredicto
+
+El fallo de H5 **no es selección ni percepción**: el modelo cita evidencia
+verdadera, en muchos casos contraria a su conclusión, y lo que falla es el paso
+de las afirmaciones a la clase. La relevancia se degrada en 7b textual y en
+`llama`, se mantiene en 7b numérico y **mejora** en el 14b; el conjunto de firma
+no cambia el veredicto y la selección no explica el colapso. H5 sigue siendo una
+**cota inferior** de la justificación: lo que queda fuera es la **suficiencia**
+(§5.5 de [`claims_h5.md`](claims_h5.md)), que exige la contraprueba con las
+features citadas y un control aleatorio del mismo tamaño; no está ejecutada.
+
+---
+
+## 13. Referencias
 
 - Boucsein, W. (2012). *Electrodermal Activity* (2.ª ed.). Springer.
 - Dawson, M. E., Schell, A. M., & Filion, D. L. (2007). The electrodermal

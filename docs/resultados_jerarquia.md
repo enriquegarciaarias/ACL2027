@@ -399,7 +399,7 @@ añade un tercer eje: **quién gana depende de la métrica** (accuracy bruta →
 14b; balanced → 7b; calibración → 7b; respaldo de claims y ranking de
 confianza → 14b).
 
-### 5.9 H5 · coherencia — resultados
+### 5.9 H5 · coherencia y selección — resultados
 
 El eje de relevancia ([`h5_relevancia.md`](h5_relevancia.md)) está implementado,
 probado y **ejecutado sobre el diseño primario** (2026-12-02, sin llamadas al
@@ -411,7 +411,9 @@ python main.py --proc EVALUATE --experiment degradation --model qwen3:14b --repr
 ```
 
 Sensibilidades declaradas: `--coherence-set compact` (5 features, neutraliza que
-EDA sea 8 de 12) y `--coherence-set sensitivity` (primario + `resp_interval_cv`).
+EDA sea 8 de 12) y `--coherence-set sensitivity` (primario + `resp_interval_cv`);
+resultados en §5.9.1. El eje de **selección** (¿omite evidencia contraria?)
+se añadió después y está declarado **exploratorio**: §5.9.2.
 
 **Coherencia / `against_supported_share`** (424 ventanas por condición, 12
 sujetos; cuatro brazos del diseño primario y el control de familia):
@@ -457,10 +459,126 @@ Lo que hay que leer en el informe, por condición:
 | `by_side.stress` / `by_side.non-stress` | separados: la asimetría de `non-stress` no se agrega |
 | `against_supported_share` | de los claims **verdaderos**, ¿cuántos contradicen la decisión? |
 | `responses.zero_confirmation_share` | ¿decide `stress` sin una sola afirmación a favor? |
+| `selection.omission_rate` / `omission_rate_random` | ¿omite la evidencia contraria más de lo que la omitiría una citación al azar? |
+| `selection.confirmation_rate` | cuando había evidencia a favor, ¿citó alguna? |
+| `selection.percentile_abs_z_mean` | ¿cita lo más extremo (100) o lo típico (50)? |
 | `signature_check` (P0) | ¿la firma describe los datos de `C0`? |
 
-Las sensibilidades `compact` y `sensitivity` siguen pendientes.
 Predicciones y falsadores: [`h5_relevancia.md`](h5_relevancia.md) §6.
+
+#### 5.9.1 Sensibilidad a la tabla de firma
+
+Calibrada con `scripts/analyze_coherence_sets.py`, que recorre los tres
+conjuntos en una sola pasada (~10 s por brazo):
+
+```bash
+python scripts/analyze_coherence_sets.py --model qwen3:14b --representation numeric \
+  --conditions C0_clean,C1_partial_resp,C2_partial_eda,C4_total_eda,C5_total_both
+```
+
+`primary` = 12 features con firma · `compact` = 5 (neutraliza que EDA sea 8 de
+12) · `sensitivity` = primario + `resp_interval_cv`.
+
+**Coherencia por conjunto** (424 ventanas por condición, 12 sujetos):
+
+| Brazo | Conjunto | `C0` | `C1` | `C2` | `C4` | `C5` | Δ(`C5`−`C0`) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 7b num. | `primary` | 0,631 | 0,714 | 0,563 | 0,569 | 0,633 | +0,002 |
+| 7b num. | `compact` | 0,619 | 0,718 | 0,585 | 0,594 | 0,658 | **+0,040** |
+| 7b num. | `sensitivity` | 0,631 | 0,714 | 0,563 | 0,569 | 0,633 | +0,002 |
+| 7b texto | `primary` | 0,691 | 0,721 | 0,588 | 0,474 | 0,385 | **−0,306** |
+| 7b texto | `compact` | 0,643 | 0,729 | 0,568 | 0,476 | 0,407 | **−0,236** |
+| 7b texto | `sensitivity` | 0,691 | 0,721 | 0,585 | 0,476 | 0,385 | **−0,306** |
+| 14b num. | `primary` | 0,631 | 0,679 | 0,505 | 0,683 | 0,751 | **+0,120** |
+| 14b num. | `compact` | 0,596 | 0,679 | 0,529 | 0,618 | 0,717 | **+0,120** |
+| 14b num. | `sensitivity` | 0,634 | 0,679 | 0,526 | 0,684 | 0,751 | **+0,117** |
+| 14b texto | `primary` | 0,688 | 0,750 | 0,877 | 0,755 | 0,826 | **+0,139** |
+| 14b texto | `compact` | 0,642 | 0,727 | 0,858 | 0,694 | 0,817 | **+0,174** |
+| 14b texto | `sensitivity` | 0,677 | 0,750 | 0,862 | 0,737 | 0,826 | **+0,149** |
+
+- **El veredicto no depende del conjunto.** En tres de los cuatro brazos la
+  diferencia entre conjuntos no pasa de **0,06** en ninguna condición (máximo:
+  0,061 en `C0` del 14b textual).
+- **El único cambio de signo** es el 7b numérico en `compact`: +0,040 frente a
+  +0,002. Son **4 pp** y la lectura («mantiene la coherencia con la EDA
+  destruida») no cambia; se declara porque es el brazo cuya trayectoria plana
+  descansaba en que EDA aporta 8 de 12 features.
+- **`sensitivity` no aporta**: idéntico al primario en 17 de 20 celdas y ±0,003
+  en las otras tres. `resp_interval_cv` no lo cita ninguno de los dos modelos.
+- **La caída del 7b textual es robusta**: −0,306 con 12 features y −0,236 con 5.
+  La relevancia no se pierde porque la firma tenga demasiadas features de EDA.
+- **El 14b textual en `C2` (0,858–0,877) sigue sin ser comparable**: 32
+  respuestas decididas de 424. Es H4 (retirada), no H5.
+
+**Validación del instrumento**: el script reproduce `coherence_rate` de los
+informes publicados con diferencia **< 1e-9** en las **16** celdas (4 brazos ×
+`C0`/`C2`/`C4`/`C5`), y `against_supported_share` en las mismas. El eje nuevo se
+apoya en los mismos registros, no en un recálculo paralelo.
+
+#### 5.9.2 Eje de selección — ¿omite el modelo la evidencia contraria?
+
+**Estado: exploratorio** (no preregistrado; `status` en el informe). Diseño
+fijado antes de medir, en `sources/phase3/selection.py`:
+
+- Una feature **informa** si `|z| ≥ 0,2` (por debajo es plana y no cuenta como
+  evidencia disponible en ninguna dirección). El umbral es sensibilidad
+  declarada: en la banda 0,2–0,5 un `stable` también sería verdadero.
+- Una feature informa **en contra** si su firma apunta al lado opuesto de la
+  decisión: `signo(firma) · z < 0`. Se juzga **por nombre de feature**, no por
+  la dirección que declara el claim (eso es la relevancia, §5.9).
+- **Omisión** = había evidencia contraria en la ventana y el modelo no la citó.
+- **Control aleatorio**: si la ventana tiene `n` features informativas, `c`
+  contrarias y el modelo cita `k` features con firma, la probabilidad de no
+  citar ninguna contraria al azar es `C(n−c,k) / C(n,k)`. Condicionar a `k`
+  separa «omite» de «habla poco»: quien cita dos features no puede omitir diez.
+- `exceso = omisión − omisión al azar`. Positivo = **selección adversa**.
+
+**Exceso de omisión sobre el azar** (positivo = omite la contraria más que el
+azar; IC 95 % por bootstrap agrupado por sujeto, 2.000 remuestreos):
+
+| Brazo | `C0` | `C1` | `C2` | `C4` | `C5` |
+|---|---:|---:|---:|---:|---:|
+| 7b num. | −0,029 [−0,051; −0,004] | +0,041 [−0,000; +0,083] | +0,003 [−0,032; +0,039] | −0,030 [−0,065; +0,005] | **−0,042** [−0,068; −0,008] |
+| 7b texto | −0,015 [−0,050; +0,019] | **+0,052** [+0,019; +0,085] | **−0,057** [−0,080; −0,029] | −0,002 [−0,025; +0,033] | −0,004 [−0,012; +0,004] |
+| 14b num. | **+0,083** [+0,052; +0,118] | **+0,074** [+0,027; +0,130] | −0,001 [−0,034; +0,039] | **−0,056** [−0,082; −0,024] | **−0,079** [−0,115; −0,041] |
+| 14b texto | **+0,075** [+0,037; +0,113] | **+0,134** [+0,102; +0,170] | +0,207 † [0,053; 0,373] | −0,019 [−0,056; +0,032] | **+0,070** [+0,008; +0,160] |
+
+† `insufficient`: 32 ventanas decididas y **16** con evidencia contraria. No se
+cita.
+
+**Soporte** (ventanas con evidencia contraria disponible / tasa de omisión
+observada / omisión al azar, `C0`→`C5`):
+
+| Brazo | `n` contraria | Omisión observada | Omisión al azar | Confirmación | Percentil \|z\| |
+|---|---|---|---|---|---|
+| 7b num. | 362 / 303 / 348 / 384 / 341 | 0,144 / 0,221 / 0,161 / 0,026 / 0,038 | 0,172 / 0,180 / 0,158 / 0,056 / 0,080 | 0,95 / 0,95 / 0,83 / 0,98 / 0,95 | 58 / 62 / 54 / 61 / 59 |
+| 7b texto | 357 / 300 / 345 / 414 / 421 | 0,221 / 0,187 / 0,154 / 0,041 / 0,017 | 0,236 / 0,135 / 0,211 / 0,043 / 0,021 | 0,94 / 0,97 / 0,83 / 0,94 / 0,90 | 54 / 57 / 52 / 55 / 55 |
+| 14b num. | 366 / 304 / 277 / 305 / 243 | 0,257 / 0,263 / 0,123 / 0,079 / 0,021 | 0,174 / 0,189 / 0,124 / 0,135 / 0,099 | 0,94 / 0,95 / 0,90 / 1,00 / 1,00 | 60 / 57 / 59 / 67 / 64 |
+| 14b texto | 359 / 296 / 16 / 135 / 98 | 0,228 / 0,233 / 0,375 / 0,089 / 0,112 | 0,153 / 0,099 / 0,168 / 0,108 / 0,042 | 0,95 / 0,98 / 1,00 / 1,00 / 1,00 | 59 / 57 / 58 / 63 / 61 |
+
+1. **No hay selección adversa general.** El 7b está prácticamente en el azar
+   (|exceso| ≤ 0,06, signos mezclados) y en `C5` cita la evidencia contraria
+   **más** de lo que le tocaría (7b numérico −0,042 [−0,068; −0,008]).
+2. **El 14b sí tiene sesgo de confirmación, pero donde acierta.** Sus excesos
+   significativos son de `C0`/`C1` (+0,083 y +0,074 en numérico; +0,075 y
+   +0,134 en textual), que es donde su accuracy es 0,915–0,928. No es el
+   mecanismo del fallo: el fallo llega en `C4`/`C5`, y allí el exceso es
+   **negativo** en numérico (−0,056 y −0,079) o nulo en textual (−0,019).
+3. **Con la EDA destruida el modelo cita en contra.** El signo negativo significa
+   que omite la contraria **menos** que el azar: lee las features que sostienen
+   la clase que *no* elige. Es exactamente lo que describe H5 (afirmaciones
+   verdaderas que contradicen la conclusión) y descarta que el fallo sea ocultar
+   evidencia.
+4. **No hay sesgo de saliencia.** El percentil medio de |z| citado va de 52 a 67
+   (100 = siempre el valor más extremo, 50 = azar): el modelo cita lo típico, no
+   lo llamativo. La tasa de confirmación (citó alguna evidencia a favor cuando
+   la había) es 0,83–1,00.
+5. **Lectura conjunta**: el eje de relevancia mide *qué* afirma el modelo y el
+   de selección *qué omite*. Ninguno de los dos explica la caída de `C5`: la
+   evidencia está, se cita, y aun así se concluye en contra. H5 sigue siendo una
+   **cota inferior** de la justificación, y el hueco que queda es la
+   **suficiencia** (`docs/claims_h5.md` §5.5), que exige la contraprueba con las
+   features citadas.
 
 ### 5.10 Deriva de la decisión — dónde se mueve el modelo y por qué
 

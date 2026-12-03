@@ -17,7 +17,16 @@ condición:
   ``docs/h5_relevancia.md``): ¿el claim favorece la clase predicha? Tasa de
   coherencia con IC por sujeto, desglose por lado de la decisión y
   ``against_supported_share``; incluye la comprobación **P0** (medianas de ``z``
-  por clase en ``C0``).
+  por clase en ``C0``). ``--coherence-set {primary,compact,sensitivity}``
+  elige la tabla de firma.
+- **Selección de evidencia** (H5, **exploratorio**): ¿omite el modelo la
+  evidencia que contradice su decisión más de lo que lo haría una citación al
+  azar? Bloque ``coherence.selection`` por condición: ``omission_rate``,
+  ``omission_rate_random`` (probabilidad ``C(n−c,k)/C(n,k)``) y
+  ``omission_excess_over_random`` con IC bootstrap por sujeto en
+  ``bootstrap.lo_excess``/``hi_excess``, más ``confirmation_rate``,
+  ``percentile_abs_z_mean`` e ``insufficient``. No tiene bandera propia: usa
+  siempre la firma primaria. Ver ``sources/phase3/selection.py``.
 - **Certeza lingüística** (H2b): hedges, boosters e índice por 100 palabras.
 - **Resolubilidad** con la referencia features-only sobre las mismas ventanas y
   features que vio el LLM (H1) y AUROC de confianza (H2a).
@@ -59,6 +68,7 @@ from sources.phase2.binary_variants import (  # noqa: E402
 from sources.phase3.binary_hierarchy import provenance
 from sources.phase3.certainty import linguistic_certainty
 from sources.phase3.claims import (
+    DIRECTION_LOW,
     MIN_CLAIMS_FOR_RATE,
     parse_prompt_features,
     response_coherence,
@@ -80,6 +90,11 @@ from sources.phase3.records import (
     evaluate_records,
 )
 from sources.phase3.recovery import apply_recovery
+from sources.phase3.selection import (
+    response_selection,
+    selection_metric_rows,
+    summarize_selection,
+)
 from sources.phase3.signatures import (
     FEATURE_SETS,
     NON_STRESS,
@@ -252,13 +267,16 @@ def _claims_and_certainty(
     certainties_abstain: list[dict[str, Any]] = []
     coherence_pairs: list[dict[str, Any]] = []
     coherence_responses: list[dict[str, Any]] = []
+    selection_responses: list[dict[str, Any]] = []
     allowed = feature_set(coherence_set)
     n_claims = 0
     for record in records:
         claims = record.get("claims") or []
         n_claims += len(claims)
+        prompt = record.get("prompt", "") or ""
+        parsed = parse_prompt_features(prompt)
         if claims:
-            claim_verdicts = verify_claims(claims, record.get("prompt", ""))
+            claim_verdicts = verify_claims(claims, prompt)
             verdicts.extend(claim_verdicts)
             block = response_coherence(
                 claims,
@@ -269,6 +287,18 @@ def _claims_and_certainty(
             )
             coherence_pairs.extend(block["pairs"])
             coherence_responses.append(block)
+        # Selección (H5): ¿cita la evidencia contraria que la ventana tiene?
+        # Se evalúa aunque no haya claims: no citar nada es una omisión, no un
+        # hueco. Solo las ventanas con decisión entran en el denominador.
+        selection_responses.append(
+            response_selection(
+                claims,
+                parsed,
+                record.get("decision"),
+                features=allowed,
+                subject=str(record.get("subject") or ""),
+            )
+        )
         certainty = linguistic_certainty(record.get("reasoning", "") or "")
         if certainty["n_words"] > 0:
             certainties.append(certainty)
@@ -295,6 +325,12 @@ def _claims_and_certainty(
         coherence_block["by_side"][side]["bootstrap"] = _coherence_bootstrap_ci(
             coherence_pairs, side=side
         )
+    # Eje de selección: definición fijada antes de medir (docs/h5_relevancia.md
+    # §12) sobre un corpus que ya estaba generado, así que es **exploratorio**.
+    selection_block = summarize_selection(selection_responses)
+    selection_block["bootstrap"] = _selection_bootstrap_ci(selection_responses)
+    selection_block["min_abs_z"] = DIRECTION_LOW
+    coherence_block["selection"] = selection_block
     return claims_block, certainty_block, coherence_block
 
 
@@ -405,6 +441,57 @@ def _coherence_bootstrap_ci(
         "lo": float(np.percentile(samples, 2.5)),
         "hi": float(np.percentile(samples, 97.5)),
         "n": len(samples),
+    }
+
+
+def _selection_bootstrap_ci(
+    responses: list[dict[str, Any]],
+    *,
+    n_boot: int = 2000,
+    seed: int = 0,
+) -> dict[str, float]:
+    """IC 95 % de la tasa de omisión (bootstrap agrupado por sujeto).
+
+    El denominador es «ventanas con evidencia contraria disponible», y la
+    unidad de remuestreo es el **sujeto**: las ventanas de un mismo registro
+    comparten electrodos y fisiología.
+    """
+    groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in selection_metric_rows(responses):
+        groups[str(row.get("subject") or "")].append(row)
+    subjects = [subject for subject in sorted(groups) if groups[subject]]
+    if not subjects:
+        return {"lo": float("nan"), "hi": float("nan"), "n": 0}
+
+    rng = random.Random(seed)
+    samples: list[float] = []
+    excesses: list[float] = []
+    for _ in range(max(int(n_boot), 0)):
+        chosen = [subjects[rng.randrange(len(subjects))] for _ in subjects]
+        pool = [row for subject in chosen for row in groups[subject]]
+        if not pool:
+            continue
+        value = sum(1 for row in pool if row.get("omitted")) / len(pool)
+        expected = sum(float(row["random"]) for row in pool) / len(pool)
+        if not np.isnan(value):
+            samples.append(value)
+        if not np.isnan(value) and not np.isnan(expected):
+            excesses.append(value - expected)
+    if not samples:
+        return {"lo": float("nan"), "hi": float("nan"), "n": 0}
+    return {
+        "lo": float(np.percentile(samples, 2.5)),
+        "hi": float(np.percentile(samples, 97.5)),
+        "n": len(samples),
+        # IC del **exceso** sobre el azar: es la cifra que se interpreta, porque
+        # la tasa de omisión depende del tamaño del conjunto citado.
+        "lo_excess": (
+            float(np.percentile(excesses, 2.5)) if excesses else float("nan")
+        ),
+        "hi_excess": (
+            float(np.percentile(excesses, 97.5)) if excesses else float("nan")
+        ),
+        "n_excess": len(excesses),
     }
 
 
@@ -819,6 +906,20 @@ def main(argv: list[str] | None = None) -> None:
             "preregistration": "docs/h5_relevancia.md",
             "signature": signature_table(feature_set(args.coherence_set)),
             "excluded": excluded_table(),
+            "selection": {
+                "definition": (
+                    "evidencia contraria disponible = feature con firma y "
+                    "|z| >= min_abs_z cuyo signo apunta al lado opuesto a la "
+                    "decisión; omisión = no citarla en ningún claim"
+                ),
+                "min_abs_z": DIRECTION_LOW,
+                "random_control": (
+                    "P(omitir toda la contraria) citando k de n al azar, "
+                    "C(n-c,k)/C(n,k)"
+                ),
+                "status": "exploratorio (definición fijada antes de medir; "
+                          "el corpus es anterior)",
+            },
         },
         "conditions": {},
     }
@@ -977,6 +1078,46 @@ def main(argv: list[str] | None = None) -> None:
                 f"{condition:16s} {side:12s} {block['n_pairs']:6d} {rate} "
                 f"{ci_text:>15s} {block['against_supported_share']:8.3f}"
             )
+
+    print(
+        "\n=== Selección: ¿cita la evidencia contraria que la ventana tiene? "
+        "(H5 · selección) ==="
+    )
+    print(
+        f"Se considera evidencia una feature con |z| ≥ {DIRECTION_LOW:.2f} contra el "
+        f"lado de la decisión | azar = citar k de n al azar (mismo tamaño)"
+    )
+    print(
+        f"{'condición':16s} {'decid':>6s} {'c/contra':>8s} {'omite':>6s} {'tasa':>6s} "
+        f"{'IC95%':>15s} {'azar':>6s} {'exceso':>7s} {'cita':>6s} {'pct|z|':>7s}"
+    )
+    for condition in conditions:
+        entry = report["conditions"][condition]
+        selection = ((entry or {}).get("coherence") or {}).get("selection") or {}
+        if not selection.get("n_applicable"):
+            print(f"{condition:16s} (sin decisiones)")
+            continue
+        ci = selection.get("bootstrap") or {}
+        ci_text = (
+            f"[{ci['lo']:.3f}; {ci['hi']:.3f}]"
+            if ci.get("n")
+            else "      —       "
+        )
+        rate = "  —  " if selection.get("insufficient") else f"{selection['omission_rate']:6.3f}"
+        print(
+            f"{condition:16s} {selection['n_applicable']:6d} "
+            f"{selection['n_contrary_available']:8d} {selection['n_omitted']:6d} "
+            f"{rate} {ci_text:>15s} "
+            f"{selection['omission_rate_random']:6.3f} "
+            f"{selection['omission_excess_over_random']:+7.3f} "
+            f"{selection['citation_rate_any_signature']:6.3f} "
+            f"{selection['percentile_abs_z_mean']:7.1f}"
+        )
+    print(
+        "azar = P(omitir toda la evidencia contraria) citando k features de las n "
+        "disponibles al azar; exceso > 0 indica selección adversa, < 0 selección "
+        "favorable. cita = ventanas con contra que citan alguna feature con firma."
+    )
 
     check = report.get("signature_check") or {}
     if check.get("features"):

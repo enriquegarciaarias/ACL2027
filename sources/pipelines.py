@@ -37,6 +37,7 @@ EXPERIMENTS: tuple[str, ...] = (
     "physionet",
     "kemocon",
     "dreamt",
+    "sufficiency",
 )
 DEFAULT_EXPERIMENT = "controls"
 
@@ -221,6 +222,22 @@ def build_generate_argv(
             argv.append("--force")
         if getattr(args, "allow_engine_change", False):
             argv.append("--allow-engine-change")
+    elif experiment == "sufficiency":
+        # Contraprueba de H5 (docs/h5_suficiencia.md §10): el runner tiene
+        # fases y la fase la fija el verbo del CLI. El brazo se infiere del
+        # modelo, así que los comandos del preregistro §11 no lo pasan.
+        argv.insert(0, "generate")
+        argv.insert(0, "--phase")
+        _append_flag(argv, "--conditions", getattr(args, "conditions", None))
+        _append_flag(argv, "--subjects", getattr(args, "subjects", None))
+        _append_flag(argv, "--temperature", getattr(args, "temperature", None))
+        _append_flag(argv, "--max-windows", getattr(args, "max_windows", None))
+        if getattr(args, "think", False):
+            argv.append("--think")
+        if getattr(args, "allowDev", False):
+            argv.append("--allow-dev")
+        if getattr(args, "allow_engine_change", False):
+            argv.append("--allow-engine-change")
     return argv
 
 
@@ -231,6 +248,7 @@ def _script_for_generate(experiment: str) -> str | None:
         "physionet": "run_p3_physionet",
         "kemocon": "run_p3_kemocon",
         "dreamt": "run_p4_dreamt",
+        "sufficiency": "run_h5_sufficiency",
     }.get(experiment)
 
 
@@ -374,6 +392,19 @@ def build_evaluate_argv(experiment: str, args: Any) -> list[str]:
             argv.append("--reference")
         if getattr(args, "recovery", False):
             argv.append("--recovery")
+    elif experiment == "sufficiency":
+        # Una pasada por ventana (preregistro §7): las repeticiones son otra
+        # campaña y aquí inflarían el denominador con ventanas repetidas.
+        if int(getattr(args, "repetitions", None) or 1) > 1:
+            raise SystemExit(
+                "[EVALUATE] La contraprueba de H5 no admite --repetitions: es "
+                "de una pasada por ventana (docs/h5_suficiencia.md §7)."
+            )
+        argv.extend(["--phase", "evaluate"])
+        _append_flag(argv, "--conditions", getattr(args, "conditions", None))
+        _append_flag(argv, "--subjects", getattr(args, "subjects", None))
+        _append_flag(argv, "--temperature", getattr(args, "temperature", None))
+        _append_flag(argv, "--output-dir", output)
     return argv
 
 
@@ -385,6 +416,7 @@ def _script_for_evaluate(experiment: str) -> str:
         "physionet": "analyze_p3_physionet",
         "kemocon": "run_p3_kemocon",
         "dreamt": "run_p4_dreamt",
+        "sufficiency": "run_h5_sufficiency",
     }[experiment]
 
 
@@ -574,6 +606,36 @@ def _estimate_calls(experiment: str, subjects: Sequence[str], args: Any) -> int 
         return total_windows * (n_conditions or DEGRADATION_CONDITIONS) * n_reps
     if experiment == "centering":
         return total_windows * (n_conditions or 1)
+    if experiment == "sufficiency":
+        # Dos ramas que llaman al modelo (cited + random) por ventana y
+        # condición; la rama full se reutiliza del corpus publicado. El número
+        # de ventanas elegibles no son todas las de INGEST: se excluyen las de
+        # `meditation` (fuera de la variante) y las que no tienen respuesta
+        # publicada usable, que son exactamente las que definen subconjunto.
+        try:
+            module = _load_script("run_h5_sufficiency")
+            model = str(
+                getattr(args, "model", None)
+                or ((processControl.defaults or {}).get("llm", {}) or {}).get(
+                    "primary_model"
+                )
+                or ""
+            )
+            _, resolved_model, resolved_conditions = module.resolve_arm(
+                getattr(args, "arm", None), model, getattr(args, "conditions", None)
+            )
+            published = module.load_published(
+                resolved_model,
+                resolved_conditions,
+                subjects,
+                module.load_labels(),
+            )
+            eligible = sum(
+                1 for record in published if record.get("status") == "valid_response"
+            )
+            return module.estimate_calls(eligible, 1)
+        except Exception:  # noqa: BLE001 - plan best-effort
+            return total_windows * (n_conditions or 3) * 2
     if experiment == "physionet":
         per_class = int(getattr(args, "per_class", None) or 150)
         n_records = 4 * per_class
@@ -649,7 +711,7 @@ def _paths_info(experiment: str, args: Any) -> dict[str, Any]:
             "(cp config_example.json config.json)"
         )
 
-    if experiment in ("controls", "degradation", "centering"):
+    if experiment in ("controls", "degradation", "centering", "sufficiency"):
         dataset = str(getattr(args, "subject", None) or "default")
         dataset_dir = Path(env.get("input") or "", dataset)
         info["dataset_dir"] = str(dataset_dir)

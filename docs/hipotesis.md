@@ -133,7 +133,7 @@ Establecer la tarea y realizar un piloto que estime variabilidad, defina la reso
 Aplicar el diseño experimental principal para estimar los efectos cuantitativos y discursivos sobre las variables centrales en cada condición, siguiendo el análisis estadístico preespecificado (H1, H2a, H2b, H4).
 
 ### OE5. Construir y validar los instrumentos de medida
-Desarrollar el verificador programático de afirmaciones y la métrica de certeza lingüística, validándolos empíricamente mediante anotación humana sobre un subconjunto de control (H2b, H5).
+Desarrollar el validador de afirmaciones y la métrica de certeza lingüística, validándolos empíricamente mediante anotación humana sobre un subconjunto de control (H2b, H5).
 
 ### OE6. Analizar el efecto de la representación y del modelo
 Comparar sistemáticamente las representaciones de entrada dentro de cada familia de modelos mediante contrastes preespecificados, documentando los factores de confusión (H3).

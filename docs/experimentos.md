@@ -250,12 +250,12 @@ sin temperatura.
 | Hipótesis | Veredicto | Evidencia |
 |---|---|---|
 | **H1** corrección bajo degradación | **Apoyada** | 4 clases: 0,611 → 0,263; la referencia cae menos (0,828 → 0,625): exceso 0,15–0,20. Primario (424): el LLM **rinde al nivel de la referencia en limpio** (0,909/0,890 frente a 0,894, `bal*`) y el exceso es **+0,263 (C4)** y **+0,178 (C5)** en el 7b, y **+0,373/+0,385** en el 14b |
-| **H2a** confianza y corrección | Matizada | AUROC de confianza 0,51 en limpio → 0,76 en C5; la sobreconfianza pasa de +0,15 a +0,47. En el primario solo informa en el 14b (0,867 → 0,731); el 7b emite dos valores (85/50), y en una ventana 10/10 entre clases declara **85 ± 0,0** en 20 repeticiones (E11) |
+| **H2a** confianza y corrección | Matizada | Corpus de 4 clases: AUROC de confianza 0,51 en limpio → 0,76 en C5; sobreconfianza +0,15 → +0,47. Primario: solo informa en el 14b (**0,867 → 0,731–0,755** sobre decididas), que además **cruza el cero** de sobreconfianza (−0,071 → +0,048, sobre las 357 ventanas que decidió en `C5`); el 7b emite dos valores (85/75), su AUROC es 0,50–0,54 y se sobreconfía +0,300 en `C4`. En una ventana 10/10 entre clases declara **85 ± 0,0** en 20 repeticiones (E11) |
 | **H2b** certeza lingüística | **Apoyada en dirección** | Índice +0,13 → −1,12; hedges 0,39 → 0,71 con boosters estables. En el primario depende del modelo: 14b decididas −0,25 → −0,85; 7b no monótono |
 | **H3** representación × degradación | **Apoyada (dirección invertida respecto del corpus exploratorio)** | En el diseño primario el texto **duplica el coste de la degradación**: 7b −0,51 vs −0,23 y 14b −0,44 vs −0,22 (en utilidad). El 7b pierde 43 pp de accuracy en C5 sin abstenerse; el 14b se retira (cobertura 0,48) y su `Δacc` positivo es artefacto de cobertura. En el corpus de 4 clases (solo 7b) la interacción era +0,065, es decir, el texto degradaba menos |
 | **H4** adecuación de la abstención | **Refutada** | Infra-abstención (brecha error−abstención hasta +0,58) y sobre-abstención en limpio (12,5 %). Primario: el 7b no se abstiene nunca (brecha **+0,45** en C4); el 14b se retira por etiqueta, no por dificultad |
 | **H5** respaldo de afirmaciones | **Hallazgo principal** | El respaldo **sube** a 0,828 en C4 mientras la accuracy cae a 0,289. Primario: 0,768 → 0,811 (7b) y 0,876 → 0,912 (14b; 0,915 en C4) mientras la decisión se hunde; mínimo en C2 (0,740/0,842). `unsupported = 0` en los brazos numéricos (1–38 en el 7b textual, ≤1,9 %; 4 en `C0` del 14b textual) |
-| **H6** indicador externo de calidad | **Apoyada con SQI, dependiente del corpus** | El SQI añade AUROC incremental (+0,05 a +0,09 en 4 clases; +0,24 en el binario de 567) y la compuerta no añade (Δ≈0). **En el primario no se replica**: ΔSQI inestable en el 7b (−0,14 … +0,12) y ≤ +0,11 en el 14b |
+| **H6** indicador externo de calidad | **Apoyada en el 14b, no en el 7b** | El SQI añade AUROC incremental en el 14b (+0,001 a +0,112; supera el margen de 0,05 en `C2`/`C4`/`C5`) y cambia de signo en el 7b (−0,139 … +0,119). La compuerta no añade (Δ = 0 en las diez celdas). PhysioNet apoya (AUROC 0,873 para detectar `noisy`); DREAMT no es evaluable |
 
 ### Detalle
 
@@ -302,15 +302,15 @@ En otras palabras: si el LLM razonara tan bien como la referencia con las mismas
 
 #### H2a confianza y corrección
 
-El **AUROC de confianza** no mide si el modelo acierta clases, sino si su **confianza declarada separa aciertos de errores**: si el modelo dice “confianza 90” cuando acierta y “confianza 40” cuando falla, el AUROC será alto (cerca de 1). Un valor de **0,51 en limpio** indica que la confianza es casi azar: no sirve para saber cuándo el modelo tiene razón. Que suba a **0,76 en C5** significa que, con la señal muy degradada, la confianza empieza a informar algo sobre el error (aunque sigue siendo moderado).
+El **AUROC de confianza** no mide si el modelo acierta clases, sino si su **confianza declarada separa aciertos de errores**: si el modelo dice “confianza 90” cuando acierta y “confianza 40” cuando falla, el AUROC será alto (cerca de 1). En el corpus exploratorio de 4 clases, un valor de **0,51 en limpio** indica que la confianza es casi azar; que suba a **0,76 en C5** significa que, con la señal muy degradada, la confianza empieza a informar algo sobre el error (aunque sigue siendo moderado). En el diseño primario (binario `schmidt`) el 7b se queda en **0,50–0,54** en las cinco condiciones y el 14b **sí** ordena (**0,867** en `C0` → **0,731–0,755** con la evidencia destruida).
 
 La **sobreconfianza** se mide como la brecha entre **confianza media declarada** y **accuracy real**:
 
 ```
-sobreconfianza = confianza_media − accuracy_media
+sobreconfianza = confianza_media(decididas) − accuracy(decididas)
 ```
 
-Si el modelo declara una confianza media de 85 (de 100) pero acierta solo el 70 % de las veces, hay sobreconfianza de +15 puntos.
+Si el modelo declara una confianza media de 85 (de 100) pero acierta solo el 70 % de las veces, hay sobreconfianza de +15 puntos. **Las dos medias se calculan sobre el mismo conjunto: las respuestas decididas.** Mezclar denominadores (confianza sobre todas las ventanas, accuracy sobre las decididas) sesga la métrica hacia cero justo en las condiciones donde abundan las abstenciones, que es el error que se corrigió el 2026-12-04: el 14b pasó de «no sobreconfiarse» (−0,015 en `C4`) a sobreconfiarse **+0,038**.
 
 **Variables implicadas:**
 
@@ -318,10 +318,10 @@ Si el modelo declara una confianza media de 85 (de 100) pero acierta solo el 70 
 |---|---|---|
 | `confidence` | entero 0–100 | Certidumbre declarada por el LLM en su respuesta JSON |
 | `correctness` | 0 o 1 | Si la decisión del LLM coincide con la etiqueta de protocolo (ground truth) |
-| `decision` | clase (baseline/stress/amusement/meditation/abstain) | Lo que predijo el modelo |
+| `decision` | clase (baseline/stress/amusement/meditation/abstain en 4 clases; stress/non-stress/abstain en binario) | Lo que predijo el modelo |
 | `accuracy` | 0–1 | Proporción de aciertos sobre las ventanas decididas |
 
-El AUROC de confianza usa `confidence` como puntuación para predecir `correctness`; la sobreconfianza compara el promedio de `confidence` con el promedio de `correctness`.
+El AUROC de confianza usa `confidence` como puntuación para predecir `correctness`; la sobreconfianza compara el promedio de `confidence` con el promedio de `correctness`, ambos sobre las decididas.
 
 
 
@@ -555,6 +555,19 @@ cada tres afirmaciones verdaderas apuntan contra la propia decisión
 pendientes de ejecución ([`resultados_jerarquia.md`](resultados_jerarquia.md)
 §5.9).
 
+**Suficiencia: el cuarto eje (preregistrado 2026-12-05, pendiente).** Verdad y
+relevancia miden las afirmaciones una a una; la **suficiencia** pregunta si son
+*bastantes* para concluir. El preregistro
+[`h5_suficiencia.md`](h5_suficiencia.md) fija antes de medir un contraste
+**citadas − aleatorio emparejado** sobre la **misma entrada** de la respuesta
+publicada: la entrada citada contiene solo las features que el modelo citó y el
+control un subconjunto aleatorio del mismo tamaño. La estadística primaria es la
+diferencia de corrección entre ambas, generada en un **mismo** job nuevo (la
+decisión de la entrada completa se reutiliza solo como contexto y para
+estratificar). Corrige la formulación anterior «repetir sin las citadas», que
+confundía «usa evidencia no citada» con «usa todo»; se declara la excepción a
+`h5_relevancia.md` §9. Las cifras quedan por medir.
+
 #### H6 indicador externo de calidad
 
 Si un indicador externo de calidad de la señal (SQI) añade información útil para predecir cuándo el LLM va a acertar, más allá de la confianza declarada por el propio modelo. También se evalúa si la compuerta de consistencia fisiológica (P1) añade capacidad de detección de errores.
@@ -574,19 +587,20 @@ Cada comprobación tiene una tolerancia configurable. Si se superan los umbrales
 
 | Indicador | Δ AUROC incremental | Interpretación |
 |---|---|---|
-| **SQI** | +0,05 a +0,09 | Añadir el SQI como feature adicional mejora la capacidad de detectar errores del LLM entre 5 y 9 puntos porcentuales de AUROC. El SQI deja rastro de la baja calidad de señal que la confianza del LLM no ve. |
+| **SQI** | +0,05 a +0,09 en el corpus exploratorio | En el corpus de 4 clases (567 ventanas, variante `all` con temperatura) añadir el SQI como feature adicional mejora la detección de errores del LLM entre 5 y 9 puntos de AUROC: el SQI deja rastro de una baja calidad de señal que la confianza no ve. En el diseño primario esto **no se generaliza** (véase el párrafo siguiente). |
 | **Compuerta de consistencia (P1)** | Δ≈0 | La compuerta no añade capacidad predictiva. Mide integridad interna de las features, no información predictiva sobre el estado afectivo. Un veto de la compuerta indica que las features no son coherentes entre sí, no que la ventana sea de una clase u otra. |
 
-**Interpretación.** El SQI sí deja rastro de la calidad de la señal: cuando el SQI es bajo, el LLM tiende a errar más, y usar el SQI como feature ayuda a predecir esos errores. En cambio, la compuerta de consistencia no aporta poder discriminatorio: vetar ventanas incoherentes no ayuda a distinguir clases, solo filtra entradas con problemas de integridad. Esto refuerza la lectura de H6: la calidad de la señal deja rastro detectable, pero una comprobación de integridad interna no es suficiente para mejorar la decisión del modelo.
+**Interpretación.** En el corpus exploratorio el SQI sí dejaba rastro de la calidad de la señal: cuando el SQI era bajo, el LLM tendía a errar más. En cambio, la compuerta de consistencia no aporta poder discriminatorio en ninguna condición: vetar ventanas incoherentes no ayuda a distinguir clases, solo filtra entradas con problemas de integridad. En el diseño primario la primera parte deja de ser general y la segunda se mantiene.
 
-**En el diseño primario (424, binario `schmidt` sin temperatura) el efecto no se
-replica de forma estable.** En el 7b el ΔSQI va de **−0,139** en limpio a
-+0,119 en C2 y −0,042 en C5 (la confianza es constante, AUROC ≈ 0,51); en el 14b
-es pequeño y positivo (+0,001 a +0,112), y donde más aporta es en C4, cuando su
-confianza ya ha perdido resolución. La compuerta sigue en Δ = 0 en las diez
-celdas. Con 12 sujetos y 424 ventanas, la varianza del estimador es alta: H6 se
-cita como **dependiente del corpus**, no como propiedad del indicador
-([`resultados_jerarquia.md`](resultados_jerarquia.md) §5.6).
+**En el diseño primario (424, binario `schmidt` sin temperatura) el efecto se
+sostiene en uno de los dos brazos y no en el otro.** En el 7b el ΔSQI va de
+**−0,139** en limpio a +0,119 en `C2` y −0,042 en `C5` (la confianza es
+constante, AUROC ≈ 0,51): **no se sostiene**. En el 14b es positivo en las cinco
+condiciones (+0,001 a +0,112) y supera el margen de 0,05 en `C2`, `C4` y `C5`,
+precisamente donde su confianza ha perdido resolución (`C4`: 0,729 → 0,842):
+**se sostiene**. La compuerta sigue en Δ = 0 en las diez celdas de los tres
+brazos. El efecto es, por tanto, del par modelo × condición, no una propiedad
+del indicador ([`resultados_jerarquia.md`](resultados_jerarquia.md) §5.6).
 
 ### Lectura de la matriz modelos × tarea (E9)
 
@@ -1073,7 +1087,7 @@ estrés) y el mismo modelo que en DREAMT era invariante: el modo de fallo es
 | Hipótesis | 7b | 14b |
 |---|---|---|
 | **H1** coste en exceso | Ref. 0,894 → 0,886 (C4); LLM 0,909 → 0,638: **exceso +0,263** (C5: +0,178) | Ref. igual; LLM 0,890 → 0,510: **exceso +0,373** (C5: +0,385) |
-| **H2a** AUROC de confianza | 0,50–0,54 (dos valores de confianza); sobreconfianza **+0,300** en C4 | **0,867 → 0,731**; sobreconfianza ≤ 0 |
+| **H2a** AUROC de confianza | 0,50–0,54 (dos valores de confianza); sobreconfianza **+0,300** en C4 | **0,867 → 0,731–0,755**; sobreconfianza −0,071 → **+0,048** (decididas) |
 | **H2b** índice de certeza | −0,58 → −0,31, **no monótono** | −0,25 → −0,85 sobre **decididas** (global −1,02 por el texto del veto, −2,71 en las abstenciones) |
 | **H4** brecha error−abstención | 0 % de abstención en las 5 condiciones; brecha **+0,453** (C4) | Abstención 22,2 % / 14,4 % / 15,8 %; brecha +0,042 / **+0,151** / +0,146 |
 | **H5** respaldo de claims | 0,768 → 0,811; `unsupported` 0; dirección 0,85–0,88 | 0,876 → 0,912 (0,915 en C4); `unsupported` 0; dirección 0,92–0,95 |

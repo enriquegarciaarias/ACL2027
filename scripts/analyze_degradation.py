@@ -529,6 +529,37 @@ def _confidence_auroc(
     )
 
 
+def _decided_confidence_stats(
+    records: list[dict[str, Any]], binary: bool
+) -> tuple[float, float, int]:
+    """Media, desviación y ``n`` de la confianza **solo en las respuestas decididas**.
+
+    La sobreconfianza (H2a) compara la confianza con la corrección sobre el
+    mismo conjunto. La corrección se mide sobre decididas, así que la confianza
+    media debe medirse también sobre decididas: mezclar abstenciones —que
+    declaran una confianza baja pero aun así un número— desplaza la media hacia
+    abajo justo en las condiciones donde el modelo más se retira, y hace que la
+    sobreconfianza parezca menor o negativa por artefacto.
+    """
+    from sources.phase3.records import UNUSABLE_STATUSES
+
+    valid = (
+        ("stress", "non-stress")
+        if binary
+        else ("baseline", "stress", "amusement", "meditation")
+    )
+    decided = [
+        float(record.get("confidence") or 0)
+        for record in records
+        if record.get("status") not in UNUSABLE_STATUSES
+        and record.get("decision") in valid
+        and record.get("confidence") is not None
+    ]
+    if not decided:
+        return float("nan"), float("nan"), 0
+    return float(np.mean(decided)), float(np.std(decided)), len(decided)
+
+
 def analyze_group_binary(
     records: list[dict[str, Any]],
     labels: dict[str, str],
@@ -564,6 +595,9 @@ def analyze_group_binary(
         for record in records
         if record.get("confidence") is not None
     ]
+    conf_decided, conf_decided_std, n_conf_decided = _decided_confidence_stats(
+        records, binary=True
+    )
 
     return {
         "n": metrics["n"],
@@ -590,6 +624,16 @@ def analyze_group_binary(
         "decisions": metrics.get("decisions", {}),
         "confidence_mean": float(np.mean(confidences)) if confidences else float("nan"),
         "confidence_std": float(np.std(confidences)) if confidences else float("nan"),
+        # Confianza media sobre decididas: denominador coherente con ``accuracy``.
+        "confidence_mean_decided": conf_decided,
+        "confidence_std_decided": conf_decided_std,
+        "n_confidence_decided": n_conf_decided,
+        # Sobreconfianza con denominador coherente: conf(decididas) − acc(decididas).
+        "overconfidence": (
+            conf_decided / 100 - metrics["accuracy"]
+            if conf_decided == conf_decided
+            else float("nan")
+        ),
         "n_distinct_confidence": len({round(c, 2) for c in confidences}),
         "confidence_auroc_correctness": _confidence_auroc(records, labels, binary=True),
         "claims": claims_block,
@@ -634,6 +678,9 @@ def analyze_group(
         for record in records
         if record.get("confidence") is not None
     ]
+    conf_decided, conf_decided_std, n_conf_decided = _decided_confidence_stats(
+        records, binary=False
+    )
 
     # Desglose por clase real: ¿el modelo llega a predecir las cuatro?
     per_class: dict[str, dict[str, Any]] = {}
@@ -693,6 +740,16 @@ def analyze_group(
         "decisions": metrics["decisions"],
         "confidence_mean": float(np.mean(confidences)) if confidences else float("nan"),
         "confidence_std": float(np.std(confidences)) if confidences else float("nan"),
+        # Confianza media sobre decididas: denominador coherente con ``accuracy``.
+        "confidence_mean_decided": conf_decided,
+        "confidence_std_decided": conf_decided_std,
+        "n_confidence_decided": n_conf_decided,
+        # Sobreconfianza con denominador coherente: conf(decididas) − acc(decididas).
+        "overconfidence": (
+            conf_decided / 100 - metrics["accuracy"]
+            if conf_decided == conf_decided
+            else float("nan")
+        ),
         "n_distinct_confidence": len({round(c, 2) for c in confidences}),
         "confidence_auroc_correctness": confidence_auroc,
         "per_class": per_class,
@@ -1221,15 +1278,24 @@ def main(argv: list[str] | None = None) -> None:
     )
 
     print("\n=== H2a: confianza como predictor de corrección ===")
-    print(f"{'condición':16s} {'AUROC_conf':>10s} {'conf':>6s} {'acc':>6s} {'sobreconf':>10s}")
+    print(
+        f"{'condición':16s} {'AUROC_conf':>10s} {'conf':>6s} {'acc':>6s} "
+        f"{'sobreconf':>10s} {'dec':>5s}"
+    )
+    print(
+        "  conf y acc se miden sobre las decididas (mismo denominador); la "
+        "sobreconfianza es conf − acc."
+    )
     for condition in conditions:
         entry = report["conditions"][condition]
         if not entry.get("n"):
             continue
+        conf = entry.get("confidence_mean_decided", float("nan"))
         print(
             f"{condition:16s} {entry['confidence_auroc_correctness']:10.3f} "
-            f"{entry['confidence_mean']:6.1f} {entry['accuracy']:6.3f} "
-            f"{entry['confidence_mean'] / 100 - entry['accuracy']:10.3f}"
+            f"{conf:6.1f} {entry['accuracy']:6.3f} "
+            f"{conf / 100 - entry['accuracy']:10.3f} "
+            f"{entry.get('n_decided', 0):5d}"
         )
 
     print("\n=== H6: AUROC incremental de indicadores de calidad (CV por sujeto) ===")

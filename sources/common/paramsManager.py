@@ -123,11 +123,12 @@ def manageArgs():
         default=None,
         choices=[
             'controls', 'degradation', 'centering', 'physionet', 'kemocon',
-            'dreamt',
+            'dreamt', 'sufficiency',
         ],
         help="Experimento para GENERATE/EVALUATE: controls (C0 + controles "
              "negativos), degradation (C0–C5), centering (E12), physionet, "
-             "kemocon o dreamt (estadios de sueño). Por defecto: controls.",
+             "kemocon, dreamt (estadios de sueño) o sufficiency (contraprueba "
+             "de H5). Por defecto: controls.",
     )
     parser.add_argument(
         '--compare-models',

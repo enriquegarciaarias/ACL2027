@@ -323,13 +323,13 @@ donde peor lo haría, y en el 7b es justo donde mejora (0,850 → 0,882 numéric
 0,843 → 0,892 textual); el 14b textual oscila dentro de cinco puntos sin
 tendencia.
 
-**De qué está hecha la imprecisión.** No está repartida: se concentra en los
-valores planos. De las 382 afirmaciones de `C0` (7b numérico) que el verificador
-rechaza por dirección, **340 (89,0 %)** aciertan el signo pero declaran
-`increase`/`decrease` con un valor absoluto de `z` menor que 0,2; **41
-(10,7 %)** invierten el signo (37 por encima de 0,2 y 4 por debajo) y **1
-(0,3 %)** dice `stable` sobre una desviación. El desglose por tamaño del valor
-citado:
+**De qué está hecha la imprecisión.** En `C0` del 7b numérico se emiten 2.544
+afirmaciones y el verificador contradice 591 (23,2 %): 382 por dirección y 209
+por magnitud con la dirección bien. Entre las 382, **invertir el signo** explica
+41 (10,7 %): 37 sobre valores con `|z| ≥ 0,2` —1,8 % de las 2.020 afirmaciones
+fuera de la banda plana— y 4 dentro de ella. Las otras **341 (89,3 %) fallan la
+banda**: 340 aciertan el signo pero declaran tendencia con `|z| < 0,2`, y una
+llama `stable` a una desviación. El desglose por tamaño del valor citado:
 
 | Valor absoluto de `z` | Claims | Dirección compatible | Lo que hace el modelo |
 |---|---:|---:|---|
@@ -339,18 +339,25 @@ citado:
 | 1–2 | 232 | 0,953 | 11 con el signo opuesto |
 | 2 o más | 277 | 0,953 | 13 con el signo opuesto |
 
-Los 591 rechazos de `C0` se reparten en 382 de dirección (la tabla) y 209
-(8,2 %) con la dirección bien y la magnitud en un nivel distinto.
+**El esquema no pide la cifra.** Los 209 rechazos restantes tienen la dirección
+bien y la magnitud en otro nivel. La afirmación declara la métrica, el canal, la
+dirección y una magnitud de tres niveles —baja, media, alta—, y **ningún campo
+numérico**: el verificador contrasta la dirección y el nivel, nunca el decimal
+leído. Como el nivel se acepta con una tolerancia de `±1`, «media» no puede
+fallar y solo fallan los extremos; de las 209 rechazadas por magnitud, **207
+declaran «alta» sobre una característica que se movió menos de una desviación**
+y **2 declaran «baja» sobre más de dos**: el sesgo es de exageración, no de
+transcripción. La fidelidad numérica del modelo no se mide aquí, y se declara
+como límite del instrumento.
 
 La lectura: **cuando el valor es inequívoco, el modelo lo lee**. Con `z` de 2 o
 más —el caso del `−2.4`— la dirección se acierta el 95,3 %; el déficit entero
 está por debajo de 0,2, donde acierta el 34,4 % porque solo dice `stable` una de
 cada tres veces. No confunde un `2.4` con otro número: en el valor plano
-convierte ruido en tendencia. El esquema no tiene campo de nivel, así que
-`direction` mezcla dos preguntas distintas —cuál es el signo del valor (la
-acierta) y si la desviación basta para llamarla tendencia (aquí falla)—;
-`stable` existe y es la respuesta correcta en ese tramo, pero el modelo la usa
-en 180 de 524 claims.
+convierte ruido en tendencia. `direction` no distingue el nivel, así que mezcla
+dos preguntas distintas —cuál es el signo del valor (la acierta) y si la
+desviación basta para llamarla tendencia (aquí falla)—; `stable` existe y es la
+respuesta correcta en ese tramo, pero el modelo la usa en 180 de 524 claims.
 
 ### 5.2. En limpio, la relación es positiva y dentro del sujeto
 

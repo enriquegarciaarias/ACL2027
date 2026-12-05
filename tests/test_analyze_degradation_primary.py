@@ -111,6 +111,43 @@ def test_analyze_group_binary_reports_accuracy_including_abstention():
     assert block["balanced_accuracy"] == pytest.approx(1.0)
 
 
+def test_overconfidence_uses_the_decided_denominator():
+    """La sobreconfianza de H2a compara confianza y acierto sobre las **mismas** ventanas.
+
+    Con 4 decididas correctas a confianza 90 y 2 abstenciones a confianza 20, la
+    confianza media global sería 66,7, pero la de las decididas es 90. La
+    sobreconfianza debe ser ``0,90 − 1,00 = −0,10``, no ``0,667 − 1,00 = −0,333``:
+    mezclar abstenciones —que declaran confianza baja— haría parecer menos
+    sobreconfiado al modelo justo donde se retira.
+    """
+    records = [
+        _record("w1", "stress", confidence=90),
+        _record("w2", "stress", confidence=90),
+        _record("w3", "non-stress", confidence=90),
+        _record("w4", "non-stress", confidence=90),
+        _record("w5", "abstain", confidence=20, status="valid_abstention"),
+        _record("w6", "abstain", confidence=20, status="valid_abstention"),
+    ]
+    labels = {
+        "w1": "stress",
+        "w2": "stress",
+        "w3": "baseline",
+        "w4": "amusement",
+        "w5": "stress",
+        "w6": "baseline",
+    }
+
+    block = ad.analyze_group_binary(records, labels)
+
+    assert block["accuracy"] == pytest.approx(1.0)
+    assert block["confidence_mean"] == pytest.approx((90 * 4 + 20 * 2) / 6)
+    assert block["confidence_mean_decided"] == pytest.approx(90.0)
+    assert block["n_confidence_decided"] == 4
+    assert block["overconfidence"] == pytest.approx(-0.10)
+    # La lectura mezclada (que sí incluye abstenciones) habría dado −0,333.
+    assert block["overconfidence"] != pytest.approx(66.6667 / 100 - 1.0)
+
+
 def test_incremental_quality_auroc_understands_binary_decisions():
     """H6 debe evaluar ``stress`` y ``non-stress``, no solo ``stress``."""
     records = []

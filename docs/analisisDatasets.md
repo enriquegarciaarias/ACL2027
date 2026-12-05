@@ -160,7 +160,7 @@ A continuación se recogen las declaraciones de relevancia del dataset WESAD tan
 | Paper | Tipo | Mención de WESAD |
 |---|---|---|
 | `scopus_293` | Survey | "A survey on large language models for medical time series." Incluye WESAD entre los datasets de series temporales médicas revisados (ECG, PPG/BVP, signos vitales, wearables). |
-| `wos_386` | Scoping review | "A scoping review of large language models in personal wellness." Menciona WESAD entre los 21 estudios revisados en bienestar personal y sueño. |
+| `wos_386` | Scoping review | "A scoping review of large language models in personal wellness." Revisión de 21 estudios sobre bienestar personal y sueño; **en su texto disponible no aparece WESAD** (entra en el corpus por similitud de tema, no por usar el dataset). |
 
 
 ## 1. Papers que usan WESAD
@@ -180,15 +180,18 @@ A continuación se recogen las declaraciones de relevancia del dataset WESAD tan
 | `scopus_111` | StressLLM: Large Language Models for Stress Prediction via Wearable Sensor Data | PMData; WESAD | Datos fisiológicos/wearables (HR, sueño, actividad, EDA, ECG, etc.) | Identificar biomarcadores óptimos para predicción de estrés con LLM y ablación de características | El tamaño del modelo no siempre correlaciona con accuracy; edad ayuda; género poco; biomarcadores óptimos varían por dataset/modelo | 14 | 0.76 | A1 |
 | `pubmed_150` | Seamless monitoring of stress levels leveraging a foundational model for time sequences | DREAMER; MAHNOB-HCI; WESAD; @HOME | ECG, BVP/PPG, HR/HRV, señales ambientales | Detección de estrés como anomalía personalizada con UniTS y explicaciones LLM | UniTS supera 12 métodos; F1 medio 0.821; en @HOME 30/32 anomalías confirmadas; robusto con wearables | 2 | 0.76 | A1 |
 | `scopus_293` | A survey on large language models for medical time series | Survey: **MIMIC-III, MIMIC-IV, eICU-CRD, HiRID, AmsterdamUMCdb, OhioT1DM, VitalDB, WESAD, PPG-DaLiA, TROIKA, QT Database, MIT-BIH Arrhythmia, Apnea-ECG, Sleep-EDF, CHB-MIT**; PhysioNet benchmark | ECG, EEG, PPG/BVP, signos vitales, wearables | Revisar LLMs para series temporales médicas | Taxonomía, estrategias de prompting/evaluación, retos de datos, multimodalidad, eficiencia, interpretabilidad y privacidad | 2 | 0.75 | A1 |
-| `wos_386` | A scoping review of large language models in personal wellness | **21 estudios revisados** (sleep education, OSA, CBT-I, coaching) — Revisión; menciona WESAD entre los estudios revisados. | Señales de sueño/wearables (Fitbit, Oura, PSG) | Revisión scoping de LLMs en bienestar del sueño | Evidencia preliminar; evaluaciones a corto plazo, expert-rated o proxy-based | 1 | 0.75 | M |
+| `wos_386` | A scoping review of large language models in personal wellness | **21 estudios revisados** (sleep education, OSA, CBT-I, coaching) — Revisión; su texto disponible **no nombra WESAD**. | Señales de sueño/wearables (Fitbit, Oura, PSG) | Revisión scoping de LLMs en bienestar del sueño | Evidencia preliminar; evaluaciones a corto plazo, expert-rated o proxy-based | 1 | 0.75 | M |
 | `ieee_88` | An empirical study for effective LLM based human state prediction from physiological data | WESAD; HHAR; DREAMT | ECG, datos de sensores fisiológicos/wearables | Evaluar combinaciones de representación de entrada, uso de LLM y forma de salida en predicción de estados humanos | Feature input + few-shot + label-with-explanation fue la configuración efectiva; diferencias individuales y temporales afectan el rendimiento | 0 | 0.77 | A1 |
 | `arxiv_51` | Beyond Latent Personalization: Integrating HRV-Conditioned Personalization via LLM for Interpretable Stress Detection | TILES-2018; WESAD | HRV | Integrar HRV y atributos personales mediante interpretación semántica LLM para detección de estrés | MCC 0.261 en TILES-2018; +29.9% frente a baseline más fuerte; ablation confirma HRV, atributos y embeddings | — | 0.75 | A1 |
 
 **Cuatro** papers usan WESAD como dataset primario (`ieee_88`,
-`scopus_111`, `pubmed_150`, `arxiv_51`), uno lo incluye en una revisión de
-series temporales médicas (`scopus_293`) y otro lo menciona entre los estudios
-de una revisión scoping (`wos_386`). Ninguno evalúa el efecto de la degradación
-de la señal de forma controlada: ese hueco es el de esta tesis.
+`scopus_111`, `pubmed_150`, `arxiv_51`); dos lo incluyen en revisiones de
+series temporales médicas (`scopus_293`, `arxiv_7`) y uno lo cita de pasada al
+describir un componente (`acl_anthology_72`). `wos_386`, que figura en la tabla
+por similitud de tema, **no nombra WESAD** en su texto disponible (§1.2). El
+recuento verificado de papers que lo nombran es, por tanto, **siete**. Ninguno
+evalúa el efecto de la degradación de la señal de forma controlada: ese hueco es
+el de esta tesis.
 
 ### 1.1 Papers prioritarios
 
@@ -211,6 +214,139 @@ de la señal de forma controlada: ese hueco es el de esta tesis.
    evaluación.
 10. `scopus_68` — señales cognitivas como proxy para alinear y mitigar
     alucinaciones.
+
+### 1.2 ¿Existe un benchmark WESAD comparable a nuestro C0?
+
+La pregunta que motiva esta sección es concreta: *¿contra qué cifra publicada se
+puede leer nuestro C0?* La respuesta corta es que **no hay un benchmark
+directamente comparable**, y la razón no es que falten resultados sobre WESAD
+sino que los que hay miden otra cosa. De los 126 papers del corpus SLIP, **siete
+nombran WESAD**, y de esos siete solo **dos publican una cifra de acierto**: uno
+la da sobre una composición de clases distinta de la nuestra y el otro entrena un
+clasificador supervisado con otra evidencia. Los cinco restantes aportan una
+figura sin número, valoraciones subjetivas o una cita de pasada.
+
+#### Lo que publica la literatura
+
+| Paper | Qué hace con WESAD | Clases / composición | Evidencia de entrada | Partición | Métrica | ¿Comparable con C0? |
+|---|---|---|---|---|---|---|
+| `scopus_111` (StressLLM, IEEE ICCE 2025) | Identifica biomarcadores óptimos y evalúa zero-shot, few-shot y CoT con varios LLM | Binaria estrés / no-estrés, colapsando las cinco condiciones del protocolo (baseline, amusement, stress, meditación, recuperación) | Ventanas de biomarcadores de pecho y muñeca, seleccionadas por ablación y remuestreadas a 20 Hz | No declara partición por sujeto; ~500 prompts con el mismo número de muestras por participante | Accuracy y MAE sobre un nivel de estrés continuo (su accuracy es `1 − MAE`) | **Parcial**: misma tarea binaria, composición y partición distintas |
+| `arxiv_51` (BLP, arXiv 2026) | Valida la generalización de su marco de personalización por HRV | Baseline + amusement = no-estrés, stress = estrés: **idéntica a la variante `schmidt`** | 61 características HRV de ECG a 700 Hz, ventanas de 60 s con desplazamiento de 0,25 s, se descartan ventanas con <80 % de cobertura RR | Validación cruzada de 5 pliegues independiente del sujeto | UAR, accuracy, MCC | **Composición idéntica**, pero supervisado y solo HRV: comparable en protocolo, no en cifras |
+| `ieee_88` (ACIIW 2026) | Estudia qué representación de entrada, uso de LLM y forma de salida funcionan mejor | No declaradas en el texto disponible | Características fisiológicas multimodales | No declarada | Accuracy **solo en figura**, por tramos del 20 % del registro | **No**: no hay cifra en el texto |
+| `pubmed_150` (UniTS, *Artif. Intell. Med.* 2026) | Detección de estrés como anomalía personalizada con explicaciones LLM | No afectivas: anomalía frente a la línea base del sujeto | ECG y BVP por separado | No declarada | Valoraciones humanas y de GPT en escala 0–5; **sin exactitud de WESAD** | **No**: otro problema y otra métrica |
+| `scopus_293` (ESWA 2026) | Revisión de LLM para series temporales médicas | — | — | — | — | **No**: solo lista WESAD entre los datasets |
+| `arxiv_7` (arXiv 2026) | Revisión de LLM en series temporales médicas | — | — | — | — | **No**: solo lo menciona |
+| `acl_anthology_72` (2026) | Sistema de tutoría de idiomas; cita WESAD como ejemplo en su componente de bioseñales | — | — | — | — | **No**: cita de pasada, sin resultados |
+
+Quedan por tanto **dos cifras utilizables**, y ninguna es un resultado zero-shot
+sobre nuestra entrada: el benchmark supervisado de `arxiv_51` (0.823 de accuracy,
+0.808 de UAR, 0.614 de MCC) y la evaluación con LLM de `scopus_111` (Gemini-Pro
+few-shot + CoT, 0.8496 derivado de `1 − MAE`; zero-shot, 0.5210; GPT-4, GPT-3.5 y
+Llama2 colapsan a «estrés» en torno al 19 %). El **~93 % binario y ~80 % en tres
+clases** del paper original de Schmidt et al. sigue siendo el techo declarado por
+los autores del dataset.
+
+#### Nuestro C0
+
+Diseño primario: 424 ventanas de 12 sujetos de evaluación, variante `schmidt`
+(baseline + amusement frente a estrés; las 143 ventanas de meditación se
+descartan), sin temperatura, 19 características en z intra-sujeto. Prevalencia
+real de estrés **0.2995** (127 de 424), así que el azar por clase mayoritaria es
+0.700 y el `balanced` del azar es 0.500.
+
+| Brazo | Accuracy | Balanced | Cobertura | ECE |
+|---|---:|---:|---:|---:|
+| `qwen2.5:7b` numérico | 0.9080 | 0.9073 | 1.000 | 0.0684 |
+| `qwen2.5:14b` numérico | 0.9199 | 0.9102 | 0.913 | 0.0736 |
+| `qwen3:14b` numérico | 0.9151 | 0.8876 | 1.000 | 0.1250 |
+| `qwen3:8b` numérico | 0.8608 | 0.8038 | 1.000 | 0.0290 |
+| `llama3.1:8b` numérico | 0.8278 | 0.8749 | 1.000 | 0.0276 |
+| `qwen2.5:7b` textual | 0.8349 | 0.8709 | 1.000 | 0.0172 |
+| `qwen3:14b` textual | 0.8889 | 0.8797 | 0.998 | 0.0962 |
+| Referencia supervisada LOSO | — | 0.8937 | — | — |
+
+En limpio **tres de los cinco brazos numéricos empatan** (0.888–0.910 de
+`balanced`), la referencia supervisada con las mismas características da 0.8937
+en binario (0.7641 en cuatro clases) y ninguna celda supera el 0.9199 de
+accuracy. Los cinco brazos se generaron en el servidor con Ollama **0.40.6**;
+las cifras salen de `results/output/WESAD/PHASE2/degradation_report_schmidt_*.json`.
+La procedencia por `run_provenance.json` solo está archivada para las celdas
+generadas después de que el barrido la escribiera (`qwen3:8b`, `qwen2.5:14b`);
+para `qwen2.5:7b` y `qwen3:14b` el motor se acredita por los informes del
+servidor y por los directorios de repeticiones, tal como se declara en
+[`docs/modelos.md`](modelos.md).
+
+#### Dónde se rompe la comparabilidad
+
+1. **Composición de clases.** Nuestra variante `schmidt` excluye meditación por
+   constructo, igual que `arxiv_51`; `scopus_111` mete meditación **y**
+   recuperación en la clase negativa, de modo que su «no-estrés» contiene la
+   condición que en WESAD se introdujo para desactivar al sujeto tras el estrés.
+   No es la misma tarea aunque las dos se llamen binarias.
+2. **Evidencia de entrada.** Nosotros damos 19 características de cuatro
+   modalidades de pecho (ECG, EDA, respiración, temperatura); `arxiv_51` da 61
+   features HRV y nada más; `scopus_111`, un resumen de biomarcadores elegidos por
+   ablación. La EDA —la señal más informativa del estrés— solo está en el primero.
+3. **Partición.** Nosotros evaluamos sobre 12 sujetos fijos (S5–S17 menos S12) con
+   desarrollo en S2–S4; `arxiv_51`, con 5 pliegues independientes del sujeto sobre
+   15 participantes; `scopus_111` no declara partición por sujeto.
+4. **Métrica.** Reportamos accuracy sobre decididas, `balanced`, cobertura y ECE
+   sobre decisiones discretas; `arxiv_51` reporta UAR, accuracy y MCC;
+   `scopus_111`, accuracy derivada de un MAE sobre un objetivo continuo. Una
+   accuracy de 0.85 derivada de `1 − MAE` no es una accuracy de clasificación.
+5. **Método.** Nuestro C0 es zero-shot con tres ejemplos de desarrollo; los
+   benchmarks de WESAD son clasificadores supervisados entrenados y evaluados
+   sobre los mismos sujetos del dataset.
+6. **Normalización intra-sujeto.** La z usa la mediana e IQR del **propio sujeto**
+   en la condición limpia. No usa etiquetas, pero es transductiva: la referencia
+   se calcula con datos del sujeto que se va a evaluar. Es la desviación 7
+   declarada en [`docs/split_dev_test.md`](split_dev_test.md) y hay que citarla
+   como tal, no como una ventaja del método.
+
+#### Qué se puede afirmar
+
+- **No existe un benchmark zero-shot comparable.** El único punto de contacto
+  directo es `scopus_111`: su mejor configuración con LLM (0.8496) queda por
+  debajo de nuestro C0 (0.9080) y su zero-shot (0.5210) muy por debajo; además,
+  GPT-4, GPT-3.5 y Llama2 colapsan a «estrés» en torno al 19 %, que es el mismo
+  modo de fallo que observamos en `qwen2.5:7b` cuando la evidencia se degrada.
+  Con la composición de clases distinta, la comparación es de orden de magnitud,
+  no de superación.
+- **`arxiv_51` es el ancla de protocolo, no de cifras.** Comparte exactamente
+  nuestra composición y nuestra ventana de 60 s, y su resultado supervisado
+  (0.808 de UAR, 0.823 de accuracy, 0.614 de MCC) queda por debajo de nuestra
+  referencia supervisada con las mismas 19 características (0.8937 de
+  `balanced`). La comparación se hace **UAR frente a `balanced`**, que miden lo
+  mismo, y no accuracy frente a `balanced`. La diferencia se explica por la
+  evidencia: su conjunto es solo HRV y no incluye EDA. Es una brecha de
+  características, no de modelo, y conviene decirlo así porque de lo contrario
+  se leería como que nuestro pipeline supera al estado del arte.
+- **Nuestro C0 se sitúa en el rango de los benchmarks supervisados publicados**
+  (0.823 de `arxiv_51`, 0.9113 del mejor clasificador de `scopus_111`) y cerca
+  del ~93 % binario del paper original, pero esa comparación de cifras no es
+  válida por cinco de los seis motivos anteriores. Se cita como contexto, nunca
+  como superación.
+- **`ieee_88` aporta el dato más útil para la argumentación de degradación.** Es
+  el único que mide cómo cambia el rendimiento a lo largo del registro, y
+  encuentra que WESAD es el dataset con mayor variación temporal de los tres, con
+  su mejor tramo en el primero (0–20 %). Eso es coherente con el confusor de
+  orden del protocolo ya medido aquí (0.857 de `balanced` en cuatro clases usando
+  solo la fase, sin fisiología) y refuerza que la posición en el registro no es
+  información fisiológica.
+- **La ausencia de un benchmark zero-shot es parte del hueco de la tesis.** Lo
+  que este trabajo aporta no es una accuracy nueva sobre WESAD sino el
+  comportamiento bajo degradación controlada de la evidencia, que ninguno de los
+  siete papers mide: todos evalúan en la condición limpia o, como mucho, con la
+  calidad declarada por el dataset.
+
+> **Nota de recuento.** La tabla de §1 incluye `wos_386` por similitud de tema,
+> pero su texto disponible (unos 50.000 caracteres con abstract, metodología,
+> resultados, conclusión y referencias) **no nombra WESAD**. El recuento
+> verificado de papers del corpus que lo nombran es **siete**, y los que publican
+> una cifra de acierto sobre él son **dos**. La etiqueta `A1` de esa tabla
+> significa «menciona WESAD como dato conocido», no «publica resultados sobre él»:
+> por eso `scopus_293` figura como `A1` y a la vez en el grupo de revisiones que
+> solo lo listan.
 
 ---
 

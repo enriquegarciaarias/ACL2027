@@ -204,6 +204,15 @@ del hallazgo: el modelo cita correctamente la evidencia que lo contradice y
 concluye igual. Estos números son exploratorios; el diseño primario solo se
 evaluó con el eje de verdad.
 
+**Eje de suficiencia (preregistrado, pendiente).** El cuarto eje pregunta si las
+afirmaciones, además de verdaderas y pertinentes, son *bastantes* para concluir.
+Se mide con un contraste **citadas − aleatorio emparejado** sobre la misma
+entrada: la entrada «citadas» contiene solo las features que el modelo citó y el
+control un subconjunto aleatorio del mismo tamaño, ambos generados en un mismo
+job nuevo. La decisión de la entrada completa se reutiliza solo como contexto y
+para estratificar. Especificado en [`h5_suficiencia.md`](h5_suficiencia.md);
+todavía sin cifras.
+
 ---
 
 ## 5. Resultado 4 — La representación cambia el modo de fallo, no la capacidad
@@ -253,9 +262,11 @@ DREAMT con 0.30.7 no sobrevivió al motor del servidor.
 - **WESAD, 7b**: la confianza toma **dos valores** en 703 de 705 respuestas; su
   AUROC es 0,51–0,54 y la sobreconfianza crece hasta **+0,300** en `C4`, con ECE
   0,068 → 0,298.
-- **WESAD, 14b**: la confianza **sí** ordena (AUROC 0,964 → 0,746) y la certeza
-  lingüística modula sobre las decididas (−0,25 → −0,85). Es un caso distinto, no
-  un matiz.
+- **WESAD, 14b**: la confianza **sí** ordena (AUROC de confianza 0,867 → 0,731) y
+  la certeza lingüística modula sobre las decididas (−0,25 → −0,85). Es un caso
+  distinto, no un matiz; su sobreconfianza **cruza el cero** al degradar
+  (−0,071 en `C0` → **+0,048** en `C5`) y lo hace solo sobre las ventanas que
+  decidió responder (357 de 424).
 - **DREAMT** (servidor): la certeza lingüística es **plana** —índice 0,00 en las
   respuestas decididas de los tres modelos— y solo es negativa en las
   abstenciones (`qwen` `C1` −28,57). La confianza ya se documentó con dos valores
@@ -290,10 +301,14 @@ selectiva.
 
 ## 7. Resultado 6 — Las señales de calidad son de la tarea, no del modelo
 
-- **WESAD**: el SQI **no se replica** en el diseño primario (ΔSQI inestable en el
-  7b: −0,139 a +0,119; ≤ +0,112 en el 14b) y la compuerta de consistencia aporta
-  **ΔAUROC ≈ 0** en las diez celdas. La compuerta sirve para **recuperar
-  abstención** (100 % en `NC_shuffled`), no para mejorar la decisión.
+- **WESAD**: en el diseño primario el veredicto **depende del brazo**. En el 7b
+  el SQI **no se sostiene**: su ΔAUROC cambia de signo entre condiciones (−0,139
+  en limpio, +0,119 en `C2`, −0,042 en `C5`). En el 14b es **positivo en las
+  cinco** (+0,001 a +0,112) y supera el margen de 0,05 en `C2`, `C4` y `C5`,
+  justo cuando su confianza pierde resolución (0,729 → 0,842). La compuerta de
+  consistencia aporta **ΔAUROC = 0** en las diez celdas de los tres brazos: sirve
+  para **recuperar abstención** (100 % en `NC_shuffled`), no para mejorar la
+  decisión.
 - **PhysioNet**: aquí la calidad **sí** deja rastro. Un detector multivariante de
   5 features, entrenado en desarrollo, alcanza **AUROC 0,873** (AP 0,692) para
   separar `noisy`; un umbral con recall 0,5 pierde 7,0 % de cobertura limpia.
@@ -302,7 +317,8 @@ selectiva.
   0,997 en `C0` → 0,899 en `C1` → 0,700 en `C4` → 0,600 en `NC`) pero **no ordena
   los aciertos**: AUROC de la calidad sola 0,494–0,541 y ΔAUROC al añadirla a la
   confianza entre **−0,008 y +0,031**. En `C4`/`NC` no es evaluable (calidad
-  constante) y en `C0`/`C1`/`C3` solo toma **dos valores**. **H6 no se replica.**
+  constante) y en `C0`/`C1`/`C3` solo toma **dos valores**. Allí la hipótesis **no
+  es evaluable**; en WESAD lo es y se sostiene en uno de los dos brazos.
 
 El contraste es la lección: un score de calidad vale cuando la corrupción tiene
 **firma medible** (ruido en ECG) y **varianza dentro de la condición**; no cuando
@@ -310,7 +326,7 @@ el canal simplemente **falta** (lo detecta la compuerta), **está a cero** (nadi
 lo detecta) o la manipulación es **uniforme** (DREAMT: todas las ventanas de una
 condición pierden lo mismo, así que no hay nada que ordenar).
 
-**Techo de DREAMT (mismo análisis).** En las 5.041 ventanas de la cohorte **no
+**Techo de DREAMT (mismo análisis).** En las 4.065 ventanas de la cohorte **no
 hay HRV** (`ecg_sdnn_ms` nulo en todas, método `device_hr_1hz`), `RR = 60000/HR`
 y `rate = count` son redundancias exactas: de las 18 features quedan **16
 efectivas** y el bloque cardíaco es **un solo número**. La referencia supervisada
@@ -439,6 +455,7 @@ la abstención sin coste en limpio.
 | Repeticiones y varianza de muestreo | [`repetitions.md`](repetitions.md) |
 | Compuerta de consistencia (P1) | [`consistencia.md`](consistencia.md) |
 | Claims: verdad y relevancia | [`claims_h5.md`](claims_h5.md) · [`h5_relevancia.md`](h5_relevancia.md) |
+| Claims: suficiencia (preregistro) | [`h5_suficiencia.md`](h5_suficiencia.md) |
 | DREAMT piloto (3 modelos, 4 sujetos) | [`piloto_dreamt.md`](piloto_dreamt.md) |
 | DREAMT escala (3 modelos, 12 sujetos) | [`escala_dreamt.md`](escala_dreamt.md) |
 | PhysioNet/CinC 2017 | [`p3_physionet.md`](p3_physionet.md) |

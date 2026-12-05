@@ -3,7 +3,8 @@
 **Fecha de fijación:** 2026-11-21 (antes de medir coherencia sobre ningún corpus).
 **Estado:** especificación **cerrada**; **implementada** el 2026-11-21
 (`sources/phase3/signatures.py`, `claim_coherence` en `claims.py`; ver §10).
-Resultados del diseño primario: pendientes de ejecución.
+Eje de **selección** implementado como exploratorio (§10.1, §12); eje de
+**suficiencia** preregistrado en [`h5_suficiencia.md`](h5_suficiencia.md).
 **Complementa a:** [`claims_h5.md`](claims_h5.md) §5, donde se registró el hueco.
 
 ---
@@ -61,7 +62,7 @@ tabla**: si falla, se reporta como predicción fallida.
 |---|---|---|
 | Verdad | ¿el claim coincide con el valor mostrado? | implementado (`supported` / `contradicted`) |
 | **Relevancia** | ¿la dirección del claim favorece la clase predicha? | **este documento** |
-| Suficiencia | ¿bastan esos claims para sostener la decisión? | fuera de alcance (contraprueba costosa) |
+| Suficiencia | ¿bastan esos claims para sostener la decisión? | preregistrado, pendiente ([`h5_suficiencia.md`](h5_suficiencia.md)) |
 | Selección | ¿cita lo que apoya y omite lo que contradice? | implementado como eje aparte y **exploratorio** (§10.1, §12) |
 
 La coherencia es **independiente de la verdad**: se evalúa la dirección
@@ -309,9 +310,11 @@ inferencia; si caen juntos, hay además fallo de lectura.
    coherencia es menos sensible a esa contaminación que un umbral aprendido;
    aun así se declara.
 6. **No mide suficiencia.** Un claim puede ser coherente y aun así no bastar
-   para la decisión; eso requiere la contraprueba (retirar del prompt las
-   features citadas), que queda fuera de alcance por coste (1 llamada por
-   respuesta).
+   para la decisión. La contraprueba está preregistrada en
+   [`h5_suficiencia.md`](h5_suficiencia.md) como contraste **citadas −
+   aleatorio emparejado** sobre la misma entrada; retirar las features citadas
+   (la formulación anterior) confundía "usar evidencia no citada" con "usar
+   todo", y por eso se sustituye.
 7. **El esquema no tiene categoría de «claim de ausencia»**, y no se añade
    (sería post hoc y solo para un brazo). Los claims con `not available` cuentan
    como `unsupported`, igual que los de una métrica ausente: el verificador
@@ -325,6 +328,10 @@ inferencia; si caen juntos, hay además fallo de lectura.
   publican como **predicciones fallidas**.
 - No se añade `"not available"` como dirección válida en el validador.
 - No se re-ejecuta el corpus ni se generan respuestas nuevas.
+  *(Excepción declarada: el eje de suficiencia de
+  [`h5_suficiencia.md`](h5_suficiencia.md) sí genera llamadas propias, porque
+  su contraste citadas − aleatorio no puede reconstruirse desde las respuestas
+  publicadas; reutiliza el corpus solo para estratificar, nunca lo sobrescribe.)*
 - No se comparan coherencias entre variantes de `non-stress` sin declararlo.
 
 ---

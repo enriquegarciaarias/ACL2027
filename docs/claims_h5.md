@@ -165,8 +165,8 @@ verificador actual (`claims.py`) comprueba **verdad de la premisa**, no:
 |---|---|---|
 | Verdad | ¿el claim coincide con el valor mostrado? | **implementado** (`supported`/`contradicted`) |
 | Relevancia | ¿la evidencia citada favorece la clase predicha? | **implementado** (`claim_coherence`; preregistro en [`h5_relevancia.md`](h5_relevancia.md)) |
-| Suficiencia | ¿bastan esos claims para sostener la decisión? | **ausente** |
-| Selección | ¿cita lo que apoya y omite lo que contradice? | **ausente** |
+| Suficiencia | ¿bastan esos claims para sostener la decisión? | **preregistrado, pendiente** ([`h5_suficiencia.md`](h5_suficiencia.md)) |
+| Selección | ¿cita lo que apoya y omite lo que contradice? | **implementado, exploratorio** (`selection.py`; [`h5_relevancia.md`](h5_relevancia.md) §10.1) |
 
 La implementación (2026-11-21) está en `sources/phase3/signatures.py`
 (tabla congelada) y `sources/phase3/claims.py` (`claim_coherence`,
@@ -180,9 +180,11 @@ como registro de la decisión:
    misma tabla por condición y por modelo. La firma es
    [`h5_relevancia.md`](h5_relevancia.md) §3: **12 features primarias**
    (8 EDA, 3 ECG, `resp_rate_bpm`), 10 sin firma y 1 en sensibilidad.
-2. **Contraprueba de suficiencia**: repetir la llamada retirando del prompt las
-   features citadas por el propio modelo; si la decisión no cambia, los claims
-   eran decorativos. Coste: 1 llamada por respuesta, factible sobre S5–S7.
+2. **Contraprueba de suficiencia**: preregistrada en
+   [`h5_suficiencia.md`](h5_suficiencia.md). El esquema de "repetir sin las
+   features citadas" se sustituye por el contraste **citadas − aleatorio
+   emparejado** sobre la misma entrada; retirar las citadas confunde "usar
+   evidencia no citada" con "usar todo".
 3. **Sesgo de selección**: comparar el percentil de |z| de los claims citados
    contra una línea base de citación aleatoria (ya medido: 61,6 vs 50).
 

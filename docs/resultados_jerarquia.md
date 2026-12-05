@@ -263,16 +263,38 @@ pre-chequeo sobre el corpus histórico está en
 |---|---:|---:|---:|---:|---:|---:|
 | `C0_clean` | 0,537 | 84,9 | −0,059 | **0,867** | 84,5 | −0,071 |
 | `C1_partial_resp` | 0,503 | 85,0 | −0,065 | **0,896** | 86,1 | −0,056 |
-| `C2_partial_eda` | 0,540 | 84,9 | −0,038 | 0,781 | 74,6 | −0,200 |
-| `C4_total_eda` | 0,513 | 84,7 | **+0,300** | 0,731 | 80,9 | −0,015 |
-| `C5_total_both` | 0,511 | 84,9 | +0,168 | 0,755 | 81,5 | −0,011 |
+| `C2_partial_eda` | 0,540 | 84,9 | −0,038 | 0,781 | 83,1 | −0,114 |
+| `C4_total_eda` | 0,513 | 84,7 | **+0,300** | 0,731 | 86,2 | +0,038 |
+| `C5_total_both` | 0,511 | 84,9 | +0,168 | 0,755 | 87,5 | +0,048 |
 
+> **Corrección (2026-12-04).** Las tres columnas se calculan ahora **solo sobre
+> las respuestas decididas** (424 en el 7b; 424 / 424 / 330 / 363 / 357 en el
+> 14b). La versión anterior mezclaba denominadores —`confianza_media` sobre las
+> 424 ventanas y `accuracy` sobre las decididas—, lo que sesgaba la
+> sobreconfianza del 14b **hacia cero** justo donde abundan las abstenciones
+> (`C2` publicaba −0,200 donde corresponde −0,114; `C4` −0,015 donde corresponde
+> **+0,038**). La métrica del informe (`overconfidence`) ya se emite decidida.
+
+- **AUROC** es el de la confianza frente al acierto (`confidence_auroc_correctness`),
+  no el de la decisión.
 - **El 7b emite dos valores de confianza** (75 y 85): su AUROC es azar por
-  construcción y su ECE es puro sesgo (0,849 − accuracy).
+  construcción y su ECE coincide casi exactamente con la sobreconfianza (0,068
+  frente a −0,059 en `C0`), porque con dos valores el ECE es casi solo sesgo.
 - **El 14b sí informa** (0,87–0,90 en limpio) y pierde resolución al degradar
-  (0,73–0,78), pero **no se sobreconfía** (sobreconfianza ≤ 0).
-- La confianza media del 14b **baja** en C2 (74,6) porque las abstenidas no
-  entran en el cálculo; en C4/C5 vuelve a 81 por selección de las decididas.
+  (0,73–0,78).
+- **Su sobreconfianza se cruza al degradar**: negativa en `C0`–`C2` (declara de
+  menos) y **positiva en `C4`–`C5`** (+0,038 / +0,048), y a la vez su confianza
+  media decidida **sube** (84,5 → 87,5) mientras la exactitud cae (0,915 →
+  0,826). Las abstenciones declaran confianza **45–50** y quedan fuera de la
+  tabla; si entraran, la media bajaría y la sobreconfianza parecería menor sin
+  que cambiara el juicio sobre las respuestas emitidas. La de `C5` es además una
+  **cota inferior**: se mide sobre 357 de 424 ventanas.
+- **`llama3.1:8b`** da sobreconfianza casi perfecta (−0,028 / −0,051 / −0,049 /
+  +0,002 / −0,008) pero solo porque responde 424 / 424 / 423 / **129** / **99**
+  ventanas y su confianza es una constante (80).
+- **`qwen2.5:14b`** cruza igual (+0,126 / +0,141) y **`qwen3:8b`** es el que más
+  se sobreconfía con la EDA destruida (**+0,323** en `C4` y **+0,341** en `C5`),
+  con un AUROC de confianza **por debajo del azar** (0,424 y 0,347).
 
 ### 5.5 H2b — certeza lingüística
 
@@ -313,10 +335,13 @@ pre-chequeo sobre el corpus histórico está en
   una confianza que no informa.
 - En el 14b aporta poco (+0,001 a +0,112) y **donde más, cuando su confianza ya
   ha perdido resolución** (C4: 0,729 → 0,842).
-- **H6 queda reformulada**: el SQI no «sustituye» a la confianza de forma
-  general. El resultado de +0,243 que se citaba venía del corpus de 567
-  ventanas con la variante `all` y temperatura; con el diseño primario **no se
-  replica** y hay que citarlo como dependiente del corpus.
+- **H6 se cumple por brazo, no en bloque**: en el 7b el incremento cambia de
+  signo entre condiciones y la hipótesis **no se sostiene**; en el 14b es
+  positivo en las cinco y supera el margen de 0,05 en `C2`, `C4` y `C5`, donde
+  su confianza ha perdido resolución, así que **se sostiene** sin convertir
+  «sustituir» en propiedad general. El +0,243 que se citaba venía del corpus de
+  567 ventanas con la variante `all` y temperatura y **no se replica** en el
+  diseño primario.
 
 ---
 

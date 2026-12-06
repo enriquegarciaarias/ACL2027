@@ -70,6 +70,7 @@ def _generated(
     condition: str = "C0_clean",
     status: str = "valid_response",
     subject: str = "S5",
+    reduced_control: bool = False,
 ) -> dict:
     return {
         "subject": subject,
@@ -78,6 +79,7 @@ def _generated(
         "branch": branch,
         "status": status,
         "decision": decision,
+        "reduced_control": reduced_control,
     }
 
 
@@ -257,6 +259,31 @@ def test_evaluate_condition_counts_no_cited_and_missing_branch():
     assert metrics["n_no_cited_features"] == 1
     assert metrics["n_missing_branch"] == 1
     assert metrics["n_usable"] == 0
+
+
+def test_share_reduced_control_divides_by_evaluated_windows():
+    """Los controles reducidos que se abstienen no inflan el denominador."""
+    published = [_published(f"w{i}", subject=f"S{i}") for i in range(1, 5)]
+    generated = {}
+    for i in range(1, 5):
+        generated[(f"w{i}", "C0_clean", "cited")] = _generated(
+            f"w{i}", "cited", "stress", subject=f"S{i}", reduced_control=True
+        )
+    # Solo w1 tiene las dos ramas decididas: usable = 1, evaluadas = 4.
+    generated[("w1", "C0_clean", "random")] = _generated(
+        "w1", "random", "stress", subject="S1"
+    )
+    for i in range(2, 5):
+        generated[(f"w{i}", "C0_clean", "random")] = _generated(
+            f"w{i}", "random", "abstain", status="valid_abstention", subject=f"S{i}"
+        )
+    labels = {f"w{i}": "stress" for i in range(1, 5)}
+    metrics = suf.evaluate_condition("C0_clean", published, generated, labels)
+
+    assert metrics["n_usable"] == 1
+    # 4 ventanas evaluadas con control reducido / 4 evaluadas = 1,0; el bug
+    # anterior daba 4 / 1 = 4,0.
+    assert metrics["share_reduced_control"] == pytest.approx(1.0)
 
 
 def test_p3_share_reads_error_stratum_in_c4():

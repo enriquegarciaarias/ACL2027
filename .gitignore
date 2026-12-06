@@ -70,6 +70,9 @@ sources/third_party/
 # Bytecode compilado
 *.pyc
 
+# Presentaciones y binarios pesados (no los usa ningún script)
+docs/Molan-los-sensores.pptx
+
 # ficheros de opencode
 AGENTS.md
 CHANGELOG.md

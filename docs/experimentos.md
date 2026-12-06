@@ -551,9 +551,10 @@ claims **verdaderos** que contradicen la conclusión). El pre-chequeo sobre el
 corpus histórico —**exploratorio**, no del diseño primario— da P0 11/12 y
 `against_supported_share` 0,27 en `C0` → 0,83 en `C5`: al destruir EDA, dos de
 cada tres afirmaciones verdaderas apuntan contra la propia decisión
-([`claims_h5.md`](claims_h5.md) §5.7). Las cifras del diseño primario están
-pendientes de ejecución ([`resultados_jerarquia.md`](resultados_jerarquia.md)
-§5.9).
+([`claims_h5.md`](claims_h5.md) §5.7). En el diseño primario la coherencia
+medida es 0,631 → 0,633 en el 7b numérico, 0,691 → 0,385 en el textual,
+0,631 → 0,751 en el 14b y 0,711 → 0,561 en el control de familia
+([`resultados_jerarquia.md`](resultados_jerarquia.md) §5.9).
 
 **Suficiencia: el cuarto eje (preregistrado 2026-12-05, medido 2026-12-06).**
 Verdad y relevancia miden las afirmaciones una a una; la **suficiencia** pregunta

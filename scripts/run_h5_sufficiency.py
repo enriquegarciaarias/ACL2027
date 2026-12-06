@@ -955,7 +955,6 @@ def evaluate_condition(
     mean_k = (
         sum(row["k"] for row in rows) / len(rows) if rows else float("nan")
     )
-    shared = len(usable)
     return {
         "n_published": n_published,
         "n_published_abstain": n_published_abstain,
@@ -984,8 +983,13 @@ def evaluate_condition(
         },
         "mean_k": mean_k,
         "share_no_cited": _rate(n_no_cited, len(rows) + n_no_cited),
+        # Fracción de ventanas evaluadas (las dos ramas presentes) cuyo control
+        # aleatorio es más corto que el conjunto citado. El denominador son
+        # ``rows``, no ``usable``: contar controles reducidos que acaban en
+        # abstención sobre el denominador de las usables daba valores > 1 en el
+        # 14b (2,3 en ``C5_total_both``) y activaba F3 por un artefacto.
         "share_reduced_control": _rate(
-            sum(row["reduced_control"] for row in rows), shared
+            sum(row["reduced_control"] for row in rows), len(rows)
         ),
         "decision_distribution": {
             "full": _full_decision_distribution(rows),

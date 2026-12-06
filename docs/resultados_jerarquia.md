@@ -605,6 +605,38 @@ observada / omisión al azar, `C0`→`C5`):
    **suficiencia** (`docs/claims_h5.md` §5.5), que exige la contraprueba con las
    features citadas.
 
+#### 5.9.3 Eje de suficiencia — ¿basta lo citado?
+
+**Preregistrado** en [`h5_suficiencia.md`](h5_suficiencia.md) y **medido el
+2026-12-06** (commit `34d6f0d`): se repite la llamada con **solo** las features
+citadas (`cited`) y con un subconjunto aleatorio del mismo tamaño (`random`); la
+entrada completa (`full`) se reutiliza. Estadístico: brecha
+`acuerdo_cited − acuerdo_random`, IC por bootstrap de sujeto.
+
+| Brazo | Condición | `n` | citadas | aleatorio | brecha |
+|---|---|---:|---:|---:|---:|
+| 7b | `C0_clean` | 419 | 0,931 | 0,792 | **+0,138** [0,055; 0,217] |
+| 7b | `C4_total_eda` | 360 | 0,794 | 0,361 | **+0,433** [0,260; 0,609] |
+| 7b | `C5_total_both` | 359 | 0,618 | 0,521 | +0,097 [−0,037; 0,245] |
+| 14b | `C0_clean` | 385 | 0,956 | 0,727 | **+0,229** [0,168; 0,280] |
+| 14b | `C4_total_eda` | 82 | 0,976 | 1,000 | −0,024 [−0,065; 0,000] |
+
+- **La evidencia citada sostiene la decisión**: la brecha es positiva y
+  significativa en limpio en los dos brazos (P1 y P4 sostenidas) y, en el 7b,
+  también con la EDA destruida (P2). El control del mismo `k` no la reproduce.
+- **Suficiencia no es corrección**: en **277 de 286** ventanas de `C4`/`C5`
+  donde `full` dijo `stress` y la verdad es `non-stress`, la rama citada
+  **repite `stress`** (0,969; P3). Lo citado basta para decidir, no para
+  decidir bien.
+- **`C5` no es concluyente** en el 7b (+0,097 con IC que incluye 0; 84 % de
+  `stress` en ambas ramas): la política de etiqueta domina.
+- **El 14b replica P1 pero no evalúa P2**: en `C4` el aleatorio se abstiene en
+  281 de 363 ventanas y solo quedan 82 usables (62 % de controles reducidos);
+  el −0,024 se publica condicionado a la cobertura, no como evidencia en contra.
+
+Detalle de P0–P4, F1–F5, tabla conjunta y limitaciones en
+[`h5_suficiencia.md`](h5_suficiencia.md) §12.
+
 ### 5.10 Deriva de la decisión — dónde se mueve el modelo y por qué
 
 Qué se mide, cómo se lee y por qué **no** se usa la desviación respecto al

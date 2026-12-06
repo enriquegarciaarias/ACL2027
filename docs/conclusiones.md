@@ -204,14 +204,20 @@ del hallazgo: el modelo cita correctamente la evidencia que lo contradice y
 concluye igual. Estos números son exploratorios; el diseño primario solo se
 evaluó con el eje de verdad.
 
-**Eje de suficiencia (preregistrado, pendiente).** El cuarto eje pregunta si las
-afirmaciones, además de verdaderas y pertinentes, son *bastantes* para concluir.
-Se mide con un contraste **citadas − aleatorio emparejado** sobre la misma
-entrada: la entrada «citadas» contiene solo las features que el modelo citó y el
-control un subconjunto aleatorio del mismo tamaño, ambos generados en un mismo
-job nuevo. La decisión de la entrada completa se reutiliza solo como contexto y
-para estratificar. Especificado en [`h5_suficiencia.md`](h5_suficiencia.md);
-todavía sin cifras.
+**Eje de suficiencia (preregistrado, medido 2026-12-06).** El cuarto eje
+pregunta si las afirmaciones, además de verdaderas y pertinentes, son
+*bastantes* para concluir. Se mide con un contraste **citadas − aleatorio
+emparejado** sobre la misma entrada: la entrada «citadas» contiene solo las
+features que el modelo citó y el control un subconjunto aleatorio del mismo
+tamaño, ambos generados en un mismo job nuevo. **La evidencia citada basta para
+reproducir la decisión**: brecha del 7b **+0,138** [0,055; 0,217] en limpio y
+**+0,433** [0,260; 0,609] con la EDA destruida (`C4`), replicada en el 14b en
+limpio (**+0,229** [0,168; 0,280]). No demuestra que la justificación sea
+correcta: en **277 de 286** ventanas de `C4`/`C5` donde la decisión completa dijo
+`stress` y la verdad es `non-stress`, la rama citada **vuelve a decir `stress`**
+(0,969). Con todo degradado (`C5`) la ventaja desaparece (+0,097, IC con 0) y la
+decisión se explica por política de etiqueta. Detalle en
+[`h5_suficiencia.md`](h5_suficiencia.md) §12.
 
 ---
 

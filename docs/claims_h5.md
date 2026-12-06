@@ -165,7 +165,7 @@ verificador actual (`claims.py`) comprueba **verdad de la premisa**, no:
 |---|---|---|
 | Verdad | ¿el claim coincide con el valor mostrado? | **implementado** (`supported`/`contradicted`) |
 | Relevancia | ¿la evidencia citada favorece la clase predicha? | **implementado** (`claim_coherence`; preregistro en [`h5_relevancia.md`](h5_relevancia.md)) |
-| Suficiencia | ¿bastan esos claims para sostener la decisión? | **preregistrado, pendiente** ([`h5_suficiencia.md`](h5_suficiencia.md)) |
+| Suficiencia | ¿bastan esos claims para sostener la decisión? | **medido** (2026-12-06; [`h5_suficiencia.md`](h5_suficiencia.md) §12) |
 | Selección | ¿cita lo que apoya y omite lo que contradice? | **implementado, exploratorio** (`selection.py`; [`h5_relevancia.md`](h5_relevancia.md) §10.1) |
 
 La implementación (2026-11-21) está en `sources/phase3/signatures.py`

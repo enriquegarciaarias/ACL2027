@@ -555,18 +555,19 @@ cada tres afirmaciones verdaderas apuntan contra la propia decisión
 pendientes de ejecución ([`resultados_jerarquia.md`](resultados_jerarquia.md)
 §5.9).
 
-**Suficiencia: el cuarto eje (preregistrado 2026-12-05, pendiente).** Verdad y
-relevancia miden las afirmaciones una a una; la **suficiencia** pregunta si son
-*bastantes* para concluir. El preregistro
-[`h5_suficiencia.md`](h5_suficiencia.md) fija antes de medir un contraste
+**Suficiencia: el cuarto eje (preregistrado 2026-12-05, medido 2026-12-06).**
+Verdad y relevancia miden las afirmaciones una a una; la **suficiencia** pregunta
+si son *bastantes* para concluir. El preregistro
+[`h5_suficiencia.md`](h5_suficiencia.md) fija un contraste
 **citadas − aleatorio emparejado** sobre la **misma entrada** de la respuesta
 publicada: la entrada citada contiene solo las features que el modelo citó y el
-control un subconjunto aleatorio del mismo tamaño. La estadística primaria es la
-diferencia de corrección entre ambas, generada en un **mismo** job nuevo (la
-decisión de la entrada completa se reutiliza solo como contexto y para
-estratificar). Corrige la formulación anterior «repetir sin las citadas», que
-confundía «usa evidencia no citada» con «usa todo»; se declara la excepción a
-`h5_relevancia.md` §9. Las cifras quedan por medir.
+control un subconjunto aleatorio del mismo tamaño. Resultado: la evidencia citada
+**basta para reproducir la decisión** (7b **+0,138** [0,055; 0,217] en `C0` y
+**+0,433** [0,260; 0,609] en `C4`; 14b **+0,229** [0,168; 0,280] en `C0`), pero
+en **277/286** ventanas donde la decisión completa era un `stress` erróneo la
+rama citada repite `stress` (0,969): mide consistencia con la decisión, no
+corrección. En `C5` la brecha cae a +0,097 (IC con 0) y domina la política de
+etiqueta. Detalle y falsadores en §12 del preregistro.
 
 #### H6 indicador externo de calidad
 

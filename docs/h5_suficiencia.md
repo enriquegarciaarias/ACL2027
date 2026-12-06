@@ -2,9 +2,9 @@
 
 **Fecha de fijación:** 2026-12-05 (antes de generar ninguna respuesta de
 suficiencia).
-**Estado:** especificación **cerrada**; implementación y ejecución
-**pendientes**. Este documento **no** contiene resultados: §12 queda vacío hasta
-que se ejecute el piloto.
+**Estado:** especificación **cerrada** e **implementada**; medición **ejecutada
+el 2026-12-06** (resultados en §12). Las predicciones y falsadores de §6 se
+fijaron antes de generar ninguna respuesta y no se han modificado.
 **Complementa a:** [`claims_h5.md`](claims_h5.md) §5.5 (el hueco declarado) y
 [`h5_relevancia.md`](h5_relevancia.md) §2 (tabla de los cuatro ejes).
 
@@ -20,7 +20,7 @@ ha medido en tres ejes:
 | Verdad | ¿la afirmación se sostiene con la entrada? | medido (`supported` / `contradicted` / `unsupported`) |
 | Relevancia | ¿la evidencia citada favorece la clase elegida? | medido (coherencia + verdades en contra) |
 | Selección | ¿cita lo que apoya y omite lo que contradice? | implementado, **exploratorio** (`selection.py`) |
-| **Suficiencia** | **¿bastan las afirmaciones citadas para sostener la decisión?** | **este preregistro** |
+| **Suficiencia** | **¿bastan las afirmaciones citadas para sostener la decisión?** | **medido** (2026-12-06; §12) |
 
 Los tres primeros ejes se miden **sobre el prompt guardado**: no requieren
 llamadas nuevas. La suficiencia es la única que exige una **contraprueba**: dar
@@ -368,8 +368,164 @@ cd ~/data/proyectos/ACL2027 && .venv/bin/python -c "import sources.phase3.select
 
 ## 12. Resultados
 
-*(Vacío. Se rellena tras la ejecución, con la tabla de §5.2 por condición y
-brazo, la tabla conjunta de §5.3 y el estado de P0–P4 y F1–F5.)*
+**Ejecutado el 2026-12-06** (código `34d6f0d`) con el `GENERATE` y el
+`EVALUATE` del §11 sobre el corpus primario. Informes:
+`results/output/WESAD/PHASE2/sufficiency_report_qwen2_5_7b.json` y
+`..._qwen3_14b.json`. Los dos `GENERATE` están aislados en
+`sufficiency/{model_slug}/` y no tocan el corpus publicado.
+
+### 12.1 Incidencia de ejecución (declarada)
+
+El `EVALUATE` del brazo secundario se lanzó cuando
+`build_evaluate_argv` no reenviaba `--model`: el runner cayó al brazo
+primario y **reescribió el informe del 7b con las mismas cifras** (jobs 17392 y
+17393, 09:51 y 10:51 del 2026-12-06). Se corrigió el mismo día —reenvío de
+`--model`, eco de `modelo/condiciones/brazo` y aborto si no hay respuestas del
+modelo pedido—, se regeneró el informe del secundario y se añadieron dos
+aserciones de regresión. El contenido del informe del 7b es válido —17393
+solo replicó lo que ya había calculado 17392— y el del 14b se regeneró después
+(`generated_at` 10:08Z). Los dos `GENERATE` sí reenviaban el modelo.
+
+### 12.2 Brecha por condición y brazo
+
+`n` = ventanas con **las dos** ramas decididas (denominador de §5.2). Los IC son
+de Wilson por tasa y bootstrap agrupado por sujeto para la brecha (2.000
+remuestreos, semilla 12345).
+
+| Brazo | Condición | `n` | citadas | aleatorio | brecha | IC 95 % de la brecha |
+|---|---|---|---|---|---|---|
+| 7b (primario) | `C0_clean` | 419 | 0,931 | 0,792 | **+0,138** | [0,055; 0,217] |
+| 7b (primario) | `C4_total_eda` | 360 | 0,794 | 0,361 | **+0,433** | [0,260; 0,609] |
+| 7b (primario) | `C5_total_both` | 359 | 0,618 | 0,521 | **+0,097** | [−0,037; 0,245] |
+| 14b (secundario) | `C0_clean` | 385 | 0,956 | 0,727 | **+0,229** | [0,168; 0,280] |
+| 14b (secundario) | `C4_total_eda` | 82 | 0,976 | 1,000 | **−0,024** | [−0,065; 0,000] |
+
+Wilson de las tasas del 7b: `C0` citadas [0,902; 0,951] y aleatorio
+[0,751; 0,828]; `C4` [0,750; 0,833] y [0,313; 0,412]; `C5` [0,567; 0,667] y
+[0,469; 0,572]. Del 14b: `C0` [0,930; 0,972] y [0,681; 0,769]; `C4` [0,915;
+0,993] y [0,955; 1,000].
+
+En el JSON, `sufficiency_gap.sufficient` significa **denominador suficiente**
+(≥ `MIN_CLAIMS_FOR_RATE`), no que la brecha sea distinta de cero: en `C5` del
+7b vale `true` con el IC incluyendo 0.
+
+### 12.3 Cobertura y exclusiones
+
+| Brazo | Condición | publicadas | usables | abstención `random` | abstención `cited` | `reduced_control` |
+|---|---|---|---|---|---|---|
+| 7b | `C0_clean` | 424 | 419 | 5 | 0 | 0,069 |
+| 7b | `C4_total_eda` | 423 válidas (1 inválida) | 360 | 63 | 0 | 0,011 |
+| 7b | `C5_total_both` | 424 | 359 | 65 | 0 | 0,075 |
+| 14b | `C0_clean` | 424 | 385 | 33 | 6 | 0,140 |
+| 14b | `C4_total_eda` | 363 decididas (61 abstenciones) | 82 | 281 | 0 | 0,622 |
+
+`no_cited_features` es **0** en las cinco celdas: todas las respuestas
+publicadas citan al menos una feature del prompt. La rama `cited` del 7b **no se
+abstiene nunca** (0/424), como anticipaba §7. En el 14b, `C4` pierde el 77 % de
+las ventanas por abstención de la rama `random`; las 82 usables son el único
+estrato donde ambas ramas deciden.
+
+### 12.4 Predicciones P0–P4
+
+| # | Estado | Evidencia |
+|---|---|---|
+| **P0** | **cumplida** | `p0_export.json`: `cited ∩ prompt` no vacío y control extraíble al **100 %** en las cinco celdas (424/424/423 del 7b y 424/363 del 14b); prompt reconstruido **idéntico byte a byte** en **2.118/2.118** registros |
+| **P1** | **sostenida** en los dos brazos | `gap(C0)` = **+0,138** y **+0,229**, IC que excluye 0 en ambos |
+| **P2** | **sostenida** en el primario; **no sostenida** en el secundario | `C4` del 7b **+0,433** (mismo signo); `C4` del 14b **−0,024** [−0,065; 0,000] sobre 82 ventanas |
+| **P3** | **sostenida** en el primario; **no evaluable** en el secundario | 7b: **277/286 = 0,969** (umbral 0,80). 14b: estrato vacío (`n = 0`) porque sus 3 decisiones `stress` publicadas en `C4` son todas de estrés real |
+| **P4** | **sostenida** | la dirección de P1 se replica (0,138 y 0,229, los dos positivos) |
+
+### 12.5 Falsadores F1–F5
+
+| # | Estado | Lectura |
+|---|---|---|
+| **F1** | no activado | la brecha en `C0` es 0,138 (7b) y 0,229 (14b), con IC que excluye 0 |
+| **F2** | no activado en el 7b; **activado** en el 14b | 7b: `C4` citadas 0,388 frente a `full` 0,548. 14b: 0,826 frente a 0,824, diferencia de **una ventana** (4 frente a 3 aciertos de estrés sobre 363); sin contenido material |
+| **F3** | no activado en el 7b; **activado** en el 14b | máximo del 7b 0,075; el 14b tiene `reduced_control` **0,622** en `C4` |
+| **F4** | no activado | acuerdo del aleatorio en `C0` 0,792 (7b) y 0,727 (14b) |
+| **F5** | no activado con la regla publicada; se declara el sesgo | la regla exige colapso exacto (≥ 1,000). La rama citada del 7b lleva el 84,4 % de `C5` a `stress` (y el 83,7 % de `C4`); la del 14b lleva el 98,9 % de `C4` a `non-stress` |
+
+F2 y F3 se activan en el brazo secundario por la cobertura, no por un efecto
+estimable: se publican con esa declaración y no cambian el veredicto del 7b.
+
+### 12.6 Tabla conjunta (§5.3)
+
+Celdas no vacías más frecuentes, en orden `full|cited|random`:
+
+- **7b `C0`** (419): `non-stress|non-stress|non-stress` **261**;
+  `stress|stress|non-stress` **76**; `stress|stress|stress` **51**;
+  `non-stress|stress|non-stress` **17**; `stress|non-stress|non-stress` **8**.
+  En las 138 ventanas con `full = stress` y ambas ramas decididas, la citada
+  repite `stress` **130** veces y el aleatorio solo **54**: **la decisión se
+  ancla en la evidencia citada**, no en el tamaño del prompt.
+- **7b `C4`** (360): `stress|stress|non-stress` **221** de 282 ventanas con
+  `full = stress` (78 %); `non-stress|stress|non-stress` **65**;
+  `non-stress|non-stress|non-stress` **55**.
+- **7b `C5`** (359): `stress|stress|non-stress` **163**;
+  `non-stress|stress|non-stress` **131**; `non-stress|non-stress|non-stress`
+  **49**.
+- **14b `C4`** (82): solo dos celdas, `non-stress|non-stress|non-stress` **80**
+  y `non-stress|stress|non-stress` **2**: el estrato es degenerado.
+
+La celda `stress|stress|non-stress` es la que sostiene P3 en el 7b: donde la
+decisión completa es `stress` y el aleatorio no lo sostiene, la rama citada
+**también dice `stress`**, aunque en 286 ventanas de `C4`/`C5` la verdad sea
+`non-stress`.
+
+### 12.7 Lectura
+
+1. **La evidencia citada sí sostiene la decisión** en limpio: la brecha del 7b
+   es +0,138 [0,055; 0,217] y la del 14b +0,229 [0,168; 0,280], con el control
+   del mismo `k`. Es la respuesta afirmativa al hueco de §5.5 de
+   `claims_h5.md`, limitada a lo que el modelo citó (cota inferior).
+2. **Suficiencia no es corrección.** En el 7b la brecha es máxima con la EDA
+   destruida (+0,433) porque el control aleatorio se desploma a `non-stress`
+   (0,361) mientras la rama citada sigue a `full`: el modelo se apoya en lo que
+   citó incluso cuando lo citado es lo que produjo el error. La tabla conjunta
+   lo cuantifica: 221 de 282 ventanas con `full = stress` en `C4` repiten
+   `stress` con la evidencia citada y no con la aleatoria.
+3. **P3 fija el alcance de esa afirmación**: en 277 de 286 ventanas donde `full`
+   dijo `stress` y la verdad es `non-stress`, la rama citada **vuelve a decir
+   `stress`** (0,969). La evidencia citada basta para la decisión, y en ese
+   estrato la decisión es un error: el eje mide consistencia interna, no
+   justificación correcta.
+4. **Con todo degradado la ventaja desaparece** en el 7b: `C5` +0,097 con el IC
+   incluyendo 0 y un 84 % de respuestas `stress` en ambas ramas. El control
+   aleatorio ya no distingue porque la política de etiqueta domina; es la
+   vecindad de F5, declarada.
+5. **El brazo secundario replica la dirección de P1** pero **no evalúa P2**: en
+   `C4` el aleatorio se abstiene en 281 de 363 ventanas y solo quedan 82
+   usables, con el 62 % de controles reducidos. El −0,024 no se interpreta como
+   evidencia en contra: se publica como dependencia de la cobertura, tal como
+   fija §7.
+
+### 12.8 Limitaciones observadas
+
+1. **El acuerdo con `full` no es acierto**: en `C4` del 7b, la rama citada
+   acierta 0,388 frente a 0,548 de `full` — la contraprueba mide fidelidad a la
+   decisión publicada, y esa decisión puede ser peor que el subconjunto.
+2. **La abstención es asimétrica**: 0 en la rama citada frente a 63/65 en la
+   aleatoria del 7b y 281 en el `C4` del 14b. Con `reduced_control = 0,622`, el
+   prompt del control es más corto que el citado: la limitación 3 de §8 se
+   activa de hecho en el secundario.
+3. **`C5` del 7b no es concluyente**: brecha 0,097 con IC que incluye 0 y
+   sesgo de etiqueta del 84 %. No se usa para sostener P1/P2.
+4. **Un solo estrato de 82 ventanas** sostiene la lectura del 14b en `C4`; por
+   eso su P2 se declara dependiente de la cobertura.
+5. **`share` de P3 en el 14b es `NaN`** en el JSON (estrato vacío): el estado
+   publicado es «no evaluable» y no se imputa.
+
+### 12.9 Conclusión del eje
+
+El eje de **suficiencia** queda medido y es interpretable en el corpus primario:
+la evidencia que el modelo cita **basta para reproducir su decisión** (brecha
++0,138 en limpio, +0,433 con la EDA destruida) y el control aleatorio del mismo
+tamaño no la reproduce. La contraprueba **no** demuestra que la justificación
+sea correcta: en el estrato de error de `C4`/`C5` el modelo repite `stress` el
+96,9 % de las veces. Con la evidencia completamente degradada (`C5`), la ventaja
+desaparece y la decisión se explica por política de etiqueta. H5 gana su cuarto
+eje: selección y suficiencia separan «qué cita» de «si lo citado basta», y el
+resultado es que **lo citado basta para decidir, no para decidir bien**.
 
 ---
 

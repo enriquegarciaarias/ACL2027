@@ -17,9 +17,10 @@ ventana bajo cada condición de degradación. Diseño congelado:
 
 Nota de diseño: ``C3_total_resp`` produce exactamente las mismas features que
 ``C1_partial_resp`` (con ≥50 % de datos ausentes, el extractor devuelve ``null``
-para toda la modalidad). Por eso el barrido ejecuta las 5 condiciones
-efectivamente distintas y omite C3 (idéntica a C1). Ver
-``docs/degradacion_llm.md``.
+para toda la modalidad). Por eso el barrido ejecuta las condiciones
+efectivamente distintas y omite C3 (idéntica a C1). A las cinco históricas se
+añaden ``C4_missing_eda`` y ``C5_missing_both`` (``fill="missing"``), que
+contrastan el cero con la ausencia real; ver ``docs/degradacion_llm.md`` §3.1.
 
 Repeticiones (varianza de muestreo): ``--repetitions R`` repite el **mismo
 prompt** con R semillas (``--seed + r``) y guarda ``repetition`` y ``seed`` en
@@ -86,7 +87,7 @@ OUTPUT_DIR = REPO_ROOT / "results" / "output" / "WESAD" / "PHASE2" / "degradatio
 
 from sources.phase3.degradation import (  # noqa: E402
     ALL_CONDITIONS,
-    EFFECTIVE_CONDITIONS,
+    ALL_EFFECTIVE_CONDITIONS,
     build_payload,
     features_path,
     load_features,
@@ -405,8 +406,11 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--subjects", default="", help="Lista separada por comas.")
     parser.add_argument(
         "--conditions",
-        default=",".join(EFFECTIVE_CONDITIONS),
-        help="Condiciones a ejecutar (C3 es idéntica a C1 y se omite por defecto).",
+        default=",".join(ALL_EFFECTIVE_CONDITIONS),
+        help=(
+            "Condiciones a ejecutar (C3 es idéntica a C1 y se omite por "
+            "defecto; incluye las variantes de constructo missing)."
+        ),
     )
     parser.add_argument("--allow-dev", action="store_true")
     parser.add_argument(

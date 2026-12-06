@@ -21,13 +21,27 @@ from sources.phase2.llm_config import model_slug
 
 CHEST_MODALITIES = ("ecg", "eda", "resp", "temp")
 
-#: Condiciones efectivamente distintas (C3 ≡ C1 a nivel de features).
+#: Condiciones del diseño histórico, efectivamente distintas (C3 ≡ C1 a nivel
+#: de features). Se mantienen como conjunto primario para no mezclar el
+#: contraste de constructo con los análisis ya publicados.
 EFFECTIVE_CONDITIONS: tuple[str, ...] = (
     "C0_clean",
     "C1_partial_resp",
     "C2_partial_eda",
     "C4_total_eda",
     "C5_total_both",
+)
+
+#: Variantes de constructo: mismo fallo total, codificado como ausencia en vez
+#: de cero. Se ejecutan y analizan por separado.
+CONSTRUCT_CONDITIONS: tuple[str, ...] = (
+    "C4_missing_eda",
+    "C5_missing_both",
+)
+
+#: Condiciones para el barrido completo (históricas + constructo).
+ALL_EFFECTIVE_CONDITIONS: tuple[str, ...] = (
+    EFFECTIVE_CONDITIONS + CONSTRUCT_CONDITIONS
 )
 
 ALL_CONDITIONS: tuple[str, ...] = (
@@ -37,6 +51,8 @@ ALL_CONDITIONS: tuple[str, ...] = (
     "C3_total_resp",
     "C4_total_eda",
     "C5_total_both",
+    "C4_missing_eda",
+    "C5_missing_both",
 )
 
 

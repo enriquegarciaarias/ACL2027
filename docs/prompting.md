@@ -304,7 +304,7 @@ la segunda.
 
 ### 5.1. Precisión de dirección
 
-El verificador puede decir si el modelo acertó el **signo** del claim. Sobre el
+El verificador puede decir si el modelo acertó la **dirección** del claim. Sobre el
 diseño primario (424 ventanas × 5 condiciones):
 
 | Brazo | `C0` | `C1` | `C2` | `C4` | `C5` |
@@ -323,13 +323,27 @@ donde peor lo haría, y en el 7b es justo donde mejora (0,850 → 0,882 numéric
 0,843 → 0,892 textual); el 14b textual oscila dentro de cinco puntos sin
 tendencia.
 
-**De qué está hecha la imprecisión.** En `C0` del 7b numérico se emiten 2.544
-afirmaciones y el verificador contradice 591 (23,2 %): 382 por dirección y 209
-por magnitud con la dirección bien. Entre las 382, **invertir el signo** explica
-41 (10,7 %): 37 sobre valores con `|z| ≥ 0,2` —1,8 % de las 2.020 afirmaciones
-fuera de la banda plana— y 4 dentro de ella. Las otras **341 (89,3 %) fallan la
-banda**: 340 aciertan el signo pero declaran tendencia con `|z| < 0,2`, y una
-llama `stable` a una desviación. El desglose por tamaño del valor citado:
+**De qué está hecha la imprecisión.** El verificador no comprueba el signo sin
+más: aplica una regla de bandas. Una afirmación `increase` exige `z ≥ 0,2`;
+`decrease`, `z ≤ -0,2`; `stable`, `|z| ≤ 0,5`. Entre 0,2 y 0,5 el signo y la
+estabilidad son ambos compatibles; por debajo de 0,2 —la banda plana— la única
+dirección compatible es `stable`; por encima de 0,5, `stable` deja de serlo. El
+acierto de dirección es la fracción de afirmaciones contrastables cuya dirección
+declarada cae en el conjunto de direcciones compatibles.
+
+En `C0` del 7b numérico se emiten 2.544 afirmaciones y el verificador contradice
+591 (23,2 %): 382 por dirección y 209 por magnitud con la dirección bien. El
+0,850 de `C0` corresponde a 2.162 de las 2.544: los 209 de magnitud no cuentan
+como error de dirección. De las 382, 41 (10,7 %) tienen el signo invertido
+respecto del `z`: 37 fuera de la banda plana (`|z| ≥ 0,2`; 1,8 % de las 2.020
+afirmaciones fuera de ella) y 4 dentro, donde cualquier tendencia es
+incompatible. Las otras 340 **aciertan el signo
+aritmético pero declaran tendencia en la banda plana**: el `z` tiene el signo que
+declaran, pero el verificador no lo cuenta como acierto porque con `|z| < 0,2` la
+única dirección compatible es `stable`. No es un error de lectura del número: es
+la decisión de llamar tendencia a una desviación que no llega al umbral. La
+afirmación restante llama `stable` a una desviación de más de 0,5. El desglose
+por tamaño del valor citado:
 
 | Valor absoluto de `z` | Claims | Dirección compatible | Lo que hace el modelo |
 |---|---:|---:|---|
@@ -727,9 +741,13 @@ eso las cifras de §5 son auditables sin volver a generar nada.
    atribuible a la decisión y no a la percepción; el precio es que la tasa de
    respaldo es un **máximo** y no una estimación de lo que el modelo haría con
    un resumen clínico.
-2. **La escala `z` borra la diferencia entre «extremo» y «ausente».** Un sensor
-   a cero y una caída fisiológica límite producen el mismo `−3.00`. No es un
-   defecto del verificador sino del input, y es justo lo que explota H4/H5.
+2. **La escala `z` borra la diferencia entre «extremo» y «ausente» en la
+   variante de cero.** Un sensor a cero y una caída fisiológica límite producen
+   el mismo `−3.00`. No es un defecto del verificador sino del input. Para
+   separar ambos casos se añade la variante `fill="missing"` (`C4_missing_eda`,
+   `C5_missing_both`): el prompt muestra `not available` y el claim sobre esa
+   modalidad queda `unsupported`. La variante de cero se conserva como control
+   de codificación, no como evidencia de un sensor ausente.
 3. **La coherencia depende de una firma congelada** de 12 features. El P0
    (medianas de `z` por clase en `C0`) da 11/12: falla `resp_rate_bpm`, cuya
    mediana de `z` es **−0,16** en las ventanas de estrés frente a **+0,24** en

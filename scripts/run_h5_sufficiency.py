@@ -868,6 +868,22 @@ def load_generated(
     return generated
 
 
+def unexpected_generated_conditions(
+    generated: Mapping[tuple[str, str, str], Mapping[str, Any]],
+    conditions: Sequence[str],
+) -> tuple[str, ...]:
+    """Condiciones con respuestas generadas que el informe no evaluaría.
+
+    El 2026-12-06 el informe del 14b se publicó con las condiciones por defecto
+    del brazo (``C0``+``C4``) mientras el corpus ya tenía ``C5``: la condición
+    sobrante se omitió **en silencio** y el eje parecía incompleto. Evaluar
+    ignora las claves que no están en ``conditions``, así que hay que
+    detectarlas antes de escribir el JSON.
+    """
+    available = {condition for (_, condition, _) in generated}
+    return tuple(sorted(available - set(conditions)))
+
+
 def evaluate_condition(
     condition: str,
     published: Sequence[Mapping[str, Any]],
@@ -1241,6 +1257,17 @@ def evaluate_phase(
             f"{output_dir or sufficiency_dir(model)}.\n"
             f"      Ejecuta antes: --proc GENERATE --experiment sufficiency "
             f"--model {model}"
+        )
+    extra = unexpected_generated_conditions(generated, conditions)
+    if extra:
+        # Mismo patrón que el ``--model`` perdido: omitir en silencio una
+        # condición ya generada deja el eje aparentemente incompleto (pasó con
+        # ``C5`` del 14b el 2026-12-06 y el informe salió sin ella).
+        raise SystemExit(
+            "[SUF] Hay respuestas generadas de condiciones que no se evalúan: "
+            f"{', '.join(extra)}.\n"
+            "      Pásalas en --conditions para no publicar un informe que las "
+            "omita en silencio."
         )
     report = evaluate_records(model, conditions, published, generated, labels, arm=arm)
     if arm == "secondary":

@@ -916,6 +916,60 @@ Transactions on Affective Computing, 16(2), 499–517,
 doi:10.1109/TAFFC.2024.3455371. PDF local:
 `docs/papers/Deep_Learning_Approaches_for_Stress_Detection_A_Survey.pdf`.
 
+#### 7.4.5 Qué aporta DREAMT al proyecto: evidencia medida y límites (2026-12-06)
+
+DREAMT no es un segundo WESAD ni busca replicar sus cifras: es la **segunda
+tarea** que comprueba si el mecanismo —abstención, respaldo, coste de la
+degradación— es una propiedad de WESAD o de la tarea. El criterio de suficiencia
+es, por tanto, **de mecanismo y de dirección**, no de precisión por celda. Las
+cifras citables son las del §7 de [`escala_dreamt.md`](escala_dreamt.md)
+(servidor, Ollama 0.40.6: generación 16630/16653/16692; evaluaciones
+16699/16700/16702; comparación 16704), sobre la cohorte congelada de 12 sujetos,
+40 ventanas por sujeto y 6 condiciones (5.760 llamadas por modelo).
+
+| Hipótesis | Evidencia medida (servidor 0.40.6) | Papel en la tesis | Límite de la lectura |
+|---|---|---|---|
+| **H4** (abstención) | `NC_absent`: **100 %** en los seis brazos modelo–vista. `C4` (núcleo ausente, con la temperatura presente): **95,2–100 %** de abstención en cinco brazos; en `medgemma` textual, 77,3 % de abstención + 22,7 % de inválidas; solo `llama` textual decide con claridad (4,8 %). En la ausencia parcial manda la terna: `C1` **87,9 / 1,3 / 17,1 %** y `C3` **45,8 / 0,2 / 56,5 %** (qwen/llama/medgemma, vista numérica) | Es el eje que motivó la escala: el **umbral común** es «no queda ninguna feature»; la ausencia parcial es (modelo × canal × representación). Con las dos vistas de WESAD, **8 brazos** sin excepción | Una pasada por celda: se lee la **dirección**, no tasas con dos decimales |
+| **H1** (coste) | Ningún brazo alcanza la referencia ni en limpio: `acc*` **0,298–0,315** frente a **0,408** (LOSO, 4.065 ventanas). Tres perfiles: cobertura (qwen), invariancia (llama) y corrección retenida (medgemma) | Muestra que el coste **no es común** y que el punto de partida ya está por debajo: el brazo **no apoya ni refuta H1** | Sin referencia supervisada **por condición**: mide nivel base, no exceso |
+| **H2a/H2b** (confianza y certeza) | Confianza degenerada en `C0`: `medgemma` responde 95 en 478 ventanas (AUROC **0,500**); `llama` responde 80 en 469 (AUROC **0,524**, sobreconfianza **+0,51**). El índice de certeza de las decididas se queda en torno a cero y apenas se mueve con la condición | Confirma que la confianza importa poco donde no hay resolución; DREAMT **no añade resolución nueva** | Ya documentado en el piloto; no se usa para sostener H2 |
+| **H3** (representación) | Medida en la escala (diferencia numérico − texto por condición, con IC bootstrap sobre sujetos), pero **no se cita en el capítulo H3** | La conclusión de representación se apoya en WESAD; DREAMT no la refuerza | Un solo modelo con diferencia grande; no hay réplica por sujeto de cada celda |
+| **H5** (respaldo) | `medgemma` numérico sube de **0,694** (`C0`) a **0,760** (`C3`) mientras su `acc*` cae de **0,304** a **0,067**; la coherencia de `llama` se mantiene en 0,93–0,97 en todas las condiciones | Replica la **desvinculación** claims↔corrección: los claims son locales y no siguen a la decisión | Sin contraprueba `cited` vs `random` en DREAMT: el eje de suficiencia es de WESAD |
+| **H6** (calidad) | Indicador propio (cobertura + plausibilidad + coherencia): detecta la manipulación (**0,997** en `C0` vs **0,600** en `NC`) pero no ordena aciertos: AUROC **0,494–0,541**, ΔAUROC **[−0,008; +0,031]**; constante en `C4`/`NC` | **Resultado negativo medido**: H6 **no evaluable** en esta tarea. El techo es de evidencia (HRV = 0; RR = 60000/HR; 16 de 18 features), no del modelo | No generaliza a tareas con varianza de calidad dentro de la condición |
+| **Reproducibilidad** | B1/B2 (qwen `C1`, R=3): abstención **0,885 vs 0,879**, acuerdo modal 0,988, `sd` de accuracy 0,001; texto modal **1,000**, cobertura 0,000. B3 (medgemma `C3`, R=3): acuerdo **0,987**, **0** cambios de etiqueta, 51,6 % de inválidas; entre jobs **0,870–0,884**, veredicto `format_volatile` | Permite citar los agregados **con cobertura** y separa formato de frontera decidir/abstenerse | Solo esas tres celdas tienen R=3; el resto es una pasada; falta el brazo limpio entre jobs (§9.11.4 de [`repetitions.md`](repetitions.md)) |
+| **Modelo** | Tres modelos: `qwen2.5:7b`, `llama3.1:8b` (control cross-familia, común a WESAD) y `medgemma:4b` (19,9 % de inválidas, 10,7 % irrecuperables) | El control de familia muestra que el mecanismo no es WESAD-específico | No es el factorial 2×2 de qwen; no están `qwen3:8b` ni `qwen2.5:14b` |
+
+**Lo que no cubre** (declarado, no pendiente oculto):
+
+1. **Una pasada en casi todo el barrido.** R=3 existe en qwen `C1` (numérico y
+   texto) y medgemma `C3`. Las diferencias grandes (0 vs 0,879) son robustas; las
+   pequeñas (p. ej. 0,310 vs 0,254) no están resueltas frente a varianza de
+   muestreo.
+2. **El ruido entre jobs solo está acotado en el brazo de formato volátil**
+   (medgemma `C3`): ~12 % de ruido en la frontera decidir/abstenerse, sin cambios
+   de etiqueta. Falta un brazo limpio con más de una etiqueta en la salida.
+3. **No hay referencia supervisada por condición**, solo limpia: H1 en DREAMT
+   mide nivel base, no exceso sobre una referencia degradada.
+4. **El techo de la tarea** (sin HRV y con el bloque cardíaco reducido a HR)
+   impide evaluar H6 y no aporta resolución a H2a.
+5. **Sin validación humana** de claims, hedges e intensificadores.
+6. **No es una generalización de wearables**: es otra tarea con un E4; no cubre
+   otros dispositivos ni el endpoint de estrés.
+
+**Lectura de suficiencia.** Con ese alcance, la evidencia **es suficiente para lo
+que la tesis afirma**: ningún resultado se apoya en DREAMT para afirmar precisión
+por celda, mejora de H1 ni H6; DREAMT aporta la réplica de mecanismo (H4, H5) y
+el resultado negativo de H6. Para endurecerla harían falta, por orden de
+rentabilidad: R=3 en 3–4 celdas frontera (≈360 llamadas por celda y vista,
+~1–1,5 h), el brazo limpio entre jobs, una referencia LOSO por condición (solo
+features, sin LLM) y la validación humana.
+
+**Procedencia de la copia local.** Las cifras citables son las del §7 de
+[`escala_dreamt.md`](escala_dreamt.md) (servidor, 0.40.6). Los JSON de
+`results/output/DREAMT/PHASE2/scale/` de esta copia local corresponden al run
+**0.30.7** —coinciden con la columna «Local» de §7.6: qwen `C1` numérico 0,294,
+llama `C4` numérico 0,523, llama `C4` textual 0,000— y **no deben citarse**; la
+tabla de §7.6 deja la diferencia declarada.
+
 ### 7.5 Datasets externos ya probados: PhysioNet 2017 y K-EmoCon (controles externos, no alternativas a WESAD)
 
 PhysioNet/CinC 2017 y K-EmoCon **no son alternativas a WESAD**: responden a una
@@ -965,7 +1019,8 @@ afectan a la comparación interna entre condiciones, que es donde viven H1–H6,
 están cuantificadas.
 
 Las alternativas no lo desplazan: **DREAMT** mejora la referencia externa pero
-cambia de fenómeno; **K-EmoCon** y **PhysioNet 2017** son controles externos de
+cambia de fenómeno (su aportación medida y sus límites están en §7.4.5);
+**K-EmoCon** y **PhysioNet 2017** son controles externos de
 concepto diferente (no validan el endpoint de estrés); **DREAMT (o un dataset
 con inducción de estrés)** como extensión para validez externa. El diseño
 más defendible es el que ya está en marcha: **WESAD como experimento principal,

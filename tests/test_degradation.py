@@ -5,12 +5,16 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
+from sources.ingestion.degrade import _degrade_array
 from sources.phase3.degradation import (
+    ALL_EFFECTIVE_CONDITIONS,
+    CONSTRUCT_CONDITIONS,
     EFFECTIVE_CONDITIONS,
     build_payload,
     features_path,
@@ -26,9 +30,27 @@ def test_features_path_clean_vs_degraded():
     assert degraded == ingest / "degraded_features" / "C4_total_eda" / "S5.features.jsonl"
 
 
-def test_effective_conditions_exclude_c3():
+def test_effective_conditions_exclude_c3_and_keep_construct_separate():
     assert "C3_total_resp" not in EFFECTIVE_CONDITIONS
     assert len(EFFECTIVE_CONDITIONS) == 5
+    assert CONSTRUCT_CONDITIONS == ("C4_missing_eda", "C5_missing_both")
+    assert len(ALL_EFFECTIVE_CONDITIONS) == 7
+    assert "C4_missing_eda" in ALL_EFFECTIVE_CONDITIONS
+    assert "C5_missing_both" in ALL_EFFECTIVE_CONDITIONS
+
+
+def test_degrade_array_fill_zero_vs_missing():
+    arr = np.arange(12, dtype=float).reshape(3, 4)
+    zero = _degrade_array(arr, 1.0, fill="zero")
+    missing = _degrade_array(arr, 1.0, fill="missing")
+    assert np.all(zero == 0.0)
+    assert np.all(np.isnan(missing))
+    # El modo parcial no usa ``fill`` y mantiene la señal original finita.
+    partial = _degrade_array(arr, 0.5, fill="missing")
+    assert np.isfinite(partial).any()
+    assert np.isnan(partial).any()
+    with pytest.raises(ValueError):
+        _degrade_array(arr, 1.0, fill="desconocido")
 
 
 def test_subject_reference_uses_provided_rows_only():

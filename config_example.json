@@ -208,6 +208,23 @@
                             "chest_EDA"
                         ],
                         "severity": 1.0
+                    },
+                    {
+                        "id": "C4_missing_eda",
+                        "channels": [
+                            "chest_EDA"
+                        ],
+                        "severity": 1.0,
+                        "fill": "missing"
+                    },
+                    {
+                        "id": "C5_missing_both",
+                        "channels": [
+                            "chest_Resp",
+                            "chest_EDA"
+                        ],
+                        "severity": 1.0,
+                        "fill": "missing"
                     }
                 ],
                 "control_motion_confounder": true,

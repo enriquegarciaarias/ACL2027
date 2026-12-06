@@ -484,5 +484,39 @@ La estructura **cualitativa** replica y el **nivel** no:
   de un job a otro —medido, `n_discordant_label` = **0** en los dos contrastes
   (jobs 16735/16736, con el instrumento al día)—. Detalle en `repetitions.md`
   §9.11.4–§9.11.6.
+
+**Plan de solidez externa (2026-12-06).** Si un revisor pide más margen, el
+mínimo rentable es, por este orden:
+
+1. **R=3 en tres celdas frontera** —`qwen2.5:7b` en `C2` y `C3` numérico,
+   `llama3.1:8b` en `C1` numérico; opcional `llama` en `C4` textual—. La escala
+   tiene **480 ventanas por condición** (12 sujetos × 40); R=3 son **1.440
+   llamadas por celda-vista**, no 360 (la cifra anterior era un error de
+   aritmética). Tres celdas: **4.320 llamadas ≈ 1 h 34** de generación (qwen
+   2 × 30 min, llama 34 min); con la cuarta, 5.760 ≈ 2 h 08. Acota la varianza
+   de muestreo y de motor; **no estrecha** el IC entre sujetos, que es el que
+   solapa en `C2`.
+2. **Brazo limpio entre jobs**: sale gratis del anterior. La rep 0 (semilla 42)
+   del job nuevo de qwen `C2` frente al corpus publicado (job 16630, misma
+   semilla y motor) es el contraste entre jobs en un brazo de formato estable y
+   con más de una etiqueta; cierra §9.11.4 sin llamadas extra. Si se quiere
+   aislar, 480 llamadas ≈ 10 min.
+3. **Referencia LOSO por condición** (solo features, sin LLM): las mismas 480
+   ventanas, features disponibles por condición (`C0` 18, `C1` 11, `C2` 18,
+   `C3` 16, `C4` 4; `NC` no computable), z-score de la noche y regresión
+   logística agrupada por sujeto. Coste medido: **2,5 s por sujeto, ≈ 30 s los
+   12**; permite leer H1 como exceso sobre el techo degradado, no solo como
+   nivel base. El techo es de un modelo lineal, no del LLM: se documenta como
+   cota, no como resultado del modelo.
+4. **Validación humana**: 200 respuestas (estratificadas por modelo × condición
+   × veredicto) y 2 jueces ciegos, con κ; ≈ 3 h 20 por juez. No la ejecuta el
+   agente; el protocolo queda en la tarea.
+
+Nada de esto cambia las afirmaciones actuales: solo amplía el margen si se
+pide. Las celdas de (1) se eligen por ser las de diferencia pequeña o cercana a
+cero: `qwen` `C2` 0,310 frente a `medgemma` 0,254; `qwen` `C3` 0,458 frente a
+`medgemma` 0,565; `llama` `C1` 0,013; y `llama` `C4` textual 0,952 (la única
+celda de `C4` por debajo de 1,000).
+
 - Heredados de WESAD: `qwen3:8b` en `C0`/`C4`, sensibilidad de temperatura,
   decisión sobre H6 y el mensaje al administrador por `sirius`.

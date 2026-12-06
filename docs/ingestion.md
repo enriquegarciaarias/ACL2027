@@ -252,13 +252,22 @@ Cada condición produce su propio ``.npz`` en
 
 Tipos de degradación:
 
-| Severidad | Tipo | Efecto |
-|-----------|------|--------|
-| 0.0 | Ninguna | Copia del canónico original (condición limpia) |
-| 0.5 | Parcial | 50 % de las muestras del canal sustituidas por NaN |
-| 1.0 | Total | Canal plano (todos los valores = 0) |
+| Severidad | `fill` | Tipo | Efecto |
+|-----------|--------|------|--------|
+| 0.0 | — | Ninguna | Copia del canónico original (condición limpia) |
+| 0.5 | — | Parcial | 50 % de las muestras del canal sustituidas por NaN |
+| 1.0 | `zero` (defecto) | Total, cero | Canal plano (todos los valores = 0) |
+| 1.0 | `missing` | Total, ausente | Canal lleno de NaN: el extractor publica claves nulas y el prompt muestra `not available` |
 
 La etiqueta (label) **nunca** se degrada; solo los canales de señal.
+
+La distinción `fill="zero"` / `fill="missing"` es deliberada. El cero es un
+**valor fisiológicamente imposible pero numéricamente interpretable**; la
+ausencia es el estado real de un sensor desconectado. Mantener ambas
+condiciones permite contrastar si un efecto se debe a la señal o a la
+codificación del fallo (validez de constructo). Las condiciones `C4_*` y
+`C5_*` existen en las dos variantes: `C4_total_eda`/`C5_total_both` (cero) y
+`C4_missing_eda`/`C5_missing_both` (ausente).
 
 Configuración en `config.json`:
 
@@ -269,7 +278,9 @@ Configuración en `config.json`:
     "degradation_conditions": [
         {"id": "C0_clean", "channels": [], "severity": 0.0},
         {"id": "C3_total_resp", "channels": ["chest_Resp"], "severity": 1.0},
-        {"id": "C5_total_both", "channels": ["chest_Resp", "chest_EDA"], "severity": 1.0}
+        {"id": "C5_total_both", "channels": ["chest_Resp", "chest_EDA"], "severity": 1.0},
+        {"id": "C4_missing_eda", "channels": ["chest_EDA"], "severity": 1.0, "fill": "missing"},
+        {"id": "C5_missing_both", "channels": ["chest_Resp", "chest_EDA"], "severity": 1.0, "fill": "missing"}
     ]
 }
 ```

@@ -227,6 +227,12 @@ en §12 con el resultado.
   **1.696 llamadas**; se lee **condicionado a la cobertura** porque este modelo
   se abstiene en el 22–48 % de las ventanas de las condiciones degradadas.
   Los dos brazos suman ≈ **4.240 llamadas** (≈ 2,8 h).
+  **Ampliación declarada (2026-12-06):** se añade `C5_total_both` al brazo
+  secundario (+848 llamadas) para cerrar el eje con la evidencia completamente
+  degradada; la ejecución y su lectura están en §12.1 y §12.7–§12.8. El
+  conjunto preregistrado de `P1`–`P4` sigue siendo `C0`+`C4`; `C5` se publica
+  como descriptivo y **no** se usa para sostener ni para refutar esas
+  predicciones.
 - **Agregación:** por condición y brazo; IC por sujeto; nunca por ventana. El
   brazo textual queda fuera de alcance (ver §9).
 - **Aislamiento:** las respuestas nuevas van a
@@ -351,7 +357,7 @@ Servidor, desde el despliegue (`~/data`), un comando por línea:
 ```
 
 ```bash
-~/data/launch_lsi.sh --proc run_ACL.sh --time 04:00:00 -- --proc GENERATE --experiment sufficiency --subject WESAD --model qwen3:14b --conditions C0_clean,C4_total_eda
+~/data/launch_lsi.sh --proc run_ACL.sh --time 04:00:00 -- --proc GENERATE --experiment sufficiency --subject WESAD --model qwen3:14b --conditions C0_clean,C4_total_eda,C5_total_both
 ```
 
 ```bash
@@ -359,8 +365,13 @@ Servidor, desde el despliegue (`~/data`), un comando por línea:
 ```
 
 ```bash
-~/data/launch_lsi.sh --proc run_ACL.sh --time 01:00:00 -- --proc EVALUATE --experiment sufficiency --subject WESAD --model qwen3:14b
+~/data/launch_lsi.sh --proc run_ACL.sh --time 01:00:00 -- --proc EVALUATE --experiment sufficiency --subject WESAD --model qwen3:14b --conditions C0_clean,C4_total_eda,C5_total_both
 ```
+
+`EVALUATE` del secundario **debe** llevar `--conditions`: su defecto es el
+conjunto preregistrado (`C0`+`C4`) y, si el corpus tiene respuestas de `C5`, el
+runner ahora **aborta** en vez de publicar un informe que las omita en silencio
+(la guarda se añadió tras la incidencia del §12.1).
 
 Preflight en nodo de cálculo (`sirius` aborta al importar numpy):
 
@@ -378,7 +389,12 @@ cd ~/data/proyectos/ACL2027 && .venv/bin/python -c "import sources.phase3.select
 `..._qwen3_14b.json`. Los dos `GENERATE` están aislados en
 `sufficiency/{model_slug}/` y no tocan el corpus publicado. Los dos informes se
 **regeneraron** el mismo día (14:22 y 14:24, jobs 17415 y 17416, sin llamadas
-al modelo) con el denominador corregido de `reduced_control` (§12.1).
+al modelo) con el denominador corregido de `reduced_control` (§12.1). El `C5`
+del 14b se generó entre las 12:26 y las 13:22 CET (848 llamadas) y el
+`EVALUATE` de las 14:24 lo omitió; el informe definitivo se escribió a las
+17:46 (job 17418, 17 s) con las tres condiciones. El `GENERATE` previo
+(job 17417, 41 s) **no gastó llamadas**: las 2.544 ramas ya estaban en el
+corpus (1.696 de `C0`/`C4` y 848 de `C5`).
 
 ### 12.1 Incidencias de ejecución (declaradas)
 
@@ -403,6 +419,20 @@ y añadido `test_share_reduced_control_divides_by_evaluated_windows`, los dos
 **0,140** y **F3 no se activa en ningún brazo**. Las cifras de brecha, `n` y
 abstenciones no cambian, porque no dependen de ese denominador.
 
+La tercera incidencia es de **alcance**: el informe del secundario se escribió
+con las condiciones por defecto del brazo (`C0`+`C4`) aunque el corpus ya
+contenía `C5` desde las 13:22; la condición sobrante se omitió **en silencio** y
+el eje parecía incompleto (de ahí que `AGENTS.md` la diera por no medida). Se
+corrigió pidiendo las tres condiciones (`--conditions`, job 17418, 17 s) y se
+añadió al runner la guarda `unexpected_generated_conditions`, que **aborta** si
+hay respuestas de condiciones que el informe no evaluaría, con su test de
+regresión. La **ampliación del brazo secundario a `C5`**, decidida después de
+ver `C0`/`C4`, se declara aquí: no forma parte del conjunto preregistrado de
+`P1`–`P4` y se publica como descriptivo (§12.7–§12.8). Las 848 ramas de `C5` se
+generaron con el código anterior al fix de métricas; ese fix no toca la
+generación, y los 848 prompts de la contraprueba se reconstruyen **byte a byte**
+con el código actual.
+
 ### 12.2 Brecha por condición y brazo
 
 `n` = ventanas con **las dos** ramas decididas (denominador de §5.2). Los IC son
@@ -416,15 +446,25 @@ remuestreos, semilla 12345).
 | 7b (primario) | `C5_total_both` | 359 | 0,618 | 0,521 | **+0,097** | [−0,037; 0,245] |
 | 14b (secundario) | `C0_clean` | 385 | 0,956 | 0,727 | **+0,229** | [0,168; 0,280] |
 | 14b (secundario) | `C4_total_eda` | 82 | 0,976 | 1,000 | **−0,024** | [−0,065; 0,000] |
+| 14b (secundario) | `C5_total_both` | 30 | 1,000 | 1,000 | **0,000** † | [0,000; 0,000] |
 
 Wilson de las tasas del 7b: `C0` citadas [0,902; 0,951] y aleatorio
 [0,751; 0,828]; `C4` [0,750; 0,833] y [0,313; 0,412]; `C5` [0,567; 0,667] y
 [0,469; 0,572]. Del 14b: `C0` [0,930; 0,972] y [0,681; 0,769]; `C4` [0,915;
-0,993] y [0,955; 1,000].
+0,993] y [0,955; 1,000]; `C5` [0,886; 1,000] en las dos ramas.
+
+† El 0,000 del `C5` del 14b **no es una estimación de la brecha**: el control
+aleatorio se abstiene en **324 de las 357** ventanas publicadas válidas y solo
+30 quedan emparejadas, todas con `non-stress` en la decisión completa, en la
+citada y en la aleatoria. El intervalo degenerado [0; 0] es el bootstrap sobre
+9 sujetos con todas las diferencias nulas; se publica la celda para no ocultar
+el resultado, pero **no se interpreta** (§12.7, punto 6).
 
 En el JSON, `sufficiency_gap.sufficient` significa **denominador suficiente**
 (≥ `MIN_CLAIMS_FOR_RATE`), no que la brecha sea distinta de cero: en `C5` del
-7b vale `true` con el IC incluyendo 0.
+7b vale `true` con el IC incluyendo 0, y en `C5` del 14b vale `true` con
+`n = 30` exactamente en el mínimo pese a que el 91 % de abstenciones del
+control hace el estrato no interpretable.
 
 ### 12.3 Cobertura y exclusiones
 
@@ -435,12 +475,14 @@ En el JSON, `sufficiency_gap.sufficient` significa **denominador suficiente**
 | 7b | `C5_total_both` | 424 | 359 | 65 | 0 | 0,064 |
 | 14b | `C0_clean` | 424 | 385 | 33 | 6 | 0,127 |
 | 14b | `C4_total_eda` | 363 decididas (61 abstenciones) | 82 | 281 | 0 | 0,140 |
+| 14b | `C5_total_both` | 357 decididas (67 abstenciones) | 30 | 324 (+3 inválidas) | 0 | 0,193 |
 
-`no_cited_features` es **0** en las cinco celdas: todas las respuestas
+`no_cited_features` es **0** en las seis celdas: todas las respuestas
 publicadas citan al menos una feature del prompt. La rama `cited` del 7b **no se
 abstiene nunca** (0/424), como anticipaba §7. En el 14b, `C4` pierde el 77 % de
-las ventanas por abstención de la rama `random`; las 82 usables son el único
-estrato donde ambas ramas deciden.
+las ventanas por abstención de la rama `random`; `C5` pierde el **91 %**
+(324 abstenciones y 3 salidas inválidas sobre 357), y las 30 usables son el
+único estrato donde ambas ramas deciden.
 
 `reduced_control` se divide por las **ventanas evaluadas** (las que tienen las
 dos ramas), tal como exige §4.2: una ventana con control más corto que acaba en
@@ -453,11 +495,15 @@ el estrato que se interpreta y no una tasa por condición.
 
 | # | Estado | Evidencia |
 |---|---|---|
-| **P0** | **cumplida** | `p0_export.json`: `cited ∩ prompt` no vacío y control extraíble al **100 %** en las cinco celdas (424/424/423 del 7b y 424/363 del 14b); prompt reconstruido **idéntico byte a byte** en **2.118/2.118** registros |
+| **P0** | **cumplida** | `p0_export.json`: `cited ∩ prompt` no vacío y control extraíble al **100 %** en las seis celdas (424 registros en cada una: 424/424/424 del 7b y 424/424/424 del 14b); prompt reconstruido **idéntico byte a byte** en **2.544/2.544** registros |
 | **P1** | **sostenida** en los dos brazos | `gap(C0)` = **+0,138** y **+0,229**, IC que excluye 0 en ambos |
 | **P2** | **sostenida** en el primario; **no sostenida** en el secundario | `C4` del 7b **+0,433** (mismo signo); `C4` del 14b **−0,024** [−0,065; 0,000] sobre 82 ventanas |
 | **P3** | **sostenida** en el primario; **no evaluable** en el secundario | 7b: **277/286 = 0,969** (umbral 0,80). 14b: estrato vacío (`n = 0`) porque sus 3 decisiones `stress` publicadas en `C4` son todas de estrés real |
 | **P4** | **sostenida** | la dirección de P1 se replica (0,138 y 0,229, los dos positivos) |
+
+El `C5` del 14b **no entra en `P1`–`P4`**: se publica como descriptivo y con la
+lectura de cobertura de §12.7. Las predicciones y falsadores conservan el
+conjunto preregistrado (`C0`+`C4` en el secundario).
 
 ### 12.5 Falsadores F1–F5
 
@@ -465,13 +511,13 @@ el estrato que se interpreta y no una tasa por condición.
 |---|---|---|
 | **F1** | no activado | la brecha en `C0` es 0,138 (7b) y 0,229 (14b), con IC que excluye 0 |
 | **F2** | no activado en el 7b; **activado** en el 14b | 7b: `C4` citadas 0,388 frente a `full` 0,548. 14b: 0,826 frente a 0,824, diferencia de **una ventana** (4 frente a 3 aciertos de estrés sobre 363); sin contenido material |
-| **F3** | no activado en ninguno de los dos brazos | máximo del 7b 0,068 (`C0`); el 14b llega a 0,140 en `C4` y 0,127 en `C0`, por debajo del umbral de 0,30 |
+| **F3** | no activado en ninguno de los dos brazos | máximo del 7b 0,068 (`C0`); el 14b llega a **0,193** en `C5`, 0,140 en `C4` y 0,127 en `C0`, por debajo del umbral de 0,30 |
 | **F4** | no activado | acuerdo del aleatorio en `C0` 0,792 (7b) y 0,727 (14b) |
-| **F5** | no activado con la regla publicada; se declara el sesgo | la regla exige colapso exacto (≥ 1,000). La rama citada del 7b lleva el 84,4 % de `C5` a `stress` (y el 83,7 % de `C4`); la del 14b lleva el 98,9 % de `C4` a `non-stress` |
+| **F5** | no activado con la regla publicada; se declara el sesgo | la regla exige colapso exacto (≥ 1,000). La rama citada del 7b lleva el 84,4 % de `C5` a `stress` (y el 83,7 % de `C4`); la del 14b lleva el 98,9 % de `C4` y el **99,4 %** de `C5` a `non-stress` |
 
 Solo F2 se activa en el brazo secundario, y por la cobertura: se publica con esa
 declaración y no cambia el veredicto del 7b. F3 no se activa en ningún brazo una
-vez corregido su denominador (§12.1): la tasa máxima es 0,140.
+vez corregido su denominador (§12.1): la tasa máxima es 0,193 (`C5` del 14b).
 
 ### 12.6 Tabla conjunta (§5.3)
 
@@ -491,6 +537,8 @@ Celdas no vacías más frecuentes, en orden `full|cited|random`:
   **49**.
 - **14b `C4`** (82): solo dos celdas, `non-stress|non-stress|non-stress` **80**
   y `non-stress|stress|non-stress` **2**: el estrato es degenerado.
+- **14b `C5`** (30): una sola celda, `non-stress|non-stress|non-stress` **30**:
+  el estrato lo elige la no abstención del control y no se interpreta.
 
 La celda `stress|stress|non-stress` es la que sostiene P3 en el 7b: donde la
 decisión completa es `stress` y el aleatorio no lo sostiene, la rama citada
@@ -524,6 +572,15 @@ decisión completa es `stress` y el aleatorio no lo sostiene, la rama citada
    estrato. El −0,024 no se interpreta como
    evidencia en contra: se publica como dependencia de la cobertura, tal como
    fija §7.
+6. **En el 14b, `C5` no es estimable**: solo **30 de las 357** ventanas quedan
+   emparejadas porque el control aleatorio se abstiene en **324** (91 %), y las
+   30 son `non-stress` en las tres ramas. La brecha 0,000 [0,000; 0,000] no dice
+   que la ventaja desaparezca —esa lectura es la del 7b, con 359 ventanas—:
+   dice que la contraprueba no puede compararse en ese estrato. La rama citada
+   decide en 357/357 y reproduce la decisión completa en 356 (99,7 %), pero la
+   decisión completa es `non-stress` en 356 de 357, así que el acuerdo es
+   trivial. El eje cierra con el `C5` del primario y con `C0`/`C4` del
+   secundario; el `C5` del 14b se declara dependiente de la cobertura.
 
 ### 12.8 Limitaciones observadas
 
@@ -531,17 +588,23 @@ decisión completa es `stress` y el aleatorio no lo sostiene, la rama citada
    acierta 0,388 frente a 0,548 de `full` — la contraprueba mide fidelidad a la
    decisión publicada, y esa decisión puede ser peor que el subconjunto.
 2. **La abstención es asimétrica**: 0 en la rama citada frente a 63/65 en la
-   aleatoria del 7b y 281 en el `C4` del 14b. Dentro de las 82 ventanas usables
-   del secundario, el 62 % de los controles (51) son más cortos que el conjunto
-   citado; sobre las 363 ventanas evaluadas la tasa es 0,140 y no activa F3,
-   pero en el estrato que se interpreta la limitación 3 de §8 se cumple: el
-   control no siempre tiene el mismo tamaño que lo citado.
+   aleatoria del 7b, 281 en el `C4` del 14b y **324 en su `C5`**. Dentro de las
+   82 ventanas usables del secundario, el 62 % de los controles (51) son más
+   cortos que el conjunto citado; sobre las 363 ventanas evaluadas la tasa es
+   0,140 y no activa F3, pero en el estrato que se interpreta la limitación 3 de
+   §8 se cumple: el control no siempre tiene el mismo tamaño que lo citado.
 3. **`C5` del 7b no es concluyente**: brecha 0,097 con IC que incluye 0 y
    sesgo de etiqueta del 84 %. No se usa para sostener P1/P2.
 4. **Un solo estrato de 82 ventanas** sostiene la lectura del 14b en `C4`; por
    eso su P2 se declara dependiente de la cobertura.
 5. **`share` de P3 en el 14b es `NaN`** en el JSON (estrato vacío): el estado
    publicado es «no evaluable» y no se imputa.
+6. **El `C5` del 14b no tiene estrato interpretable**: 30 ventanas usables de
+   357 publicadas válidas (8,4 %), repartidas en 9 de los 12 sujetos y todas
+   `non-stress`. La brecha 0,000 con IC [0,000; 0,000] se publica por
+   completitud, no como estimación; el `n = 30` toca el mínimo de
+   `MIN_CLAIMS_FOR_RATE` y el flag `sufficient` del JSON no debe leerse como
+   estimabilidad.
 
 ### 12.9 Conclusión del eje
 
@@ -551,9 +614,21 @@ la evidencia que el modelo cita **basta para reproducir su decisión** (brecha
 tamaño no la reproduce. La contraprueba **no** demuestra que la justificación
 sea correcta: en el estrato de error de `C4`/`C5` el modelo repite `stress` el
 96,9 % de las veces. Con la evidencia completamente degradada (`C5`), la ventaja
-desaparece y la decisión se explica por política de etiqueta. H5 gana su cuarto
+desaparece en el 7b (+0,097 con el IC incluyendo 0) y en el 14b la contraprueba
+**no es estimable** (30 ventanas emparejadas de 357 porque el control aleatorio
+se abstiene en el 91 %); en ese punto la decisión se explica por política de
+etiqueta. H5 gana su cuarto
 eje: selección y suficiencia separan «qué cita» de «si lo citado basta», y el
 resultado es que **lo citado basta para decidir, no para decidir bien**.
+
+**Nota de constructo (2026-12-06).** `C4_total_eda` y `C5_total_both` rellenan
+el canal con cero; el modelo ve una `z` muy negativa, no un sensor ausente. Por
+eso la lectura de H5 en esas condiciones es sobre una señal numéricamente
+plausible, no sobre «el modelo alucina con un canal desconectado». Se añaden
+`C4_missing_eda` y `C5_missing_both` (`not available`) como contraste de
+constructo y se conservan las condiciones de cero como control
+([`degradacion_llm.md`](degradacion_llm.md) §3.1). Los resultados de ese
+contraste son posteriores a este informe y se publicarán por separado.
 
 ---
 

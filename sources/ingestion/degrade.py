@@ -8,8 +8,9 @@ degradación produce su propio ``.npz`` en
 
 Tipos de degradación soportados:
 
-- ``severity == 1.0``: canal plano (todos los valores = 0). Simula sensor
-  desconectado o señal inutilizable.
+- ``severity == 1.0``: canal totalmente degradado. ``fill="zero"`` lo deja
+  plano en ceros (fallo de dispositivo que reporta 0); ``fill="missing"`` lo
+  convierte en NaN (sensor desconectado: ausencia real, no un valor).
 - ``severity == 0.5``: degradación parcial — 50 % de las muestras sustituidas
   por NaN (dropout aleatorio).
 - ``severity == 0.0``: sin degradación (copia del canónico original).
@@ -45,21 +46,27 @@ def degraded_paths(subject: str, condition_id: str) -> tuple[Path, Path]:
     return base / f"{subject}.npz", base / f"{subject}.meta.json"
 
 
-def _degrade_array(arr: np.ndarray, severity: float) -> np.ndarray:
+def _degrade_array(arr: np.ndarray, severity: float, *, fill: str = "zero") -> np.ndarray:
     """Aplica degradación a un array 1D o 2D.
 
     Args:
         arr: array de señal original.
         severity: 0.0 (sin degradación), 0.5 (parcial: 50 % NaN),
-                  1.0 (total: canal plano en ceros).
+                  1.0 (total).
+        fill: solo para ``severity == 1.0``. ``"zero"`` deja el canal plano en
+            ceros; ``"missing"`` lo llena de NaN (ausencia, no valor).
 
     Returns:
         array degradado (misma forma, float32).
     """
+    if fill not in ("zero", "missing"):
+        raise ValueError(f"fill desconocido: {fill!r}; use 'zero' o 'missing'")
     out = arr.astype(np.float32).copy()
     if severity <= 0.0:
         return out
     if severity >= 1.0:
+        if fill == "missing":
+            return np.full_like(out, np.nan)
         return np.zeros_like(out)
 
     # Degradación parcial: sustituir `severity` fracción de muestras por NaN
@@ -77,6 +84,7 @@ def _condition_fingerprint(
     condition_id: str,
     channels: list[str],
     severity: float,
+    fill: str,
     canonical_sha256: str,
 ) -> str:
     """Calcula el fingerprint de una condición degradada."""
@@ -88,12 +96,16 @@ def _condition_fingerprint(
         "severity": float(severity),
         "canonical_sha256": canonical_sha256,
     }
+    # Compatibilidad con los artefactos de zero-fill ya generados: el relleno
+    # por defecto no entra en el fingerprint. Solo ``missing`` lo cambia.
+    if fill != "zero":
+        payload["fill"] = fill
     return build_fingerprint(payload)
 
 
-def _condition_id_hash(channels: list[str], severity: float) -> str:
+def _condition_id_hash(channels: list[str], severity: float, fill: str) -> str:
     """Genera un identificador corto y determinístico para una condición."""
-    payload = f"{','.join(sorted(channels))}:{severity:.2f}"
+    payload = f"{','.join(sorted(channels))}:{severity:.2f}:{fill}"
     return "deg_" + hashlib.sha256(payload.encode()).hexdigest()[:8]
 
 
@@ -155,12 +167,19 @@ def run_degrade(
         cond_id = str(cond.get("id", ""))
         channels = list(cond.get("channels", []))
         severity = float(cond.get("severity", 0.0))
+        fill = str(cond.get("fill", "zero")).strip().lower()
+
+        if fill not in ("zero", "missing"):
+            raise ValueError(
+                f"condición {cond_id!r}: fill desconocido {fill!r}; "
+                "use 'zero' o 'missing'"
+            )
 
         if not cond_id:
-            cond_id = _condition_id_hash(channels, severity)
+            cond_id = _condition_id_hash(channels, severity, fill)
 
         fingerprint = _condition_fingerprint(
-            subject, cond_id, channels, severity, canonical_sha256
+            subject, cond_id, channels, severity, fill, canonical_sha256
         )
 
         out_npz, out_meta = degraded_paths(subject, cond_id)
@@ -182,6 +201,7 @@ def run_degrade(
                     "condition_id": cond_id,
                     "channels": channels,
                     "severity": severity,
+                    "fill": fill,
                     "status": "reused",
                     "fingerprint": fingerprint,
                     "npz": str(out_npz),
@@ -205,7 +225,7 @@ def run_degrade(
                         f"[degrade] {subject}/{cond_id}: canal '{ch}' no encontrado en canónico; se omite",
                     )
                     continue
-            degraded[key] = _degrade_array(degraded[key], severity)
+            degraded[key] = _degrade_array(degraded[key], severity, fill=fill)
 
         # Guardar .npz degradado
         ensure_dir(out_npz.parent)
@@ -223,6 +243,7 @@ def run_degrade(
             "condition_id": cond_id,
             "channels": channels,
             "severity": severity,
+            "fill": fill,
             "source_canonical": str(npz_path),
             "source_canonical_sha256": canonical_sha256,
             "degraded_file": str(out_npz),
@@ -244,6 +265,7 @@ def run_degrade(
                 "condition_id": cond_id,
                 "channels": channels,
                 "severity": severity,
+                "fill": fill,
                 "status": "ok",
                 "fingerprint": fingerprint,
                 "npz": str(out_npz),

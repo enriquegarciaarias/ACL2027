@@ -27,8 +27,27 @@ def extract(
         "min_cycles": int(p["min_cycles"]),
     }
     builder = FeatureBuilder("neurokit2.rsp_peaks", nk.__version__, params)
-    flags: list[str] = []
 
+    if resp[np.isfinite(resp)].size == 0:
+        # Modalidad ausente: claves nulas para que el prompt diga
+        # ``not available``; no se intenta limpiar una señal sin muestras.
+        for name, unit in (
+            ("resp_rate_bpm", "1/min"),
+            ("resp_interval_cv", "ratio"),
+            ("resp_amplitude_pct", "%"),
+            ("resp_std_pct", "%"),
+            ("resp_n_cycles", "count"),
+        ):
+            builder.add(name, None, unit)
+        return builder.features, modality_quality(
+            0.0,
+            ["no_finite"],
+            n_cycles=0,
+            rate_bpm=None,
+            interval_cv=None,
+        )
+
+    flags: list[str] = []
     cleaned = nk.rsp_clean(resp, sampling_rate=fs, method=p["clean_method"])
     _, info = nk.rsp_peaks(cleaned, sampling_rate=fs)
     troughs = np.asarray(info.get("RSP_Troughs", []), dtype=int)

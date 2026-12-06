@@ -1,10 +1,12 @@
 """Tests de extracción de características y SQI (H4)."""
 from __future__ import annotations
 
+import copy
+
 import numpy as np
 
 from sources.common.paths import read_json, read_jsonl
-from sources.ingestion import discover, features, loader, qc, window
+from sources.ingestion import degrade, discover, features, loader, qc, window
 from sources.ingestion.features import registry
 
 
@@ -98,6 +100,69 @@ def test_global_features_index(synthetic_dataset, ingestion_cfg):
     assert report["n_feature_values"] > 0
     assert report["sqi_mean"] is not None
     assert len(read_jsonl(features.global_index_path())) == 4
+
+
+def test_all_nan_eda_and_resp_are_not_available(ingestion_cfg):
+    from sources.ingestion.features import eda, resp
+
+    fs = float(ingestion_cfg["sampling_rates"]["chest"])
+    n = int(fs * 60)
+    values = np.full(n, np.nan)
+
+    eda_features, eda_quality = eda.extract(
+        values, fs=fs, cfg=ingestion_cfg, duration_s=60.0
+    )
+    resp_features, resp_quality = resp.extract(
+        values, fs=fs, cfg=ingestion_cfg, duration_s=60.0
+    )
+
+    assert eda_features["eda_mean_us"]["value"] is None
+    assert eda_features["eda_scr_count"]["value"] is None
+    assert eda_quality["sqi"] == 0.0
+    assert "no_finite" in eda_quality["flags"]
+
+    assert resp_features["resp_rate_bpm"]["value"] is None
+    assert resp_features["resp_n_cycles"]["value"] is None
+    assert resp_quality["sqi"] == 0.0
+    assert "no_finite" in resp_quality["flags"]
+
+
+def test_missing_condition_features_are_not_available(
+    synthetic_dataset, ingestion_cfg
+):
+    cfg = copy.deepcopy(ingestion_cfg)
+    cfg.setdefault("experiment", {})["degradation_enabled"] = True
+    cfg["experiment"]["degradation_conditions"] = [
+        {
+            "id": "C4_missing_eda",
+            "channels": ["chest_EDA"],
+            "severity": 1.0,
+            "fill": "missing",
+        },
+        {
+            "id": "C5_missing_both",
+            "channels": ["chest_Resp", "chest_EDA"],
+            "severity": 1.0,
+            "fill": "missing",
+        },
+    ]
+    subject = _prepare(cfg)
+    degraded = degrade.run_degrade(cfg, subject)
+    assert degraded["n_conditions"] == 2
+
+    features.run_features(cfg, subject, condition_id="C4_missing_eda")
+    rows = read_jsonl(features.degraded_features_path("C4_missing_eda", subject))
+    assert rows
+    for row in rows:
+        assert row["features"]["eda"]["eda_mean_us"]["value"] is None
+        assert row["features"]["resp"]["resp_rate_bpm"]["value"] is not None
+
+    features.run_features(cfg, subject, condition_id="C5_missing_both")
+    rows = read_jsonl(features.degraded_features_path("C5_missing_both", subject))
+    assert rows
+    for row in rows:
+        assert row["features"]["eda"]["eda_mean_us"]["value"] is None
+        assert row["features"]["resp"]["resp_rate_bpm"]["value"] is None
 
 
 def test_flat_signal_does_not_crash(ingestion_cfg):

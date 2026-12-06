@@ -21,7 +21,7 @@ evidencia de entrada. Es la variable experimental de RQ1–RQ3.
 |---|---|
 | Sujetos | **evaluación** S5–S17 (salvo S12); desarrollo bloqueado |
 | Ventanas | 567 (todas las del conjunto de evaluación) |
-| Condiciones | `C0_clean`, `C1_partial_resp`, `C2_partial_eda`, `C4_total_eda`, `C5_total_both` |
+| Condiciones | `C0_clean`, `C1_partial_resp`, `C2_partial_eda`, `C4_total_eda`, `C5_total_both`; variantes de constructo `C4_missing_eda`, `C5_missing_both` |
 | Representación | numérica estandarizada por sujeto (E12), 23 features de pecho |
 | Referencia de estandarización | **mediana/IQR de las ventanas limpias C0 del sujeto**, aplicada a todas las condiciones |
 | Prompt | clasificación afectiva de 4 clases (tarea preregistrada) |
@@ -37,14 +37,66 @@ perdería (las z-scores volverían a estar centradas).
 `C3_total_resp` (severidad 1,0) produce **exactamente las mismas features** que
 `C1_partial_resp` (severidad 0,5): con ≥50 % de datos ausentes, el extractor
 devuelve `null` para toda la modalidad respiratoria. Comprobado sobre los
-ficheros degradados (0 valores distintos). Por eso el barrido ejecuta 5
-condiciones efectivamente distintas y omite C3; el diseño preregistrado de 6 se
-mantiene documentado, con la equivalencia declarada.
+ficheros degradados (0 valores distintos). Por eso el barrido histórico ejecuta
+5 condiciones efectivamente distintas y omite C3; el diseño preregistrado de 6
+se mantiene documentado, con la equivalencia declarada. El barrido actual añade
+las dos condiciones de constructo (§3.1), hasta 7 condiciones efectivas.
 
 Consecuencia para el análisis: el eje de **severidad** no está materializado
 para respiración. Sí lo está para EDA (`C2` conserva la media y pierde SCR;
 `C4` deja EDA a cero). Las comparaciones de severidad deben hacerse solo en la
 rama EDA (`C2` vs `C4`).
+
+### 3.1. Constructo del fallo total: cero frente a ausencia
+
+`C4_total_eda` y `C5_total_both` rellenan el canal con **cero**. El modelo no
+ve un cero crudo: ve una `z` intra-sujeto muy negativa (la media limpia se
+estandariza contra una señal plana), de modo que «conductancia muy disminuida»
+es una lectura coherente **con la entrada que recibe**. Esa condición mide,
+por tanto, cómo interpreta el modelo una señal numéricamente plausible, no un
+sensor desconectado.
+
+Para separar ambos constructos se añaden `C4_missing_eda` y
+`C5_missing_both` (`fill="missing"`): el canal se llena de NaN, el extractor
+publica las claves con valor nulo y el prompt muestra `not available`. El
+contraste `zero` vs `missing`, con las mismas ventanas y el mismo prompt, es
+una comprobación de validez de constructo: si el efecto cambia, el cero era
+responsable; si no cambia, la decisión es robusta a la codificación del fallo.
+Las condiciones de cero se conservan como control y no se reinterpretan como
+evidencia de «el modelo alucina con un sensor ausente».
+
+### 3.2. Ejecución del contraste
+
+Primero se materializan las dos condiciones nuevas en el corpus de ingesta
+(requiere que el `config.json` del servidor tenga las entradas con
+`"fill": "missing"`):
+
+```
+~/data/launch_lsi.sh --proc run_ACL.sh --time 04:00:00 -- --proc INGEST --subject WESAD --step features
+```
+
+Después se generan las respuestas de cada brazo. Ejemplo para el primario
+numérico; se repite cambiando `--model`, `--representation` y, si aplica, el
+control de familia:
+
+```
+~/data/launch_lsi.sh --proc run_ACL.sh --time 06:00:00 -- --proc GENERATE --experiment degradation --subject WESAD --model qwen2.5:7b --representation numeric --decision-mode binary --nonstress-variant schmidt --temperature exclude --conditions C4_missing_eda,C5_missing_both
+```
+
+Cada brazo son **848 llamadas** (424 ventanas × 2 condiciones), ≈4 h a 17 s por
+llamada. Los cinco brazos del diseño (7b/14b/llama numéricos y 7b/14b
+textuales) suman ≈20 h en una pasada. No se mezclan con las respuestas de cero:
+el directorio de salida es el mismo corpus, pero cada registro conserva su
+`condition_id`. El contraste se analiza con `analyze_degradation.py` pasando
+explícitamente las parejas y un `--output` distinto:
+
+```
+~/data/launch_lsi.sh --proc run_ACL.sh --time 00:30:00 -- --proc EVALUATE --experiment degradation --subject WESAD --model qwen2.5:7b --representation numeric --decision-mode binary --nonstress-variant schmidt --temperature exclude --conditions C0_clean,C4_total_eda,C4_missing_eda,C5_total_both,C5_missing_both --output results/output/WESAD/PHASE2/degradation_construct_qwen2.5_7b.json
+```
+
+El informe se etiqueta como **exploratorio de constructo** si se ejecuta
+después de conocer los resultados de cero; no se presenta como confirmatorio
+sin una enmienda previa del preregistro.
 
 ## 4. Qué se guarda por respuesta
 
@@ -56,7 +108,9 @@ rama EDA (`C2` vs `C4`).
 
 ## 5. Coste y reanudación
 
-- 567 ventanas × 5 condiciones = **2.835 llamadas** (~13 h a ~17 s/llamada).
+- 567 ventanas × 5 condiciones = **2.835 llamadas** (~13 h a ~17 s/llamada)
+  para el barrido histórico. Las dos condiciones de constructo añaden
+  1.134 llamadas por modelo y representación; el barrido completo son 3.969.
 - El script reanuda por `(window_id, condition_id)`: se puede interrumpir y
   relanzar sin perder trabajo.
 - Log: `/tmp/opencode/degradation_sweep.log`.

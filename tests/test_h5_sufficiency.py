@@ -354,6 +354,26 @@ def test_existing_branches_retries_timeouts(tmp_path):
     assert n_retry == 1
 
 
+def test_unexpected_generated_conditions_detects_omitted_conditions():
+    """Evaluar no debe ignorar en silencio condiciones ya generadas.
+
+    Regresión del 2026-12-06: el informe del 14b se publicó con ``C0``+``C4``
+    (defecto del brazo) mientras el corpus tenía ``C5``; la condición sobrante
+    desapareció del JSON sin aviso y el eje parecía incompleto.
+    """
+    generated = {
+        ("w1", "C0_clean", "cited"): {},
+        ("w1", "C5_total_both", "random"): {},
+    }
+    assert suf.unexpected_generated_conditions(
+        generated, ("C0_clean", "C4_total_eda")
+    ) == ("C5_total_both",)
+    assert suf.unexpected_generated_conditions(
+        generated, ("C0_clean", "C5_total_both")
+    ) == ()
+    assert suf.unexpected_generated_conditions({}, ("C0_clean",)) == ()
+
+
 CORPUS_READY = (
     REPO_ROOT / "results" / "output" / "WESAD" / "INGEST" / "features" / "S5.features.jsonl"
 ).is_file() and (

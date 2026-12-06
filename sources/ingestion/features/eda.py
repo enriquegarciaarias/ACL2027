@@ -27,8 +27,6 @@ def extract(
     p = cfg["features"]["eda"]
     eda = np.asarray(values, dtype=float).reshape(-1)
     finite = eda[np.isfinite(eda)]
-    if finite.size == 0:
-        raise ValueError("EDA sin valores finitos")
 
     params = {
         "sampling_rate": float(fs),
@@ -38,6 +36,32 @@ def extract(
         "min_scr_amplitude_us": float(p["min_scr_amplitude_us"]),
     }
     builder = FeatureBuilder("neurokit2.eda_phasic", nk.__version__, params)
+
+    if finite.size == 0:
+        # Canal ausente (p. ej. ``fill="missing"``): se publican las claves con
+        # valor nulo para que el prompt muestre ``not available`` en vez de
+        # omitir la modalidad o inventar un cero.
+        for name, unit in (
+            ("eda_mean_us", "uS"),
+            ("eda_std_us", "uS"),
+            ("eda_slope_us_per_s", "uS/s"),
+            ("eda_tonic_mean_us", "uS"),
+            ("eda_phasic_std_us", "uS"),
+            ("eda_scr_candidates", "count"),
+            ("eda_scr_count", "count"),
+            ("eda_scr_rate_per_min", "1/min"),
+            ("eda_scr_amplitude_mean_us", "uS"),
+            ("eda_scr_amplitude_max_us", "uS"),
+        ):
+            builder.add(name, None, unit)
+        return builder.features, modality_quality(
+            0.0,
+            ["no_finite"],
+            scr_count=None,
+            mean_us=None,
+            std_us=None,
+        )
+
     flags: list[str] = []
 
     mean = float(finite.mean())

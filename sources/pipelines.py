@@ -400,7 +400,19 @@ def build_evaluate_argv(experiment: str, args: Any) -> list[str]:
                 "[EVALUATE] La contraprueba de H5 no admite --repetitions: es "
                 "de una pasada por ventana (docs/h5_suficiencia.md §7)."
             )
+        # ``--model`` debe reenviarse: el runner infiere el brazo del modelo y,
+        # sin esta bandera, ``--model qwen3:14b`` se perdía en silencio y el
+        # informe del brazo secundario se calculaba sobre el corpus primario
+        # (mismo informe, sin error).
         argv.extend(["--phase", "evaluate"])
+        _append_flag(
+            argv,
+            "--model",
+            getattr(args, "model", None)
+            or ((processControl.defaults or {}).get("llm", {}) or {}).get(
+                "primary_model"
+            ),
+        )
         _append_flag(argv, "--conditions", getattr(args, "conditions", None))
         _append_flag(argv, "--subjects", getattr(args, "subjects", None))
         _append_flag(argv, "--temperature", getattr(args, "temperature", None))

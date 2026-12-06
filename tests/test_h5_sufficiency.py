@@ -423,6 +423,23 @@ def test_pipelines_build_sufficiency_argv():
 
     evaluate = build_evaluate_argv("sufficiency", Args())
     assert evaluate[:2] == ["--phase", "evaluate"]
+    # Regresión: sin ``--model`` el runner caía al brazo primario y el informe
+    # del 14b reproducía el del 7b sin error (jobs 17392/17393, 2026-12-06).
+    assert "--model" in evaluate and "qwen2.5:7b" in evaluate
+    assert evaluate[evaluate.index("--conditions") + 1] == "C0_clean,C4_total_eda"
+
+
+def test_pipelines_forward_secondary_model_on_evaluate():
+    class Args:
+        model = "qwen3:14b"
+        conditions = None
+        subjects = None
+        temperature = None
+        repetitions = 1
+        output = None
+
+    evaluate = build_evaluate_argv("sufficiency", Args())
+    assert evaluate[evaluate.index("--model") + 1] == "qwen3:14b"
 
 
 def test_pipelines_reject_repetitions_for_sufficiency():

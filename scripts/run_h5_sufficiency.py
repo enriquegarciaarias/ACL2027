@@ -1222,8 +1222,22 @@ def evaluate_phase(
 ) -> dict[str, Any]:
     """Escribe ``sufficiency_report_{modelo}.json``."""
     labels = load_labels()
+    print(
+        f"[SUF] evaluate modelo={model} condiciones={','.join(conditions)} "
+        f"brazo={arm}"
+    )
     published = load_published(model, conditions, subjects, labels)
     generated = load_generated(output_dir or sufficiency_dir(model), subjects)
+    if not generated:
+        # Sin respuestas del modelo pedido no hay informe: publicar tasas a 0
+        # sería un fallo silencioso (pasó al evaluar el brazo secundario con el
+        # ``--model`` perdido por el CLI).
+        raise SystemExit(
+            f"[SUF] No hay respuestas de suficiencia para {model!r} en "
+            f"{output_dir or sufficiency_dir(model)}.\n"
+            f"      Ejecuta antes: --proc GENERATE --experiment sufficiency "
+            f"--model {model}"
+        )
     report = evaluate_records(model, conditions, published, generated, labels, arm=arm)
     if arm == "secondary":
         primary_path = PHASE2_DIR / (

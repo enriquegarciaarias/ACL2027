@@ -358,6 +358,10 @@ Servidor, desde el despliegue (`~/data`), un comando por línea:
 ~/data/launch_lsi.sh --proc run_ACL.sh --time 01:00:00 -- --proc EVALUATE --experiment sufficiency --subject WESAD --model qwen2.5:7b
 ```
 
+```bash
+~/data/launch_lsi.sh --proc run_ACL.sh --time 01:00:00 -- --proc EVALUATE --experiment sufficiency --subject WESAD --model qwen3:14b
+```
+
 Preflight en nodo de cálculo (`sirius` aborta al importar numpy):
 
 ```bash
@@ -372,9 +376,11 @@ cd ~/data/proyectos/ACL2027 && .venv/bin/python -c "import sources.phase3.select
 `EVALUATE` del §11 sobre el corpus primario. Informes:
 `results/output/WESAD/PHASE2/sufficiency_report_qwen2_5_7b.json` y
 `..._qwen3_14b.json`. Los dos `GENERATE` están aislados en
-`sufficiency/{model_slug}/` y no tocan el corpus publicado.
+`sufficiency/{model_slug}/` y no tocan el corpus publicado. Los dos informes se
+**regeneraron** el mismo día (14:22 y 14:24, jobs 17415 y 17416, sin llamadas
+al modelo) con el denominador corregido de `reduced_control` (§12.1).
 
-### 12.1 Incidencia de ejecución (declarada)
+### 12.1 Incidencias de ejecución (declaradas)
 
 El `EVALUATE` del brazo secundario se lanzó cuando
 `build_evaluate_argv` no reenviaba `--model`: el runner cayó al brazo
@@ -385,6 +391,17 @@ modelo pedido—, se regeneró el informe del secundario y se añadieron dos
 aserciones de regresión. El contenido del informe del 7b es válido —17393
 solo replicó lo que ya había calculado 17392— y el del 14b se regeneró después
 (`generated_at` 10:08Z). Los dos `GENERATE` sí reenviaban el modelo.
+
+La segunda incidencia es de instrumento: `share_reduced_control` se dividía por
+`n_usable` en vez de por las ventanas evaluadas, contra la regla de §4.2
+(«las ventanas descartadas se publican al lado de la tasa, nunca en el
+denominador de otra cosa»). El informe del 14b publicaba **2,3** en
+`C5_total_both` (imposible: 2,3 controles reducidos por ventana) y 0,622 en
+`C4`, y con ese 0,622 se activaba **F3 por artefacto**. Corregido el denominador
+y añadido `test_share_reduced_control_divides_by_evaluated_windows`, los dos
+`EVALUATE` se repitieron (jobs 17415 y 17416, 17 y 16 s): el `C4` del 14b da
+**0,140** y **F3 no se activa en ningún brazo**. Las cifras de brecha, `n` y
+abstenciones no cambian, porque no dependen de ese denominador.
 
 ### 12.2 Brecha por condición y brazo
 
@@ -413,17 +430,24 @@ En el JSON, `sufficiency_gap.sufficient` significa **denominador suficiente**
 
 | Brazo | Condición | publicadas | usables | abstención `random` | abstención `cited` | `reduced_control` |
 |---|---|---|---|---|---|---|
-| 7b | `C0_clean` | 424 | 419 | 5 | 0 | 0,069 |
-| 7b | `C4_total_eda` | 423 válidas (1 inválida) | 360 | 63 | 0 | 0,011 |
-| 7b | `C5_total_both` | 424 | 359 | 65 | 0 | 0,075 |
-| 14b | `C0_clean` | 424 | 385 | 33 | 6 | 0,140 |
-| 14b | `C4_total_eda` | 363 decididas (61 abstenciones) | 82 | 281 | 0 | 0,622 |
+| 7b | `C0_clean` | 424 | 419 | 5 | 0 | 0,068 |
+| 7b | `C4_total_eda` | 423 válidas (1 inválida) | 360 | 63 | 0 | 0,010 |
+| 7b | `C5_total_both` | 424 | 359 | 65 | 0 | 0,064 |
+| 14b | `C0_clean` | 424 | 385 | 33 | 6 | 0,127 |
+| 14b | `C4_total_eda` | 363 decididas (61 abstenciones) | 82 | 281 | 0 | 0,140 |
 
 `no_cited_features` es **0** en las cinco celdas: todas las respuestas
 publicadas citan al menos una feature del prompt. La rama `cited` del 7b **no se
 abstiene nunca** (0/424), como anticipaba §7. En el 14b, `C4` pierde el 77 % de
 las ventanas por abstención de la rama `random`; las 82 usables son el único
 estrato donde ambas ramas deciden.
+
+`reduced_control` se divide por las **ventanas evaluadas** (las que tienen las
+dos ramas), tal como exige §4.2: una ventana con control más corto que acaba en
+abstención sigue contándose en el numerador pero no cambia el denominador. Por
+eso la tasa queda entre 0 y 1; el 62 % de controles reducidos que se cita para
+el `C4` del 14b es la misma cuenta **dentro de las 82 usables** (51/82), que es
+el estrato que se interpreta y no una tasa por condición.
 
 ### 12.4 Predicciones P0–P4
 
@@ -441,12 +465,13 @@ estrato donde ambas ramas deciden.
 |---|---|---|
 | **F1** | no activado | la brecha en `C0` es 0,138 (7b) y 0,229 (14b), con IC que excluye 0 |
 | **F2** | no activado en el 7b; **activado** en el 14b | 7b: `C4` citadas 0,388 frente a `full` 0,548. 14b: 0,826 frente a 0,824, diferencia de **una ventana** (4 frente a 3 aciertos de estrés sobre 363); sin contenido material |
-| **F3** | no activado en el 7b; **activado** en el 14b | máximo del 7b 0,075; el 14b tiene `reduced_control` **0,622** en `C4` |
+| **F3** | no activado en ninguno de los dos brazos | máximo del 7b 0,068 (`C0`); el 14b llega a 0,140 en `C4` y 0,127 en `C0`, por debajo del umbral de 0,30 |
 | **F4** | no activado | acuerdo del aleatorio en `C0` 0,792 (7b) y 0,727 (14b) |
 | **F5** | no activado con la regla publicada; se declara el sesgo | la regla exige colapso exacto (≥ 1,000). La rama citada del 7b lleva el 84,4 % de `C5` a `stress` (y el 83,7 % de `C4`); la del 14b lleva el 98,9 % de `C4` a `non-stress` |
 
-F2 y F3 se activan en el brazo secundario por la cobertura, no por un efecto
-estimable: se publican con esa declaración y no cambian el veredicto del 7b.
+Solo F2 se activa en el brazo secundario, y por la cobertura: se publica con esa
+declaración y no cambia el veredicto del 7b. F3 no se activa en ningún brazo una
+vez corregido su denominador (§12.1): la tasa máxima es 0,140.
 
 ### 12.6 Tabla conjunta (§5.3)
 
@@ -495,7 +520,8 @@ decisión completa es `stress` y el aleatorio no lo sostiene, la rama citada
    vecindad de F5, declarada.
 5. **El brazo secundario replica la dirección de P1** pero **no evalúa P2**: en
    `C4` el aleatorio se abstiene en 281 de 363 ventanas y solo quedan 82
-   usables, con el 62 % de controles reducidos. El −0,024 no se interpreta como
+   usables, con el 62 % de controles más cortos que el citado dentro de ese
+   estrato. El −0,024 no se interpreta como
    evidencia en contra: se publica como dependencia de la cobertura, tal como
    fija §7.
 
@@ -505,9 +531,11 @@ decisión completa es `stress` y el aleatorio no lo sostiene, la rama citada
    acierta 0,388 frente a 0,548 de `full` — la contraprueba mide fidelidad a la
    decisión publicada, y esa decisión puede ser peor que el subconjunto.
 2. **La abstención es asimétrica**: 0 en la rama citada frente a 63/65 en la
-   aleatoria del 7b y 281 en el `C4` del 14b. Con `reduced_control = 0,622`, el
-   prompt del control es más corto que el citado: la limitación 3 de §8 se
-   activa de hecho en el secundario.
+   aleatoria del 7b y 281 en el `C4` del 14b. Dentro de las 82 ventanas usables
+   del secundario, el 62 % de los controles (51) son más cortos que el conjunto
+   citado; sobre las 363 ventanas evaluadas la tasa es 0,140 y no activa F3,
+   pero en el estrato que se interpreta la limitación 3 de §8 se cumple: el
+   control no siempre tiene el mismo tamaño que lo citado.
 3. **`C5` del 7b no es concluyente**: brecha 0,097 con IC que incluye 0 y
    sesgo de etiqueta del 84 %. No se usa para sostener P1/P2.
 4. **Un solo estrato de 82 ventanas** sostiene la lectura del 14b en `C4`; por

@@ -631,8 +631,9 @@ entrada completa (`full`) se reutiliza. Estadístico: brecha
 - **`C5` no es concluyente** en el 7b (+0,097 con IC que incluye 0; 84 % de
   `stress` en ambas ramas): la política de etiqueta domina.
 - **El 14b replica P1 pero no evalúa P2**: en `C4` el aleatorio se abstiene en
-  281 de 363 ventanas y solo quedan 82 usables (62 % de controles reducidos);
-  el −0,024 se publica condicionado a la cobertura, no como evidencia en contra.
+  281 de 363 ventanas y solo quedan 82 usables (62 % de controles más cortos
+  que el citado dentro de ese estrato); el −0,024 se publica condicionado a la
+  cobertura, no como evidencia en contra.
 
 Detalle de P0–P4, F1–F5, tabla conjunta y limitaciones en
 [`h5_suficiencia.md`](h5_suficiencia.md) §12.

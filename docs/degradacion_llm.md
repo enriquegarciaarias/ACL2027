@@ -184,7 +184,9 @@ python scripts/analyze_degradation.py --model qwen3:14b --decision-mode binary
   (`stress` | `non-stress` | `abstain`).
 - El analizador evalúa con `evaluate_binary_records` (sin mapeo desde 4 clases):
   accuracy, balanced, precisión/recall de `stress`, cobertura, AUROC, Brier, ECE,
-  claims y certeza (separada por decisión).
+  claims y certeza (separada por decisión). Publica además `F1*` (F1 macro con
+  la abstención como error) y `F1+*` (F1 de `stress` con la abstención como
+  error); el `F1` histórico sigue midiéndose sobre decididas.
 - `compare_models.py --decision-mode binary` compara dos modelos en esa tarea.
 
 Motivo: con el prompt de 4 clases el modelo **nunca** optimiza la frontera

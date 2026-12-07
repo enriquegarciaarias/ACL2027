@@ -621,6 +621,10 @@ def analyze_group_binary(
         "brier": metrics["brier"],
         "auroc": metrics.get("auroc_stress", float("nan")),
         "f1_stress": metrics.get("f1_stress", float("nan")),
+        "f1_stress_star": metrics.get("f1_stress_star", float("nan")),
+        "f1_nonstress_star": metrics.get("f1_nonstress_star", float("nan")),
+        "f1_macro_decided": metrics.get("f1_macro_decided", float("nan")),
+        "f1_macro_star": metrics.get("f1_macro_star", float("nan")),
         "decisions": metrics.get("decisions", {}),
         "confidence_mean": float(np.mean(confidences)) if confidences else float("nan"),
         "confidence_std": float(np.std(confidences)) if confidences else float("nan"),
@@ -734,6 +738,9 @@ def analyze_group(
             else float("nan")
         ),
         "balanced_accuracy": metrics["balanced_accuracy"],
+        "macro_f1_decided": metrics.get("macro_f1_decided", float("nan")),
+        "macro_f1_star": metrics.get("macro_f1_star", float("nan")),
+        "per_class_f1": metrics.get("per_class", {}),
         "ece": metrics["ece"],
         "brier": metrics["brier"],
         "auroc": metrics["auroc"],
@@ -1041,7 +1048,8 @@ def main(argv: list[str] | None = None) -> None:
     print("\n=== Degradación: corrección, abstención y calibración ===")
     header = (
         f"{'condición':16s} {'n':>5s} {'abst':>6s} {'cov':>6s} {'acc':>6s} "
-        f"{'acc*':>6s} {'bal':>6s} {'ECE':>6s} {'conf':>6s} {'#conf':>6s}"
+        f"{'acc*':>6s} {'bal':>6s} {'F1*':>6s} {'ECE':>6s} {'conf':>6s} "
+        f"{'#conf':>6s}"
     )
     print(header)
     for condition in conditions:
@@ -1049,11 +1057,13 @@ def main(argv: list[str] | None = None) -> None:
         if not entry.get("n"):
             print(f"{condition:16s} (sin datos)")
             continue
+        f1_star = entry.get("f1_macro_star", entry.get("macro_f1_star"))
         print(
             f"{condition:16s} {entry['n']:5d} {entry['abstention_rate']:6.3f} "
             f"{entry.get('coverage', 1.0):6.3f} {entry['accuracy']:6.3f} "
             f"{entry.get('accuracy_incl_abstain', entry['accuracy']):6.3f} "
             f"{entry['balanced_accuracy']:6.3f} "
+            f"{(f1_star if f1_star is not None else float('nan')):6.3f} "
             f"{entry['ece']:6.3f} {entry['confidence_mean']:6.1f} "
             f"{entry['n_distinct_confidence']:6d}"
         )
@@ -1250,7 +1260,8 @@ def main(argv: list[str] | None = None) -> None:
     )
     print(
         f"{'condición':16s} {'cob':>6s} {'abst':>6s} {'acc':>6s} {'acc*':>6s} "
-        f"{'bal':>6s} {'prec':>6s} {'rec':>6s} {'ref_bin':>8s}"
+        f"{'bal':>6s} {'F1*':>6s} {'F1+*':>6s} {'F1dec':>6s} {'prec':>6s} "
+        f"{'rec':>6s} {'ref_bin':>8s}"
     )
     for condition in conditions:
         entry = report["conditions"][condition]
@@ -1268,13 +1279,16 @@ def main(argv: list[str] | None = None) -> None:
             f"{binary_entry['abstention_rate']:6.3f} {binary_entry['accuracy']:6.3f} "
             f"{accuracy_all:6.3f} "
             f"{binary_entry['balanced_accuracy']:6.3f} "
+            f"{binary_entry.get('f1_macro_star', float('nan')):6.3f} "
+            f"{binary_entry.get('f1_stress_star', float('nan')):6.3f} "
+            f"{binary_entry.get('f1_stress', float('nan')):6.3f} "
             f"{binary_entry['precision_stress']:6.3f} {binary_entry['recall_stress']:6.3f} "
             f"{ref.get('balanced_accuracy_binary', float('nan')):8.3f}"
         )
     print(
-        "  acc/bal/prec/rec se miden sobre las decididas ('cob' = cobertura); "
-        "acc* cuenta la abstención como error. La columna ref_bin es la "
-        "referencia features-only con las mismas ventanas."
+        "  acc/bal/prec/rec y F1dec se miden sobre las decididas ('cob' = cobertura); "
+        "acc*, F1* y F1+* cuentan la abstención como error. La columna ref_bin "
+        "es la referencia features-only con las mismas ventanas."
     )
 
     print("\n=== H2a: confianza como predictor de corrección ===")

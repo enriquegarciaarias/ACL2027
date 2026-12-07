@@ -8,9 +8,9 @@
 >
 > Regla de lectura que atraviesa todo el documento: **la accuracy sobre
 > decididas premia al clasificador degenerado**. Todo lo que se compare aquí va
-> con `cov` (cobertura), `acc*` (abstención contada como error) y `bal`
-> (*balanced accuracy*). Hay tres tablas del proyecto donde la conclusión se
-> invierte si se lee solo `acc`.
+> con `cov` (cobertura), `acc*` (abstención contada como error), `bal`
+> (*balanced accuracy*) y `F1*` (F1 macro con la abstención como error). Hay tres
+> tablas del proyecto donde la conclusión se invierte si se lee solo `acc`.
 
 ---
 

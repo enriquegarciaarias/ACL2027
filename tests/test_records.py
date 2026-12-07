@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from sources.phase3.records import evaluate_records
 
 LABELS = {
@@ -76,6 +78,32 @@ def test_unknown_label_counts_as_error():
     metrics = evaluate_records(records, LABELS)
     assert metrics["n_decided"] == 1
     assert metrics["accuracy"] == 0.0
+    assert metrics["n_unknown_label"] == 1
+    assert metrics["macro_f1_star"] != metrics["macro_f1_star"]  # NaN
+
+
+def test_macro_f1_star_counts_abstention_and_invalid_as_error():
+    """``macro_f1_star`` usa todas las ventanas con verdad; ``_decided`` no."""
+    records = [
+        _record("op1", "stress"),
+        _record("op2", "abstain"),
+        _record("op3", "baseline"),
+        _record("op4", None, status="invalid_output"),
+    ]
+    metrics = evaluate_records(records, LABELS)
+    per_class = metrics["per_class"]
+    # baseline: un acierto y un fallo por invalidación; stress: predicho una
+    # vez (falso positivo) y abstenido; meditation: sin aciertos ni decisión.
+    assert per_class["baseline"]["f1_star"] == pytest.approx(2 / 3)
+    assert per_class["stress"]["f1_star"] == pytest.approx(0.0)
+    assert per_class["meditation"]["support"] == 0
+    # Solo baseline y stress tienen apoyo: las clases ausentes no se promedian.
+    assert metrics["macro_f1_star"] == pytest.approx(1 / 3)
+    # Sobre decididas solo quedan op1 (baseline→stress) y op3 (acierto);
+    # stress no tiene apoyo decidido, así que el macro decidido es solo baseline.
+    assert metrics["per_class"]["baseline"]["f1_decided"] == pytest.approx(2 / 3)
+    assert metrics["per_class"]["stress"]["support_decided"] == 0
+    assert metrics["macro_f1_decided"] == pytest.approx(2 / 3)
 
 
 # ---------------------------------------------------------------------------
@@ -152,6 +180,25 @@ def test_binary_metrics_exclude_unknown_labels():
     m = evaluate_binary_records(records, BINARY_LABELS)
     assert m["n"] == 0
     assert m["n_unknown_label"] == 1
+
+
+def test_binary_macro_f1_star_counts_abstention_as_error():
+    records = [
+        _bin_record("w1", "stress"),
+        _bin_record("w2", "abstain", status="valid_abstention"),
+        _bin_record("w3", "non-stress"),
+        _bin_record("w4", "stress"),
+        _bin_record("w5", "non-stress"),
+    ]
+    m = evaluate_binary_records(records, BINARY_LABELS)
+    # Positiva: TP=w1, FN=w5 y abstención de w2; FP=w4.
+    assert m["f1_stress_star"] == pytest.approx(0.5)
+    # Negativa: TP=w3; FN=w2 (abstiene) y w4 (predice stress); FP=w5.
+    assert m["f1_nonstress_star"] == pytest.approx(0.4)
+    assert m["f1_macro_star"] == pytest.approx(0.45)
+    # Sobre decididas, w2 no entra: ambas clases quedan en 0,5.
+    assert m["f1_stress"] == pytest.approx(0.5)
+    assert m["f1_macro_decided"] == pytest.approx(0.5)
 
 
 def test_binary_metrics_map_other_predictions():

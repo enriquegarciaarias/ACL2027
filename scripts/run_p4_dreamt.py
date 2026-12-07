@@ -1390,7 +1390,7 @@ def _print_report(report: Mapping[str, Any]) -> None:
     print("\n[DREAMT] Resultados del piloto")
     print(
         f"{'vista':8} {'condición':20} {'n':>4} {'inv':>4} {'abs%':>6} "
-        f"{'cov':>6} {'acc':>6} {'bal':>6} {'sop':>6} {'cert':>7}"
+        f"{'cov':>6} {'acc':>6} {'bal':>6} {'F1*':>6} {'sop':>6} {'cert':>7}"
     )
     for representation, block in report.get("by_representation", {}).items():
         for condition, metrics in block["conditions"].items():
@@ -1402,6 +1402,7 @@ def _print_report(report: Mapping[str, Any]) -> None:
                 f"{metrics['abstention_rate'] * 100:6.1f} "
                 f"{metrics['coverage'] * 100:6.1f} "
                 f"{metrics['accuracy']:6.3f} {metrics['balanced_accuracy']:6.3f} "
+                f"{metrics.get('macro_f1_star', float('nan')):6.3f} "
                 f"{claims.get('supported_rate', float('nan')):6.3f} "
                 f"{certainty.get('median_index', float('nan')):7.2f}"
             )

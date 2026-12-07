@@ -122,6 +122,66 @@ def test_evaluate_variant_schmidt_is_clean():
     assert metrics["n_dropped"] == 1
 
 
+def test_evaluate_variant_f1_star_counts_abstention_as_error():
+    records = [
+        _record("S5", "a1", "stress", "stress"),
+        _record("S5", "a2", "stress", "abstain"),
+        _record("S5", "a3", "baseline", "non-stress"),
+        _record("S5", "a4", "baseline", "stress"),
+    ]
+    records[-1]["status"] = "invalid_output"
+    labels = _labels(records)
+    metrics = evaluate_variant(records, labels, "schmidt")
+    assert metrics["f1_stress"] == pytest.approx(1.0)
+    assert metrics["f1_stress_star"] == pytest.approx(2 / 3)
+    assert metrics["f1_nonstress_star"] == pytest.approx(2 / 3)
+    assert metrics["f1_macro_star"] == pytest.approx(2 / 3)
+
+
+def test_bootstrap_f1_macro_star_point_matches_estimator():
+    records = [
+        _record("S5", "a1", "stress", "stress"),
+        _record("S5", "a2", "stress", "abstain"),
+        _record("S5", "a3", "baseline", "non-stress"),
+        _record("S5", "a4", "baseline", "stress"),
+    ]
+    records[-1]["status"] = "invalid_output"
+    labels = _labels(records)
+    point = evaluate_variant(records, labels, "schmidt")["f1_macro_star"]
+    boot = grouped_bootstrap_ci(
+        records,
+        labels,
+        "schmidt",
+        metrics=("f1_macro_star",),
+        n_boot=20,
+        seed=0,
+    )["f1_macro_star"]
+    assert boot["point"] == pytest.approx(point)
+    assert boot["n"] > 0
+
+
+def test_bootstrap_f1_macro_star_all_abstain_is_zero_not_nan():
+    records = [
+        _record("S5", "a1", "stress", "abstain"),
+        _record("S5", "a2", "stress", "abstain"),
+        _record("S5", "a3", "baseline", "abstain"),
+        _record("S5", "a4", "baseline", "abstain"),
+    ]
+    labels = _labels(records)
+    point = evaluate_variant(records, labels, "schmidt")["f1_macro_star"]
+    assert point == pytest.approx(0.0)
+    boot = grouped_bootstrap_ci(
+        records,
+        labels,
+        "schmidt",
+        metrics=("f1_macro_star",),
+        n_boot=20,
+        seed=0,
+    )["f1_macro_star"]
+    assert boot["point"] == pytest.approx(0.0)
+    assert boot["n"] == 20
+
+
 def test_evaluate_variant_all_counts_the_meditation_false_positive():
     records = _sample()
     labels = _labels(records)

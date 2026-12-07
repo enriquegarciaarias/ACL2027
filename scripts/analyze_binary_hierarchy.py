@@ -10,8 +10,11 @@ condición y cada variante declarada:
 - ``all``: ``stress`` vs todo ``non-stress`` (corpus histórico).
 
 Reporta ``n``, prevalencia de ``stress``, tasa base de "siempre non-stress",
-accuracy, balanced accuracy, precisión/recall/F1, AUROC, ECE, Brier y los IC
-95 % por **bootstrap agrupado por sujeto** (no por ventana).
+accuracy, balanced accuracy, precisión/recall/F1, F1 macro con la abstención
+como error (``F1*``), F1 de la clase positiva con la abstención como error
+(``F1+*``), AUROC, ECE, Brier y los IC 95 % por **bootstrap agrupado por
+sujeto** (no por ventana). ``F1`` sigue siendo el F1 sobre decididas; solo
+``F1*`` y ``F1+*`` cuentan la abstención como fallo.
 
 Uso:
     python scripts/analyze_binary_hierarchy.py --model qwen3:14b
@@ -139,8 +142,9 @@ def print_table(condition: str, block: dict[str, Any]) -> None:
     print(f"\n== {condition} ==")
     header = (
         f"{'variante':<13} {'n':>5} {'prev':>6} {'base':>6} {'acc':>6} "
-        f"{'bal':>6} {'prec':>6} {'rec':>6} {'F1':>6} {'AUROC':>6} "
-        f"{'ECE':>6} {'Brier':>6}  {'acc 95% CI':<17} {'AUROC 95% CI':<17}"
+        f"{'bal':>6} {'prec':>6} {'rec':>6} {'F1*':>6} {'F1+*':>6} "
+        f"{'F1dec':>6} {'AUROC':>6} {'ECE':>6} {'Brier':>6}  "
+        f"{'acc 95% CI':<17} {'F1* 95% CI':<17} {'AUROC 95% CI':<17}"
     )
     print(header)
     print("-" * len(header))
@@ -158,11 +162,15 @@ def print_table(condition: str, block: dict[str, Any]) -> None:
             f"{_fmt(metrics.get('balanced_accuracy')):>6} "
             f"{_fmt(metrics.get('precision_stress')):>6} "
             f"{_fmt(metrics.get('recall_stress')):>6} "
+            f"{_fmt(metrics.get('f1_macro_star')):>6} "
+            f"{_fmt(metrics.get('f1_stress_star')):>6} "
             f"{_fmt(metrics.get('f1_stress')):>6} "
             f"{_fmt(metrics.get('auroc_stress')):>6} "
             f"{_fmt(metrics.get('ece')):>6} "
             f"{_fmt(metrics.get('brier')):>6}  "
-            f"{_ci(boot, 'accuracy'):<17} {_ci(boot, 'auroc_stress'):<17}"
+            f"{_ci(boot, 'accuracy'):<17} "
+            f"{_ci(boot, 'f1_macro_star'):<17} "
+            f"{_ci(boot, 'auroc_stress'):<17}"
         )
 
 

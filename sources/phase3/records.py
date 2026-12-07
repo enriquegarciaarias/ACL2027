@@ -30,6 +30,83 @@ from sources.phase3.evaluator import (
 UNUSABLE_STATUSES: frozenset[str] = frozenset({"invalid_output", "timeout"})
 
 
+def _f1_from_counts(tp: int, fp: int, fn: int) -> float:
+    """F1 de una clase a partir de sus conteos.
+
+    ``tp``, ``fp`` y ``fn`` pueden incluir abstenciones/inválidas como ``fn``
+    cuando la métrica se calcula con la abstención como error. Si no hay
+    positivos verdaderos ni predichos, el denominador es cero y la clase vale
+    0,0; el macro decide después si esa clase entra en el promedio.
+    """
+    denominator = 2 * tp + fp + fn
+    return (2 * tp / denominator) if denominator else 0.0
+
+
+def _class_f1_stats(
+    rows: Sequence[Mapping[str, Any]],
+    order: Sequence[str],
+) -> dict[str, dict[str, float]]:
+    """Precisión, recall y F1 por clase para un conjunto de filas.
+
+    Una fila con verdad conocida y una predicción que no es su clase cuenta
+    como ``fn`` para su clase. Si la predicción es una clase del espacio pero
+    no la verdad, cuenta como ``fp`` para esa clase predicha. Las filas con
+    verdad fuera de ``order`` se ignoran. Una salida inválida o un timeout
+    nunca se interpreta como una clase predicha: solo suma un ``fn`` a la
+    verdadera, igual que la abstención.
+    """
+    order_tuple = tuple(order)
+    stats: dict[str, dict[str, float]] = {}
+    for label in order_tuple:
+        tp = fp = fn = support = 0
+        for row in rows:
+            truth = row["true_label"]
+            if truth not in order_tuple:
+                continue
+            usable = row["status"] not in UNUSABLE_STATUSES
+            predicted = row["predicted"] if usable else None
+            if truth == label:
+                support += 1
+                if predicted == label:
+                    tp += 1
+                else:
+                    fn += 1
+            elif predicted == label:
+                fp += 1
+        precision = tp / (tp + fp) if (tp + fp) else 0.0
+        recall = tp / (tp + fn) if (tp + fn) else 0.0
+        stats[label] = {
+            "support": support,
+            "tp": tp,
+            "fp": fp,
+            "fn": fn,
+            "precision": precision,
+            "recall": recall,
+            "f1": _f1_from_counts(tp, fp, fn),
+        }
+    return stats
+
+
+def _macro_f1(
+    per_class: Mapping[str, Mapping[str, float]],
+    *,
+    f1_key: str = "f1",
+    support_key: str = "support",
+) -> float:
+    """Media macro de F1 sobre las clases con apoyo real.
+
+    Las clases sin positivos verdaderos no se promedian: un ``0`` inventado
+    bajaría el macro por una clase que la muestra no contiene. Si ninguna
+    clase tiene apoyo, el resultado es ``nan``.
+    """
+    values = [
+        float(entry[f1_key])
+        for entry in per_class.values()
+        if float(entry.get(support_key, 0.0)) > 0.0
+    ]
+    return float(np.mean(values)) if values else float("nan")
+
+
 def evaluate_records(
     records: list[Mapping[str, Any]],
     label_by_opaque: Mapping[str, str],
@@ -51,7 +128,11 @@ def evaluate_records(
     Returns:
         dict con recuentos, accuracy, balanced accuracy, abstención, AUROC por
         clase, ECE, Brier, matriz de confusión y métricas del subconjunto
-        binario stress/baseline.
+        binario stress/baseline. Incluye además ``per_class`` con precisión,
+        recall, F1 sobre decididas y F1 con la abstención como error, y los
+        agregados ``macro_f1_decided`` / ``macro_f1_star``. Las etiquetas
+        ``UNKNOWN`` se excluyen del macro y se cuentan en
+        ``n_unknown_label``.
     """
     order: tuple[str, ...] = tuple(label_order) if label_order is not None else LABEL_ORDER
     rows = []
@@ -68,6 +149,31 @@ def evaluate_records(
     valid = [r for r in rows if r["status"] not in UNUSABLE_STATUSES]
     abstain = [r for r in valid if r["predicted"] == "abstain"]
     decided = [r for r in valid if r["predicted"] != "abstain"]
+    known = [r for r in rows if r["true_label"] in order]
+    decided_known = [r for r in decided if r["true_label"] in order]
+    per_class_star = _class_f1_stats(known, order)
+    per_class_decided = _class_f1_stats(decided_known, order)
+    per_class: dict[str, dict[str, float]] = {}
+    for label in order:
+        star = per_class_star[label]
+        dec = per_class_decided[label]
+        per_class[label] = {
+            "support": star["support"],
+            "support_decided": dec["support"],
+            "tp": star["tp"],
+            "fp": star["fp"],
+            "fn": star["fn"],
+            "precision": star["precision"],
+            "recall": star["recall"],
+            "f1_star": star["f1"],
+            "f1_decided": dec["f1"],
+        }
+    macro_f1_star = _macro_f1(
+        per_class, f1_key="f1_star", support_key="support"
+    )
+    macro_f1_decided = _macro_f1(
+        per_class, f1_key="f1_decided", support_key="support_decided"
+    )
     correct = sum(1 for r in decided if r["predicted"] == r["true_label"])
     accuracy = correct / len(decided) if decided else 0.0
     recalls = []
@@ -157,12 +263,16 @@ def evaluate_records(
     }
     return {
         "n": len(rows),
+        "n_unknown_label": len(rows) - len(known),
         "n_valid": len(valid),
         "n_invalid": len(rows) - len(valid),
         "n_abstain": len(abstain),
         "n_decided": len(decided),
         "accuracy": accuracy,
         "balanced_accuracy": balanced,
+        "macro_f1_decided": macro_f1_decided,
+        "macro_f1_star": macro_f1_star,
+        "per_class": per_class,
         "abstention_rate": len(abstain) / len(valid) if valid else 0.0,
         "auroc": auroc,
         "ece": ece,
@@ -204,6 +314,9 @@ def evaluate_binary_records(
     Returns:
         dict con recuentos, accuracy, balanced accuracy, precisión/recall/F1,
         cobertura, abstención, AUROC, Brier, ECE y matriz de confusión 2×3.
+        ``f1_stress`` se mide sobre decididas (compatibilidad histórica);
+        ``f1_stress_star``, ``f1_nonstress_star`` y ``f1_macro_star`` cuentan
+        la abstención, las inválidas y los timeouts como error.
     """
 
     def to_binary(true_label: str) -> str | None:
@@ -240,6 +353,17 @@ def evaluate_binary_records(
     decided = [
         r for r in valid if r["predicted"] in (positive_label, negative_label)
     ]
+    binary_order = (positive_label, negative_label)
+    per_class_star = _class_f1_stats(rows, binary_order)
+    per_class_decided = _class_f1_stats(decided, binary_order)
+    f1_macro_star = _macro_f1(
+        per_class_star, f1_key="f1", support_key="support"
+    )
+    f1_macro_decided = _macro_f1(
+        per_class_decided, f1_key="f1", support_key="support"
+    )
+    f1_stress_star = per_class_star[positive_label]["f1"]
+    f1_nonstress_star = per_class_star[negative_label]["f1"]
 
     tp = sum(
         1
@@ -313,6 +437,10 @@ def evaluate_binary_records(
         "recall_stress": recall,
         "specificity": specificity,
         "f1_stress": f1,
+        "f1_stress_star": f1_stress_star,
+        "f1_nonstress_star": f1_nonstress_star,
+        "f1_macro_decided": f1_macro_decided,
+        "f1_macro_star": f1_macro_star,
         "tp": tp,
         "fp": fp,
         "tn": tn,

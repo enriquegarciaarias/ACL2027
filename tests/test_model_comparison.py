@@ -297,12 +297,36 @@ def test_balanced_with_abstention_as_error_differs_from_decided():
     assert strict == pytest.approx(0.625)
 
 
+def test_metric_value_f1_macro_star_counts_abstention_as_error():
+    counts = {
+        "S5": {
+            "hits": 6,
+            "decided": 8,
+            "total": 8,
+            "pos": 8,
+            "pos_dec": 4,
+            "pos_tp": 2,
+            "neg": 4,
+            "neg_dec": 4,
+            "neg_tn": 4,
+        }
+    }
+    # Positiva: TP=2, FN=6 (cuatro no decididas + dos falsos negativos),
+    # FP=0. Negativa: TP=4, FN=0, FP=2.
+    positive = 4 / (4 + 0 + 6)
+    negative = 8 / (8 + 2 + 0)
+    assert cm.metric_value(counts, ["S5"], "f1_macro_star") == pytest.approx(
+        (positive + negative) / 2
+    )
+
+
 def test_paired_bootstrap_all_metrics_skips_unavailable_balanced():
     """En 4 clases no hay balanced binaria: se omite en lugar de dar nan."""
     base = {"S5": _counts(5, 10)}
     stats = cm.paired_bootstrap_all_metrics(base, base, n_boot=20, seed=42)
     assert "balanced_accuracy" not in stats
     assert "balanced_accuracy_incl_abstain" not in stats
+    assert "f1_macro_star" not in stats
     assert "accuracy" in stats and "accuracy_incl_abstain" in stats
 
 

@@ -55,7 +55,9 @@ puede interpretar.
 ## 2. Corrección, cobertura y calibración (424 por condición)
 
 `acc` = accuracy sobre decididas; `acc*` = contando la abstención como error;
-`cov` = cobertura; `bal` = balanced accuracy (decididas).
+`cov` = cobertura; `bal` = balanced accuracy (decididas). `F1*` es el F1 macro
+binario que cuenta la abstención, la respuesta inválida y el timeout como error;
+`F1+*` es el mismo cálculo restringido a la clase `stress`.
 
 | Condición | Modelo | acc | acc* | cov | bal | prec | rec | AUROC | ECE | Brier |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|

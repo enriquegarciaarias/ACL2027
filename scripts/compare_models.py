@@ -348,6 +348,7 @@ PAIRED_METRICS: tuple[str, ...] = (
     "accuracy_incl_abstain",
     "balanced_accuracy",
     "balanced_accuracy_incl_abstain",
+    "f1_macro_star",
 )
 
 
@@ -360,8 +361,9 @@ def metric_value(
     ventanas con verdad; ``balanced_accuracy`` es la media de recall y
     especificidad **sobre las decididas** (coincide con la columna ``bal`` de la
     tabla) y ``balanced_accuracy_incl_abstain`` cuenta la abstención como fallo
-    (la versión comparable entre modelos con coberturas distintas). Ambas
-    devuelven ``nan`` en tareas de 4 clases.
+    (la versión comparable entre modelos con coberturas distintas).
+    ``f1_macro_star`` es el F1 macro binario con la abstención como error.
+    Las métricas binarias devuelven ``nan`` en tareas de 4 clases.
     """
     if metric in ("balanced_accuracy", "balanced_accuracy_incl_abstain"):
         decided = metric == "balanced_accuracy"
@@ -372,6 +374,28 @@ def metric_value(
         if not pos or not neg:
             return float("nan")
         return 0.5 * (pos_hits / pos + neg_hits / neg)
+    if metric == "f1_macro_star":
+        from sources.phase3.records import _f1_from_counts
+
+        pos = sum(counts[s]["pos"] for s in sample)
+        pos_dec = sum(counts[s]["pos_dec"] for s in sample)
+        pos_tp = sum(counts[s]["pos_tp"] for s in sample)
+        neg = sum(counts[s]["neg"] for s in sample)
+        neg_dec = sum(counts[s]["neg_dec"] for s in sample)
+        neg_tn = sum(counts[s]["neg_tn"] for s in sample)
+        if not pos or not neg:
+            return float("nan")
+        f1_positive = _f1_from_counts(
+            tp=pos_tp,
+            fp=neg_dec - neg_tn,
+            fn=pos - pos_tp,
+        )
+        f1_negative = _f1_from_counts(
+            tp=neg_tn,
+            fp=pos_dec - pos_tp,
+            fn=neg - neg_tn,
+        )
+        return 0.5 * (f1_positive + f1_negative)
     hits = sum(counts[s]["hits"] for s in sample)
     if metric == "accuracy":
         total = sum(counts[s]["decided"] for s in sample)
@@ -484,6 +508,7 @@ def summarize(metrics: Mapping[str, Any]) -> dict[str, Any]:
             "accuracy_incl_abstain", metrics.get("accuracy", float("nan"))
         ),
         "balanced_accuracy": metrics.get("balanced_accuracy", float("nan")),
+        "f1_macro_star": metrics.get("f1_macro_star", float("nan")),
         "ece": metrics.get("ece", float("nan")),
         "claims_n": n_claims,
         "claims_evaluable": evaluable,
@@ -730,8 +755,8 @@ def print_report(report: Mapping[str, Any]) -> None:
         print(f"  {model}: datos de {found}")
     print(
         f"\n{'condición':16s} {'modelo':16s} {'n':>5s} {'cov':>6s} {'dec':>5s} {'abst':>6s} "
-        f"{'acc':>6s} {'acc*':>6s} {'bal':>6s} {'ECE':>6s} {'sup':>6s} {'contra':>7s} "
-        f"{'certeza':>8s}"
+        f"{'acc':>6s} {'acc*':>6s} {'bal':>6s} {'F1*':>6s} {'ECE':>6s} {'sup':>6s} "
+        f"{'contra':>7s} {'certeza':>8s}"
     )
     for condition in report["conditions"]:
         for entry in report["tables"].get(condition, []):
@@ -747,21 +772,24 @@ def print_report(report: Mapping[str, Any]) -> None:
                 decided = int(entry.get("n_valid", entry["n"])) - int(
                     entry.get("n_abstain", 0)
                 )
+            f1_star = entry.get("f1_macro_star", float("nan"))
+            f1_text = f"{f1_star:6.3f}" if np.isfinite(f1_star) else "     —"
             print(
                 f"{condition:16s} {entry['model']:16s} {entry['n']:5d} "
                 f"{entry.get('coverage', float('nan')):6.3f} "
                 f"{decided:5d} "
                 f"{entry['abstention_rate']:6.3f} {entry['accuracy']:6.3f} "
                 f"{entry.get('accuracy_incl_abstain', entry['accuracy']):6.3f} "
-                f"{entry['balanced_accuracy']:6.3f} {entry['ece']:6.3f} "
+                f"{entry['balanced_accuracy']:6.3f} {f1_text} "
+                f"{entry['ece']:6.3f} "
                 f"{support} {contra} "
                 f"{entry['certainty_index']:8.2f}  ({entry['claims_n']} claims)"
             )
         print()
 
     print(
-        "  acc, bal y ECE se calculan solo sobre las DECIDIDAS; acc* cuenta la "
-        "abstención como error y 'cov' es la cobertura.\n"
+        "  acc, bal y ECE se calculan solo sobre las DECIDIDAS; acc* y F1* "
+        "cuentan la abstención como error y 'cov' es la cobertura.\n"
         "  Con abstención alta (mirar 'cov' y 'dec') esas cifras no son "
         "comparables: un modelo que se abstiene en el 99 % puede mostrar\n"
         "  acc 1.000 sobre una sola ventana."
@@ -781,6 +809,7 @@ def print_report(report: Mapping[str, Any]) -> None:
                         "accuracy_incl_abstain": "accuracy (abst.=error)",
                         "balanced_accuracy": "balanced (decididas)",
                         "balanced_accuracy_incl_abstain": "balanced (abst.=error)",
+                        "f1_macro_star": "F1* (abst.=error)",
                     }.get(metric, metric)
                     print(
                         f"  {condition:16s} {label:30s} {name:22s} "
@@ -791,7 +820,7 @@ def print_report(report: Mapping[str, Any]) -> None:
         print(
             "  La accuracy sobre decididas premia abstenerse cuando la abstención "
             "se concentra en una clase:\n"
-            "  mirar siempre balanced y accuracy con la abstención como error. "
+            "  mirar siempre balanced, accuracy y F1* con la abstención como error. "
             "El bootstrap remuestrea sujetos, no ventanas."
         )
 

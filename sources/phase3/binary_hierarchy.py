@@ -33,7 +33,7 @@ from sources.phase2.binary_variants import (
     NONSTRESS_VARIANTS,
     variant_classes,
 )
-from sources.phase3.records import evaluate_binary_records
+from sources.phase3.records import _f1_from_counts, evaluate_binary_records
 
 POSITIVE_LABEL = "stress"
 NEGATIVE_LABEL = "non-stress"
@@ -45,6 +45,7 @@ DEFAULT_BOOTSTRAP_METRICS: tuple[str, ...] = (
     "accuracy",
     "balanced_accuracy",
     "auroc_stress",
+    "f1_macro_star",
 )
 
 
@@ -198,11 +199,41 @@ def _metrics_from_arrays(
     p: np.ndarray,
     valid: np.ndarray,
 ) -> dict[str, float]:
-    """Métricas binarias a partir de arrays ya concatenados."""
-    y_decided = y[valid == 1.0]
-    pred_decided = pred[valid == 1.0]
-    p_decided = p[valid == 1.0]
+    """Métricas binarias a partir de arrays ya concatenados.
+
+    ``valid == 0`` identifica abstenciones, inválidas y timeouts. Esas filas
+    quedan fuera de ``accuracy``, ``balanced_accuracy`` y ``f1_stress`` (las
+    métricas sobre decididas), pero entran en ``f1_macro_star`` como error:
+    una abstención sobre una ventana de estrés es un ``fn`` de la clase
+    positiva y una abstención sobre no-estrés es un ``fn`` de la negativa.
+    """
+    decided = valid == 1.0
+    y_decided = y[decided]
+    pred_decided = pred[decided]
+    p_decided = p[decided]
     n = int(y_decided.size)
+
+    # F1 con la abstención como error: se calcula sobre todas las filas con
+    # verdad, no solo sobre las decididas. La clase negativa usa TN como TP.
+    is_positive = y == 1.0
+    is_negative = y == 0.0
+    tp_star = int(np.sum(is_positive & decided & (pred == 1.0)))
+    fp_star = int(np.sum(is_negative & decided & (pred == 1.0)))
+    fn_star = int(np.sum(is_positive & ~(decided & (pred == 1.0))))
+    tn_star = int(np.sum(is_negative & decided & (pred == 0.0)))
+    fp_negative_star = int(np.sum(is_positive & decided & (pred == 0.0)))
+    fn_negative_star = int(np.sum(is_negative & ~(decided & (pred == 0.0))))
+    f1_star_positive = _f1_from_counts(tp_star, fp_star, fn_star)
+    f1_star_negative = _f1_from_counts(
+        tn_star, fp_negative_star, fn_negative_star
+    )
+    f1_values = []
+    if int(np.sum(is_positive)) > 0:
+        f1_values.append(f1_star_positive)
+    if int(np.sum(is_negative)) > 0:
+        f1_values.append(f1_star_negative)
+    f1_macro_star = float(np.mean(f1_values)) if f1_values else float("nan")
+
     if n == 0:
         return {
             "accuracy": float("nan"),
@@ -210,6 +241,9 @@ def _metrics_from_arrays(
             "precision_stress": float("nan"),
             "recall_stress": float("nan"),
             "f1_stress": float("nan"),
+            "f1_stress_star": f1_star_positive,
+            "f1_nonstress_star": f1_star_negative,
+            "f1_macro_star": f1_macro_star,
             "auroc_stress": float("nan"),
             "brier": float("nan"),
         }
@@ -233,6 +267,9 @@ def _metrics_from_arrays(
         "precision_stress": precision,
         "recall_stress": recall,
         "f1_stress": f1,
+        "f1_stress_star": f1_star_positive,
+        "f1_nonstress_star": f1_star_negative,
+        "f1_macro_star": f1_macro_star,
         "auroc_stress": _auroc_from_scores(y_decided, p_decided),
         "brier": float(np.mean((p_decided - y_decided) ** 2)),
     }

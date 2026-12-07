@@ -158,6 +158,29 @@ def test_binary_metrics_count_abstentions_and_invalids():
     assert m["n_abstain"] == 1
     assert m["n_decided"] == 1
     assert m["coverage"] == 1 / 3
+    # La abstención y la inválida son FN de la clase verdadera, no una
+    # predicción: la sensibilidad se queda en 1 y la especificidad en 0.
+    assert m["recall_stress_star"] == 1.0
+    assert m["recall_nonstress_star"] == 0.0
+    assert m["balanced_accuracy_star"] == 0.5
+
+
+def test_binary_star_recalls_decompose_balanced_accuracy():
+    """``bal*`` es exactamente la media de sensibilidad* y especificidad*."""
+    records = [
+        _bin_record("w1", "stress"),      # TP de stress
+        _bin_record("w5", "non-stress"),  # FN de stress
+        _bin_record("w2", "non-stress"),  # TN de non-stress
+        _bin_record("w3", "abstain", status="valid_abstention"),  # FN de non-stress
+        _bin_record("w4", "stress"),      # FP de non-stress
+    ]
+    m = evaluate_binary_records(records, BINARY_LABELS)
+    assert m["recall_stress_star"] == pytest.approx(1 / 2)
+    assert m["recall_nonstress_star"] == pytest.approx(1 / 3)
+    assert m["balanced_accuracy_star"] == pytest.approx((1 / 2 + 1 / 3) / 2)
+    # Sobre decididas el denominador es otro: no se mezclan las dos lecturas.
+    assert m["balanced_accuracy"] == pytest.approx(0.5)
+    assert m["balanced_accuracy_star"] != pytest.approx(m["balanced_accuracy"])
 
 
 def test_binary_metrics_auroc_perfect_ranking():

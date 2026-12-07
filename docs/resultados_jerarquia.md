@@ -197,6 +197,33 @@ de generalización; las columnas del LLM son medias por sujeto.
   sujeto que excluyen el cero ([0,197; 0,331], [0,125; 0,231], [0,288; 0,446],
   [0,314; 0,451]).
 - **H1 apoyada**, y con más margen que en el corpus de 4 clases (0,15–0,20).
+- **También con F1.** La referencia LR mantiene el macro y el F1 de estrés
+  (0,893/0,850 en limpio; 0,896/0,851 en C4; 0,896/0,852 en C5), mientras el 7b
+  cae a 0,547/0,532 y 0,670/0,609 y el 14b a 0,474/0,046 y 0,458/0,016. Un
+  Random Forest con los mismos pliegues sube el techo en limpio (0,911/0,876)
+  pero no bajo degradación (0,896/0,852 y 0,894/0,847): el exceso del LLM no es
+  falta de no-linealidad. El F1 de estrés de la referencia se calcula sobre las
+  predicciones fuera de pliegue; no se abstiene.
+- **El exceso agregado son dos fallos opuestos.** La sensibilidad y la
+  especificidad con la abstención como error descomponen `bal*`:
+
+  | Condición | Clase | 7b | 14b | llama |
+  |---|---:|---:|---:|---:|
+  | `C4_total_eda` | Sensibilidad | +0,008 | +0,762 | +0,288 |
+  | `C4_total_eda` | Especificidad | +0,519 | −0,016 | +0,721 |
+  | `C5_total_both` | Sensibilidad | +0,046 | +0,783 | +0,371 |
+  | `C5_total_both` | Especificidad | +0,311 | −0,013 | +0,762 |
+
+  El 7b pierde especificidad (0,495/0,290; exceso +0,519 [+0,381; +0,649] y
+  +0,311 [+0,205; +0,413]) y conserva sensibilidad (0,048/0,080; exceso +0,008
+  [−0,037; +0,045] y +0,046 [−0,028; +0,111]). El 14b pierde sensibilidad
+  (0,802/0,817; exceso +0,762 [+0,583; +0,914] y +0,783 [+0,630; +0,917]) y no
+  pierde especificidad (−0,040/−0,033; exceso −0,016 [−0,060; +0,032] y −0,013
+  [−0,073; +0,042]). `llama` pierde ambas, sobre todo especificidad
+  (+0,721/+0,762). La media de las dos filas de cada condición reproduce el
+  exceso de `bal*` con los valores sin redondear (+0,263/+0,178; +0,373/+0,385;
+  +0,505/+0,567): la descomposición no añade una métrica nueva, explica de
+  dónde sale el agregado.
 
 ### 5.2 H4 — abstención frente a error
 

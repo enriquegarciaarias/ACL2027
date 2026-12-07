@@ -316,7 +316,10 @@ def evaluate_binary_records(
         cobertura, abstención, AUROC, Brier, ECE y matriz de confusión 2×3.
         ``f1_stress`` se mide sobre decididas (compatibilidad histórica);
         ``f1_stress_star``, ``f1_nonstress_star`` y ``f1_macro_star`` cuentan
-        la abstención, las inválidas y los timeouts como error.
+        la abstención, las inválidas y los timeouts como error. Del mismo modo,
+        ``recall_stress_star`` es la sensibilidad y ``recall_nonstress_star``
+        la especificidad con la abstención como error; su media es
+        ``balanced_accuracy_star``, la descomposición exacta de ``bal*``.
     """
 
     def to_binary(true_label: str) -> str | None:
@@ -364,6 +367,15 @@ def evaluate_binary_records(
     )
     f1_stress_star = per_class_star[positive_label]["f1"]
     f1_nonstress_star = per_class_star[negative_label]["f1"]
+    # Sensibilidad y especificidad con la abstención, la salida inválida y el
+    # timeout como FN de la clase verdadera. Su media es el ``bal*`` que H1
+    # usa como métrica primaria; separarlas muestra si la pérdida es de la
+    # clase positiva o de la negativa.
+    recall_stress_star = per_class_star[positive_label]["recall"]
+    recall_nonstress_star = per_class_star[negative_label]["recall"]
+    balanced_accuracy_star = (
+        (recall_stress_star + recall_nonstress_star) / 2 if rows else 0.0
+    )
 
     tp = sum(
         1
@@ -433,9 +445,12 @@ def evaluate_binary_records(
         "abstention_rate": len(abstain) / len(valid) if valid else 0.0,
         "accuracy": accuracy,
         "balanced_accuracy": (recall + specificity) / 2 if n else 0.0,
+        "balanced_accuracy_star": balanced_accuracy_star,
         "precision_stress": precision,
         "recall_stress": recall,
+        "recall_stress_star": recall_stress_star,
         "specificity": specificity,
+        "recall_nonstress_star": recall_nonstress_star,
         "f1_stress": f1,
         "f1_stress_star": f1_stress_star,
         "f1_nonstress_star": f1_nonstress_star,

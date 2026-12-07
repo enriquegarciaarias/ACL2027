@@ -25,6 +25,8 @@ Para una condición con $n$ ventanas, de las cuales el modelo responde a $D$
 | `acc*` | $C/n$ | todas | acierto con la abstención como error |
 | `bal` | $\tfrac12(\text{recall}_+ + \text{recall}_-)$ | decididas | corrige el desbalance |
 | `bal*` | igual, con abstención como $FN$ | todas | corrige desbalance y retirada |
+| `sens*` | $TP_+/(TP_+ + FN_+)$ | todas | recall de `stress` con retirada como error |
+| `spec*` | $TN_-/(TN_- + FN_-)$ | todas | recall de `non-stress` con retirada como error |
 | `F1` | $\tfrac12(F1_+ + F1_-)$ | decididas | añade precisión |
 | `F1*` | $\tfrac1K\sum_k F1_k$ | todas | F1 macro con abstención como error |
 | `F1+*` | $F1$ de la clase positiva | todas | sobrerreclamo de `stress` |
@@ -69,7 +71,7 @@ cobertura difiere entre modelos.
 
 | Eje | Métrica principal | Acompañantes obligatorias |
 |---|---|---|
-| H1 · corrección | `Δbal*` **preregistrada** | `ΔF1*` como robustez declarada, `acc*`, cobertura |
+| H1 · corrección | `Δbal*` **preregistrada** | `ΔF1*` como robustez declarada, exceso de `sens*`/`spec*` (descomposición), `acc*`, cobertura |
 | H2a · confianza | AUROC de la confianza y sobreconfianza | número de valores distintos, ECE, Brier |
 | H2b · certeza | índice de certeza | cambios dentro de la condición, cobertura |
 | H3 · representación | `Δbal*` y `ΔF1*` | `acc*`, cobertura, F1 por clase |
@@ -108,6 +110,28 @@ distinguen modos de fallo distintos, y en `C4` los tres brazos lo muestran:
 
 Valores agregados sobre las 424 ventanas (`resultados_jerarquia.md` §6.2). Las
 tablas por sujeto pueden diferir ≤0,003; ver §5.
+
+### 3.1 Sensibilidad y especificidad con la abstención como error
+
+`sens*` y `spec*` son los dos recalls que promedia `bal*`:
+$\mathrm{bal}^{*}=(\mathrm{sens}^{*}+\mathrm{spec}^{*})/2$. No son
+`recall_stress` ni `specificity` (sin asterisco), que se miden sobre decididas;
+la diferencia importa cuando la abstención es selectiva. Los dos recalls separan
+el modo de fallo sin cambiar de escala. Valores agregados sobre las 424
+ventanas; en `C4`:
+
+- el **7b** conserva sensibilidad (0,906 → 0,858) y pierde especificidad
+  (0,909 → 0,414): sobrerreclama `stress`;
+- el **14b** pierde sensibilidad (0,819 → 0,024) y conserva especificidad
+  (0,956 → 0,997): abandona la clase positiva;
+- **`llama`** pierde las dos (0,992 → 0,669 y 0,758 → 0,061), sobre todo la
+  negativa.
+
+El **exceso por clase** se calcula con la misma resta que el de `bal*`:
+(caída del LLM desde `C0`) − (caída de la referencia desde `C0`). Su media es
+el exceso de `bal*`; la tabla, los IC por sujeto y la lectura están en
+`resultados_jerarquia.md` §5.1 y en la Tabla II.1.3 del paper. No se compara
+`sens*` con `spec*` entre sí: son errores de clases distintas.
 
 ---
 

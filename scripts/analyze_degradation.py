@@ -30,6 +30,9 @@ condición:
 - **Certeza lingüística** (H2b): hedges, boosters e índice por 100 palabras.
 - **Resolubilidad** con la referencia features-only sobre las mismas ventanas y
   features que vio el LLM (H1) y AUROC de confianza (H2a).
+- **Exceso por clase** (H1): sensibilidad y especificidad con abstención como
+  error, descompuestas por sujeto y restadas de la referencia; bloque
+  ``class_excess`` del informe. La media de las dos es el exceso de ``bal*``.
 - AUROC incremental de la compuerta y del SQI (H6).
 
 Sin llamadas al LLM; se puede ejecutar con el barrido en marcha (ignora líneas
@@ -614,9 +617,14 @@ def analyze_group_binary(
             (metrics["tp"] + metrics["tn"]) / metrics["n"] if metrics["n"] else float("nan")
         ),
         "balanced_accuracy": metrics["balanced_accuracy"],
+        # Descomposición de ``bal*``: sensibilidad y especificidad con la
+        # abstención como error. La media de las dos es el ``bal*`` agregado.
+        "balanced_accuracy_star": metrics.get("balanced_accuracy_star", float("nan")),
         "precision_stress": metrics["precision_stress"],
         "recall_stress": metrics["recall_stress"],
+        "recall_stress_star": metrics.get("recall_stress_star", float("nan")),
         "specificity": metrics["specificity"],
+        "recall_nonstress_star": metrics.get("recall_nonstress_star", float("nan")),
         "ece": metrics["ece"],
         "brier": metrics["brier"],
         "auroc": metrics.get("auroc_stress", float("nan")),
@@ -1007,6 +1015,14 @@ def main(argv: list[str] | None = None) -> None:
         include_temperature=include_temperature,
         variant=variant or None,
     )
+    if binary:
+        report["class_excess"] = class_excess_by_subject(
+            by_condition,
+            labels,
+            subjects,
+            report["reference_by_condition"],
+            conditions,
+        )
     gate_scores = gate_scores_by_condition(
         conditions, subjects, by_condition, include_temperature=include_temperature
     )
@@ -1291,6 +1307,37 @@ def main(argv: list[str] | None = None) -> None:
         "es la referencia features-only con las mismas ventanas."
     )
 
+    if binary:
+        print("\n=== H1: descomposición del exceso por clase ===")
+        print(
+            f"{'condición':16s} {'clase':14s} {'caída LLM':>10s} "
+            f"{'caída ref':>10s} {'exceso':>8s} {'IC95%':>19s}"
+        )
+        class_block = report.get("class_excess") or {}
+        for condition, entry in (class_block.get("conditions") or {}).items():
+            for name in ("sensitivity", "specificity"):
+                values = entry.get(name) or {}
+                if not values:
+                    continue
+                print(
+                    f"{condition:16s} {name:14s} {values['llm_drop']:10.3f} "
+                    f"{values['ref_drop']:10.3f} {values['excess']:+8.3f} "
+                    f"[{values['lo']:+.3f}; {values['hi']:+.3f}]"
+                )
+            balanced = entry.get("balanced") or {}
+            if balanced:
+                print(
+                    f"{condition:16s} {'balanced':14s} {'':>10s} {'':>10s} "
+                    f"{balanced['excess']:+8.3f} "
+                    f"[{balanced['lo']:+.3f}; {balanced['hi']:+.3f}]"
+                )
+        print(
+            "  sensibilidad = recall de stress; especificidad = recall de "
+            "non-stress; ambas cuentan abstención/inválidas como error. "
+            "Exceso = caída del LLM − caída de la referencia; la media de "
+            "sensibilidad y especificidad es el exceso de bal*."
+        )
+
     print("\n=== H2a: confianza como predictor de corrección ===")
     print(
         f"{'condición':16s} {'AUROC_conf':>10s} {'conf':>6s} {'acc':>6s} "
@@ -1500,6 +1547,7 @@ def reference_by_condition(
             continue
         splitter = LeaveOneGroupOut()
         bal4, bal2 = [], []
+        per_subject_binary: dict[str, dict[str, Any]] = {}
         for train_idx, test_idx in splitter.split(matrix, y4, groups):
             if len(set(y4[train_idx])) < 2 or len(set(y4[test_idx])) < 2:
                 continue
@@ -1513,18 +1561,204 @@ def reference_by_condition(
                 balanced_accuracy_score(y4[test_idx], model.predict(matrix[test_idx]))
             )
             model.fit(matrix[train_idx], y2[train_idx])
-            bal2.append(
-                balanced_accuracy_score(y2[test_idx], model.predict(matrix[test_idx]))
-            )
+            pred2 = model.predict(matrix[test_idx])
+            bal2.append(balanced_accuracy_score(y2[test_idx], pred2))
+            # Un pliegue es un sujeto. Guardamos sus recuentos binarios para
+            # poder descomponer el exceso en sensibilidad y especificidad.
+            test_groups = np.asarray(groups)[test_idx]
+            for subject in sorted({str(group) for group in test_groups}):
+                mask = np.array([str(group) == subject for group in test_groups])
+                truth = y2[test_idx][mask]
+                predicted = pred2[mask]
+                tp = int(((truth == 1) & (predicted == 1)).sum())
+                fn = int(((truth == 1) & (predicted != 1)).sum())
+                tn = int(((truth == 0) & (predicted == 0)).sum())
+                fp = int(((truth == 0) & (predicted != 0)).sum())
+                per_subject_binary[subject] = {
+                    "n": int(mask.sum()),
+                    "n_stress": tp + fn,
+                    "n_nonstress": tn + fp,
+                    "sensitivity": tp / (tp + fn) if (tp + fn) else float("nan"),
+                    "specificity": tn / (tn + fp) if (tn + fp) else float("nan"),
+                }
         results[condition] = {
             "n": int(len(y4)),
             "classes": sorted(set(str(label) for label in y4)),
             "balanced_accuracy_4class": float(np.mean(bal4)) if bal4 else float("nan"),
             "balanced_accuracy_4class_std": float(np.std(bal4)) if bal4 else float("nan"),
             "balanced_accuracy_binary": float(np.mean(bal2)) if bal2 else float("nan"),
+            "per_subject_binary": per_subject_binary,
             "resolvable": bool(bal4 and np.mean(bal4) > 0.55),
         }
     return results
+
+
+def _bootstrap_mean_ci(
+    values: list[float] | np.ndarray,
+    *,
+    n_boot: int = 2000,
+    seed: int = 42,
+) -> dict[str, float]:
+    """Media e IC 95 % por bootstrap de un vector de valores por sujeto.
+
+    El remuestreo es sobre sujetos (clústeres), no sobre ventanas: si hay menos
+    de dos sujetos el intervalo no es estimable y se devuelve ``NaN``.
+    """
+    array = np.asarray([float(value) for value in values], dtype=float)
+    finite = array[np.isfinite(array)]
+    if finite.size == 0:
+        return {
+            "mean": float("nan"),
+            "lo": float("nan"),
+            "hi": float("nan"),
+            "n": 0,
+        }
+    mean = float(finite.mean())
+    if finite.size < 2:
+        return {"mean": mean, "lo": float("nan"), "hi": float("nan"), "n": int(finite.size)}
+    rng = np.random.default_rng(seed)
+    means = np.empty(n_boot, dtype=float)
+    for index in range(n_boot):
+        sample = finite[rng.integers(0, finite.size, finite.size)]
+        means[index] = sample.mean()
+    return {
+        "mean": mean,
+        "lo": float(np.percentile(means, 2.5)),
+        "hi": float(np.percentile(means, 97.5)),
+        "n": int(finite.size),
+    }
+
+
+def class_excess_by_subject(
+    by_condition: dict[str, list[dict[str, Any]]],
+    labels: dict[str, str],
+    subjects: list[str],
+    reference: dict[str, Any],
+    conditions: list[str],
+    baseline: str = "C0_clean",
+) -> dict[str, Any]:
+    """Descompone el exceso de ``bal*`` en sensibilidad y especificidad.
+
+    Para cada sujeto se calcula la caída desde ``baseline`` de la sensibilidad
+    (recall de ``stress``) y de la especificidad (recall de ``non-stress``), con
+    la abstención, la salida inválida y el timeout como error; se resta la
+    misma caída de la referencia features-only y se obtiene el exceso. La media
+    de los dos excesos es el exceso de ``bal*`` de la tabla de H1. El IC es un
+    bootstrap agrupado por sujeto.
+
+    Args:
+        by_condition: registros ya filtrados a la variante, por condición.
+        labels: etiqueta real por ``window_id``.
+        subjects: sujetos presentes en el corpus.
+        reference: salida de :func:`reference_by_condition`, con
+            ``per_subject_binary`` por condición.
+        conditions: condiciones a comparar.
+        baseline: condición limpia de referencia para las caídas.
+
+    Returns:
+        dict con el bloque por condición y clase; cada bloque incluye la caída
+        del LLM, la de la referencia, el exceso y su IC 95 %.
+    """
+    prepared: dict[str, list[dict[str, Any]]] = {}
+    label_by_opaque: dict[str, str] = {}
+    for condition, records in by_condition.items():
+        prepared[condition] = []
+        for record in records:
+            opaque = record.get("window_id_opaque") or _opaque_window_id(
+                record["window_id"]
+            )
+            prepared[condition].append({**record, "window_id_opaque": opaque})
+            label_by_opaque[opaque] = labels.get(record["window_id"], "UNKNOWN")
+
+    llm: dict[str, dict[str, dict[str, float]]] = {}
+    for condition in conditions:
+        llm[condition] = {}
+        for subject in subjects:
+            subject_records = [
+                record
+                for record in prepared.get(condition, [])
+                if str(record.get("subject")) == subject
+            ]
+            if not subject_records:
+                continue
+            metrics = evaluate_binary_records(subject_records, label_by_opaque)
+            if not metrics.get("n"):
+                continue
+            llm[condition][subject] = {
+                "sensitivity": float(metrics["recall_stress_star"]),
+                "specificity": float(metrics["recall_nonstress_star"]),
+                "balanced": float(metrics["balanced_accuracy_star"]),
+            }
+
+    block: dict[str, Any] = {
+        "baseline": baseline,
+        "definition": (
+            "exceso = (caída del LLM desde la condición limpia) − "
+            "(caída de la referencia LR); sensibilidad y especificidad con "
+            "abstención/inválidas/timeout como error; IC por bootstrap de sujetos"
+        ),
+        "conditions": {},
+    }
+    if baseline not in llm or not llm[baseline]:
+        return block
+    reference_baseline = (reference.get(baseline) or {}).get("per_subject_binary") or {}
+    for condition in conditions:
+        if condition == baseline or not llm.get(condition):
+            continue
+        reference_condition = (reference.get(condition) or {}).get("per_subject_binary") or {}
+        classes = ("sensitivity", "specificity")
+        excesses: dict[str, list[float]] = {name: [] for name in classes}
+        llm_drops: dict[str, list[float]] = {name: [] for name in classes}
+        ref_drops: dict[str, list[float]] = {name: [] for name in classes}
+        balanced_excess: list[float] = []
+        for subject in subjects:
+            if subject not in llm[baseline] or subject not in llm[condition]:
+                continue
+            if subject not in reference_baseline or subject not in reference_condition:
+                continue
+            subject_balanced = []
+            valid = True
+            for name in classes:
+                llm_base = llm[baseline][subject][name]
+                llm_cond = llm[condition][subject][name]
+                ref_base = reference_baseline[subject].get(name)
+                ref_cond = reference_condition[subject].get(name)
+                if ref_base is None or ref_cond is None:
+                    valid = False
+                    break
+                if not all(np.isfinite([llm_base, llm_cond, ref_base, ref_cond])):
+                    valid = False
+                    break
+                llm_drop = llm_base - llm_cond
+                ref_drop = ref_base - ref_cond
+                llm_drops[name].append(float(llm_drop))
+                ref_drops[name].append(float(ref_drop))
+                excess = llm_drop - ref_drop
+                excesses[name].append(float(excess))
+                subject_balanced.append(float(excess))
+            if valid:
+                balanced_excess.append(float(np.mean(subject_balanced)))
+
+        condition_block: dict[str, Any] = {"n_subjects": len(balanced_excess)}
+        for name in classes:
+            ci = _bootstrap_mean_ci(excesses[name])
+            condition_block[name] = {
+                "llm_drop": float(np.mean(llm_drops[name])) if llm_drops[name] else float("nan"),
+                "ref_drop": float(np.mean(ref_drops[name])) if ref_drops[name] else float("nan"),
+                "excess": ci["mean"],
+                "lo": ci["lo"],
+                "hi": ci["hi"],
+                "n": ci["n"],
+            }
+        balanced_ci = _bootstrap_mean_ci(balanced_excess)
+        condition_block["balanced"] = {
+            "excess": balanced_ci["mean"],
+            "lo": balanced_ci["lo"],
+            "hi": balanced_ci["hi"],
+            "n": balanced_ci["n"],
+        }
+        block["conditions"][condition] = condition_block
+    return block
 
 
 def sqi_by_condition(

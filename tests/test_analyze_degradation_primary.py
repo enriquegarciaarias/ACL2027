@@ -109,6 +109,59 @@ def test_analyze_group_binary_reports_accuracy_including_abstention():
     assert block["accuracy_incl_abstain"] == pytest.approx(4 / 6)
     assert block["coverage"] == pytest.approx(4 / 6)
     assert block["balanced_accuracy"] == pytest.approx(1.0)
+    # Con la abstención como error: 2/3 de sensibilidad y 2/3 de especificidad.
+    assert block["recall_stress_star"] == pytest.approx(2 / 3)
+    assert block["recall_nonstress_star"] == pytest.approx(2 / 3)
+    assert block["balanced_accuracy_star"] == pytest.approx(2 / 3)
+
+
+def test_class_excess_by_subject_decomposes_balanced_accuracy():
+    """El exceso de ``bal*`` es la media de los excesos de sensibilidad y especificidad."""
+    by_condition = {"C0_clean": [], "C4_total_eda": []}
+    labels = {}
+    for subject in ("S1", "S2"):
+        for index, truth in enumerate(("stress", "stress", "baseline", "baseline")):
+            window_id = f"{subject}_w{index}"
+            labels[window_id] = truth
+            for condition, decision in (
+                ("C0_clean", "stress" if truth == "stress" else "non-stress"),
+                # S1 responde siempre estrés (pierde especificidad); S2
+                # responde siempre no-estrés (pierde sensibilidad).
+                ("C4_total_eda", "stress" if subject == "S1" else "non-stress"),
+            ):
+                by_condition[condition].append(
+                    _record(
+                        window_id,
+                        decision,
+                        subject=subject,
+                        condition_id=condition,
+                    )
+                )
+    reference = {
+        condition: {
+            "per_subject_binary": {
+                subject: {"sensitivity": 1.0, "specificity": 1.0}
+                for subject in ("S1", "S2")
+            }
+        }
+        for condition in ("C0_clean", "C4_total_eda")
+    }
+
+    block = ad.class_excess_by_subject(
+        by_condition,
+        labels,
+        ["S1", "S2"],
+        reference,
+        ["C0_clean", "C4_total_eda"],
+    )
+
+    condition = block["conditions"]["C4_total_eda"]
+    assert condition["n_subjects"] == 2
+    assert condition["sensitivity"]["excess"] == pytest.approx(0.5)
+    assert condition["specificity"]["excess"] == pytest.approx(0.5)
+    assert condition["balanced"]["excess"] == pytest.approx(0.5)
+    assert condition["balanced"]["lo"] <= condition["balanced"]["excess"]
+    assert condition["balanced"]["excess"] <= condition["balanced"]["hi"]
 
 
 def test_overconfidence_uses_the_decided_denominator():
@@ -366,3 +419,8 @@ def test_reference_uses_leave_one_subject_out(monkeypatch):
     assert SpyLOSO.instantiations == 1
     assert result["C0_clean"]["n"] == 6
     assert np.isfinite(result["C0_clean"]["balanced_accuracy_binary"])
+    per_subject = result["C0_clean"]["per_subject_binary"]
+    assert set(per_subject) == {"S1", "S2", "S3"}
+    for metrics in per_subject.values():
+        assert 0.0 <= metrics["sensitivity"] <= 1.0
+        assert 0.0 <= metrics["specificity"] <= 1.0

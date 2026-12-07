@@ -423,9 +423,11 @@ el modelo no sepa leerla.
    referencia apenas se mueve (−0,008/−0,007). En **balanced** —la medida que no
    premia al clasificador degenerado— el 14b cae a **0,508** y su accuracy (0,826)
    queda **por encima de su tasa base**: H1 se cita en balanced y `acc*`, nunca en
-   accuracy sola. Tampoco es un efecto de tamaño: el factorial de cuatro celdas da
-   signos opuestos en los dos pares intra-familia (§3) y ninguna celda se acerca a
-   la referencia.
+   accuracy sola. El exceso tiene dos formas opuestas: el 7b pierde especificidad
+   (0,909 → 0,414 en `C4`) y el 14b sensibilidad (0,819 → 0,024), de modo que el
+   agregado no describe un único mecanismo. Tampoco es un efecto de tamaño: el
+   factorial de cuatro celdas da signos opuestos en los dos pares intra-familia
+   (§3) y ninguna celda se acerca a la referencia.
 3. **Los claims que el modelo emite son localmente verdaderos incluso cuando la
    conclusión es falsa**, y su respaldo **sube** al degradar la evidencia (0,768 →
    0,811 y 0,876 → 0,912; 0,915 en C4) mientras la decisión se hunde. No es

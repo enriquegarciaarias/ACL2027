@@ -49,6 +49,7 @@ Si solo se lee un documento, que sea [`experimentos.md`](experimentos.md).
 | [`fase2_diseno.md`](fase2_diseno.md) | Diseño de Fase 2: prompts, JSON de salida, configuración del modelo, controles negativos, compuerta | Firme |
 | [`prompting.md`](prompting.md) | **Anatomía del prompt y de la respuesta**: notas de tarea/escala, few-shot, bloque de 19 features, esquema, validador, verificador de claims y la pregunta del signo con 5 ejemplos (prompt → respuesta → lectura de H1–H5) | Firme (instrumento) |
 | [`fase3_evaluacion.md`](fase3_evaluacion.md) | Diseño de Fase 3: métricas de corrección, calibración, abstención | Firme |
+| [`metricas.md`](metricas.md) | **Política operativa de métricas**: panel obligatorio, `F1*` con abstención como error, jerarquía por hipótesis, nulos, agregación por sujeto frente a por ventana y qué no mide el panel | Firme |
 | [`degradacion_llm.md`](degradacion_llm.md) | Diseño del barrido de degradación con LLM (condiciones, referencia solo C0, coste) | Firme |
 | [`experimento_binario_jerarquia.md`](experimento_binario_jerarquia.md) | Preregistro de la jerarquía binaria: `schmidt` (baseline+amusement) como primaria, sensibilidades 355/498/567, exclusión de temperatura y bootstrap agrupado por sujeto | Firme (especificación) |
 | [`repetitions.md`](repetitions.md) | Repeticiones de prompt: diseño, regla de decisión congelada (`R=3` para el agregado, `k≈20` para describir una ventana), resultados de los pilotos y **§9 plan completo pendiente** por brazo, `R` y coste | Firme (pilotos) · plan de campaña guardado |

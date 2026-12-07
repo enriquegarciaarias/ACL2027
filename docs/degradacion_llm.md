@@ -65,6 +65,11 @@ responsable; si no cambia, la decisión es robusta a la codificación del fallo.
 Las condiciones de cero se conservan como control y no se reinterpretan como
 evidencia de «el modelo alucina con un sensor ausente».
 
+La **métrica primaria** del contraste se fija antes de ejecutarlo: `F1*` (F1
+macro con la abstención, la inválida y el timeout como error), con `bal*`,
+`acc*` y cobertura obligatorias y `F1+*` por clase. No se cambia después de ver
+los resultados. La política completa está en [`metricas.md`](metricas.md).
+
 ### 3.2. Ejecución del contraste
 
 Primero se materializan las dos condiciones nuevas en el corpus de ingesta

@@ -112,7 +112,7 @@ Por condición (C0, C1, C2, C4, C5; C3 ≡ C1) y por variante:
 - accuracy, balanced accuracy, precisión/recall/F1 de `stress`, especificidad.
   El analizador añade `F1*` (F1 macro con la abstención como error) y `F1+*`
   (F1 de `stress` con la abstención como error); `F1` sigue siendo sobre
-  decididas.
+  decididas. La política de métricas está en [`metricas.md`](metricas.md).
 - AUROC de `stress` (score derivado de la confianza).
 - ECE y Brier (dependen de la prevalencia; se reportan con la tasa base).
 - Cobertura y tasa de abstención.

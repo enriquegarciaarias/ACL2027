@@ -57,7 +57,8 @@ puede interpretar.
 `acc` = accuracy sobre decididas; `acc*` = contando la abstención como error;
 `cov` = cobertura; `bal` = balanced accuracy (decididas). `F1*` es el F1 macro
 binario que cuenta la abstención, la respuesta inválida y el timeout como error;
-`F1+*` es el mismo cálculo restringido a la clase `stress`.
+`F1+*` es el mismo cálculo restringido a la clase `stress`. La política completa
+—fórmulas, jerarquía y agregación— está en [`metricas.md`](metricas.md).
 
 | Condición | Modelo | acc | acc* | cov | bal | prec | rec | AUROC | ECE | Brier |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -826,8 +827,11 @@ inválidas de formato en `qwen2.5:14b` (§6.1.6) y 222 abstenciones en
 | `C5_total_both` | 1,000 · 0,682 · **0,723** | 1,000 · 0,545 · **0,432** | 0,995 · 0,705 · 0,510 | 0,842 · 0,696 · 0,499 |
 
 Las celdas de esta tabla son agregadas sobre las 424 ventanas; la tabla de §5.1
-usa medias por sujeto (la unidad del bootstrap). Las diferencias entre ambas
-agregaciones son $\le 0{,}003$.
+usa medias por sujeto (la unidad del bootstrap) y la de §2 agrega las decididas.
+Las tres agregaciones difieren en $\le 0{,}003$ (por ejemplo, `bal*` del 7b en
+`C4`: 0,636 agregado, 0,638 por sujeto y 0,637 sobre decididas) y no cambian
+ninguna lectura, pero no se mezclan en la misma comparación. Regla completa en
+[`metricas.md`](metricas.md) §5.
 
 **Sobre decididas** (descriptivo; `acc` / `bal` / `prec` / `rec` / ECE):
 

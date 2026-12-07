@@ -402,7 +402,8 @@ Por condición y representación:
 
 1. **Nunca se publica accuracy sin balanced y cobertura.** Con prevalencia
    desigual, la accuracy premia al clasificador degenerado; ha ocurrido tres
-   veces en esta línea.
+   veces en esta línea. La política completa, con `F1*` y la jerarquía por
+   hipótesis, está en [`metricas.md`](metricas.md).
 2. Se declara la **tasa base de la muestra** (25 % por clase por construcción,
    pero se reportará la del corpus de origen).
 3. Con n = 4 sujetos **no se calculan intervalos de confianza por sujeto**: el

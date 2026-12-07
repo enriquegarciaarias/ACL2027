@@ -117,7 +117,8 @@ intervalos **sobre sujetos**, que es la unidad de generalización.
 
 1. **Accuracy bruta no decide nada**: con prevalencia cercana a 0,3 y
    abstención selectiva, un clasificador degenerado puede subir la accuracy.
-   Se reporta siempre junto a `balanced` y `acc*`.
+   Se reporta siempre junto a `balanced` y `acc*`. La definición de cada métrica
+   y el uso de `F1*` están en [`metricas.md`](metricas.md).
 2. **El n efectivo es el número de sujetos** (12), no de ventanas. Los
    intervalos se calculan re-muestreando sujetos.
 3. `rem` con recall 0 se documenta como límite de la evidencia, no como error.

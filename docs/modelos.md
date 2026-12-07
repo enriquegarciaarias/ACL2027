@@ -11,6 +11,8 @@
 > con `cov` (cobertura), `acc*` (abstención contada como error), `bal`
 > (*balanced accuracy*) y `F1*` (F1 macro con la abstención como error). Hay tres
 > tablas del proyecto donde la conclusión se invierte si se lee solo `acc`.
+> La política de métricas, con fórmulas y jerarquía, está en
+> [`metricas.md`](metricas.md).
 
 ---
 

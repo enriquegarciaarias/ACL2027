@@ -56,6 +56,10 @@ se leen como repetición 0.
 
 ## 3. Métricas
 
+La definición operativa de las métricas de corrección (`cov`, `acc`, `acc*`,
+`bal`, `bal*`, `F1*`) y su jerarquía está en [`metricas.md`](metricas.md). Aquí
+solo se añaden las medidas de estabilidad.
+
 Por condición:
 
 1. **Acuerdo modal por ventana** — fracción de la decisión más frecuente sobre

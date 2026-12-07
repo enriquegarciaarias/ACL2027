@@ -90,11 +90,28 @@ Dos observaciones relevantes, a confirmar con el corpus completo:
    cae a 0, pero el respaldo de claims **sube** (0,844): EDA está en el extremo
    bajo (z ≈ −3), así que los claims de «EDA disminuida» son literalmente
    ciertos aunque la inferencia del estado sea errónea. H5 debe reportarse
-   junto a H1, no en su lugar.
+   junto a H1, no en su lugar. (El control de §4.1 muestra que esa subida es del
+   cero: con el canal declarado ausente la tasa cae por debajo del limpio.)
 2. **La certeza lingüística sí reacciona a la degradación de EDA** (índice
    +0,54 → −1,10 → −1,70), mientras que en respiración apenas cambia. Es la
    primera señal de que el modelo modula el lenguaje con la evidencia, aunque
    de forma desigual por modalidad.
+
+### 4.1. Control de constructo: la subida es del cero, no de la degradación (E13, 2026-12-07)
+
+Las condiciones de E13 declaran el canal `not available` en vez de ponerlo a
+cero. Sobre las mismas ventanas y brazos, la tasa de respaldo cae por debajo del
+limpio: 7b numérico 0,768 → 0,754/0,744; 14b numérico 0,876 → 0,822/0,825; 7b
+textual 0,778 → 0,744/0,655; 14b textual 0,784 → 0,768/0,766 (`C4`/`C5`).
+`llama` sube a 0,741/0,978, pero el segundo sobre 279 afirmaciones y una
+cobertura de 0,23.
+
+La subida de las condiciones de cero, por tanto, la produce el propio cero —un
+valor real, z ≈ −2,4, que el modelo describe correctamente—, no la degradación.
+Lo que se sostiene es que **la verdad no colapsa**: en los cuatro brazos qwen la
+tasa se mantiene en 0,65–0,83 y las no respaldadas siguen en 0. La lectura de H5 cambia de «el
+respaldo sube» a «el respaldo no se hunde, y el suplemento del cero era del
+constructo».
 
 ## 5. Relevancia y coherencia con la decisión (eje ausente, registrado 2026-11-19)
 

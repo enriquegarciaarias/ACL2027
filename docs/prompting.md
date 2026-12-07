@@ -605,9 +605,10 @@ Es el caso central de H5 y el que mejor se lee:
 
 No hay invención ni mala lectura: hay una premisa verdadera y una conclusión que
 no se sigue. Es la forma más nítida de la **divergencia** que mide H5, y explica
-por qué en `C4` el respaldo de claims **sube** (0,768 → 0,811) mientras la
-exactitud se hunde: los claims son cada vez más ciertos y la decisión cada vez
-más falsa.
+por qué en `C4` el respaldo de claims **sube** con el cero (0,768 → 0,811)
+mientras la exactitud se hunde: los claims son cada vez más ciertos y la
+decisión cada vez más falsa. Es un efecto del **cero**: con el canal declarado
+ausente la tasa cae por debajo del limpio (E13; ver H5).
 
 ---
 

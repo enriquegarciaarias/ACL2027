@@ -511,6 +511,18 @@ no cambia el veredicto y la selección no explica el colapso. H5 sigue siendo un
 (§5.5 de [`claims_h5.md`](claims_h5.md)), que exige la contraprueba con las
 features citadas y un control aleatorio del mismo tamaño; no está ejecutada.
 
+### 12.4 Control de constructo del respaldo (E13, 2026-12-07)
+
+La subida del respaldo se midió con el canal a cero; repetida con el canal
+declarado `not available` (mismas ventanas, cinco brazos), la tasa cae por debajo
+del limpio en los cuatro brazos sin el control de familia: 7b numérico 0,768 →
+0,754/0,744; 14b numérico 0,876 → 0,822/0,825; 7b textual 0,778 → 0,744/0,655;
+14b textual 0,784 → 0,768/0,766. `llama` sube a 0,741/0,978, este último sobre
+279 afirmaciones (cobertura 0,23). La subida es un efecto del cero —el modelo
+afirma «conductancia disminuida» porque el −2,4 le llega como valor—, no de la
+degradación. El eje de verdad no colapsa con la ausencia; el de relevancia no se
+ve afectado por este control.
+
 ---
 
 ## 13. Referencias

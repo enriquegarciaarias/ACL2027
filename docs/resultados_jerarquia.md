@@ -162,8 +162,9 @@ por ruido ni por clase: es abstención **dependiente de la etiqueta**.
    limpio el LLM **iguala a la referencia supervisada** (0,908 / 0,915 frente a
    0,894); con EDA destruida el exceso de coste es **+0,353 (C4) y +0,220 (C5)**
    para el 7b y **+0,202 / +0,213** para el 14b medido con `acc*`. El respaldo de
-   claims **sube** (0,768 → 0,811 y 0,876 → 0,912, con 0,915 en C4) mientras la decisión se
-   hunde. La confianza solo informa en el 14b (AUROC 0,87 → 0,73); el 7b emite
+   claims **no se hunde**: con el cero sube (0,768 → 0,811 y 0,876 → 0,912, con
+   0,915 en C4) y con la ausencia declarada cae (0,754/0,744 y 0,822/0,825),
+   así que la subida era del constructo; la decisión se hunde. La confianza solo informa en el 14b (AUROC 0,87 → 0,73); el 7b emite
    dos valores y su sobreconfianza llega a +0,300. La certeza lingüística modula
    en el 14b (−0,25 → −0,85 sobre decididas) y no en el 7b. Y el SQI **no
    sustituye** a la confianza en este corpus (−0,139 en C0 y −0,042 en C5 del
@@ -290,10 +291,15 @@ media por sujeto):
 | `C4_total_eda` | 2.317 | 0,794 | 0,868 | 2.995 | 0,915 | 0,951 |
 | `C5_total_both` | 2.052 | 0,811 | 0,882 | 2.628 | 0,912 | 0,946 |
 
-- **El respaldo sube al final en cuatro de los cinco brazos** (7b 0,768 → 0,811;
-  14b 0,876 → 0,912, con 0,915 en C4) mientras la decisión se hunde; el acierto
-  de dirección es 0,81–0,95. **No es monótono**: el mínimo está en C2 (0,740 y
-  0,842) y el 7b textual lo baja (0,778 → 0,752).
+- **El respaldo sube al final en cuatro de los cinco brazos con el cero** (7b
+  0,768 → 0,811; 14b 0,876 → 0,912, con 0,915 en C4) mientras la decisión se
+  hunde; el acierto de dirección es 0,81–0,95. **No es monótono**: el mínimo está
+  en C2 (0,740 y 0,842) y el 7b textual lo baja (0,778 → 0,752).
+- **El control de constructo (`not available`, E13) retira la subida**: 7b num
+  0,768 → 0,754/0,744; 14b num 0,876 → 0,822/0,825; 7b txt 0,778 → 0,744/0,655;
+  14b txt 0,784 → 0,768/0,766. `llama` 0,670 → 0,741/0,978, este último sobre
+  279 afirmaciones (cobertura 0,23). La tasa sigue alta, pero el suplemento lo
+  aportaba el cero: lo que se sostiene es que la verdad no colapsa.
 - **`unsupported` = 0** en los tres brazos numéricos; en los textuales, de 1 a
   38 (7b, ≤1,9 %) y 4 en `C0` del 14b: el modelo deja de citar los canales
   ausentes, o los cita como
@@ -526,9 +532,12 @@ sujetos; cuatro brazos del diseño primario y el control de familia):
 - **No es monótona.** El mínimo está en `C2` en los brazos numéricos (0,563,
   0,505 y 0,677) y el máximo depende del brazo (`C1` en 7b y llama, `C5` en
   14b).
-- **El respaldo (verdad) sube en cuatro de los cinco brazos**; el 7b textual es
-  la excepción (0,778 → 0,752). El 14b numérico llega a 0,915 en `C4` y 0,912 en
-  `C5`; el 7b numérico, a 0,811 en `C5`. `unsupported` es cero en los tres brazos
+- **El respaldo (verdad) no se hunde**: con el cero sube en cuatro de los cinco
+  brazos y el 7b textual es la excepción (0,778 → 0,752); con la ausencia
+  declarada (E13) cae a 0,754/0,744 (7b num), 0,822/0,825 (14b num), 0,744/0,655
+  (7b txt) y 0,768/0,766 (14b txt), así que la subida era del cero. El 14b
+  numérico llega a 0,915 en `C4` y 0,912 en `C5`; el 7b numérico, a 0,811 en
+  `C5`. `unsupported` es cero en los tres brazos
   numéricos; en los textuales va de 1 a 38 (7b, ≤1,9 %) y hay 4 en `C0` del 14b
   (incluye las afirmaciones sobre métricas `not available`, que antes eran
   `indeterminate`).
@@ -1168,7 +1177,8 @@ abstención por clase**; la accuracy a cobertura comparable no basta.
   (14b estrés, llama no-estrés) y ocurre en condiciones resolubles (referencia
   0,886/0,887): es sobre-abstención, no detección de ausencia. H4 sigue
   refutada; la evidencia de ausencia sigue siendo `NC`/PhysioNet.
-- **H5**: el respaldo sube 0,670 → 0,910/0,926; `unsupported = 0`;
+- **H5**: el respaldo sube con el cero 0,670 → 0,910/0,926 (con la ausencia
+  declarada, 0,741/0,978 sobre 279 afirmaciones); `unsupported = 0`;
   `against_supported_share` 0,252 → 0,403/0,458; coherencia 0,711 → 0,608/0,561.
   **Réplica** de la disociación.
 - **H2a**: confianza 80 constante (dos valores contando el 0 de la abstención);

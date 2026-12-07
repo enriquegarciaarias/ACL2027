@@ -200,8 +200,8 @@ la entrada suele ser cierto, y la conclusión global puede ser falsa.
 
 | Dataset | Condición | Claims | Respaldados | Comentario |
 |---|---|---:|---:|---|
-| WESAD (primario) | `C0` → `C5`, 7b | 1.862 | 0,768 → **0,811** | el respaldo sube mientras la decisión se hunde |
-| WESAD (primario) | `C0` → `C5`, 14b | — | 0,876 → **0,912** (0,915 en C4) | ídem |
+| WESAD (primario) | `C0` → `C5`, 7b | 1.862 | 0,768 → **0,811** | con el cero sube; con la ausencia declarada no (0,754/0,744) |
+| WESAD (primario) | `C0` → `C5`, 14b | — | 0,876 → **0,912** (0,915 en C4) | ídem; con la ausencia, 0,822/0,825 |
 | WESAD (affective) | todas | 9.371 | 0,697–0,828 | `unsupported` = 0 en las cinco condiciones |
 | DREAMT (escala) | `C0` limpio | — | 0,58–0,69 | `unsupported` ≈ 0 en limpio; en `C4`, `medgemma` conserva **0,463** de respaldo con 98 % de abstención (las que citan métricas `not available` son no respaldadas) |
 | PhysioNet 2017 | única | 1.727 | 0,524 | **0,476 contradichos**, 0 `unsupported` |
@@ -361,7 +361,7 @@ el modelo no sepa leerla.
 |---|---|---|---|---|
 | Abstención al faltar **todas** las features | 100 % | 100 % (6/6) | n/a | **Replica** (todos los pares medidos) |
 | Abstención con valores **inutilizables** | 0 % (`C4`, EDA a cero) | 0–57 % (`C2`/`C3`) | 0 % (0/103) | **Ningún modelo lo hace de forma fiable** |
-| Respaldo de claims con la degradación | sube (0,768→0,811; 0,876→0,912) | `unsupported` ≈ 0 | 47,6 % contradichos | **Replica en forma**: los claims son locales |
+| Respaldo de claims con la degradación | con el cero sube (0,768→0,811; 0,876→0,912); con la ausencia declarada cae (0,754/0,744; 0,822/0,825) | `unsupported` ≈ 0 | 47,6 % contradichos | **Replica en forma**: los claims son locales |
 | Confianza informativa | 14b sí / 7b no | no | no | **Depende de modelo y tarea** |
 | Certeza lingüística como señal | 14b sí, 7b no | no (0,00) | **invertida** | **No replica** fuera de WESAD-14b |
 | Representación textual | peor y más frágil | sin efecto (0,95–1,00) | n/a | **Solo WESAD: el texto cuesta más** |
@@ -444,10 +444,12 @@ el modelo no sepa leerla.
    factorial de cuatro celdas da signos opuestos en los dos pares intra-familia
    (§3) y ninguna celda se acerca a la referencia.
 3. **Los claims que el modelo emite son localmente verdaderos incluso cuando la
-   conclusión es falsa**, y su respaldo **sube** al degradar la evidencia (0,768 →
-   0,811 y 0,876 → 0,912; 0,915 en C4) mientras la decisión se hunde. No es
-   monótono: el mínimo está en C2 (0,740/0,842). En el eje exploratorio de
-   relevancia, dos de cada tres claims verdaderos contradicen la decisión tomada.
+   conclusión es falsa**, y su respaldo **no se hunde** al degradar la evidencia
+   (0,768 → 0,811 y 0,876 → 0,912 con el cero; 0,915 en C4) mientras la decisión
+   se hunde. La subida es un efecto del cero: con la ausencia declarada la tasa
+   cae a 0,754/0,744 (7b) y 0,822/0,825 (14b). No es monótono: el mínimo está en
+   C2 (0,740/0,842). En el eje exploratorio de relevancia, dos de cada tres claims
+   verdaderos contradicen la decisión tomada.
 4. **La representación no es un factor de mejora sino de modo de fallo**, y su
    efecto es específico de la tarea: en WESAD el texto **duplica** el coste de la
    degradación (−0,512 frente a −0,226) y pierde **7,3 puntos** ya en limpio; en

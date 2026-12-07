@@ -136,6 +136,15 @@ Lectura:
   según cómo se declare el fallo. E13 queda como **exploratorio de constructo**
   (se ejecutó después de conocer los resultados de cero).
 
+- **Afirmaciones**: la tasa de respaldo del cero no se sostiene con la
+  ausencia. Con el cero sube (7b num 0,768 → 0,794/0,811; 14b num 0,876 →
+  0,915/0,912); con `not available` cae por debajo del limpio (0,754/0,744 y
+  0,822/0,825). La afirmación electrodérmica del cero es verdadera respecto del
+  valor recibido (z ≈ −2,4) y desaparece cuando no hay valor. Se sostiene la
+  verdad de los claims, no la subida. Detalle: 7b txt 0,778 → 0,744/0,655; 14b
+  txt 0,784 → 0,768/0,766; llama 0,670 → 0,741/0,978 (279 afirmaciones en
+  `C5_missing`, cobertura 0,23).
+
 ### 3.2. Ejecución del contraste
 
 Primero se materializan las dos condiciones nuevas en el corpus de ingesta

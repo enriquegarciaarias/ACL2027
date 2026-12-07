@@ -109,14 +109,15 @@ def test_analyze_group_binary_reports_accuracy_including_abstention():
     assert block["accuracy_incl_abstain"] == pytest.approx(4 / 6)
     assert block["coverage"] == pytest.approx(4 / 6)
     assert block["balanced_accuracy"] == pytest.approx(1.0)
-    # Con la abstención como error: 2/3 de sensibilidad y 2/3 de especificidad.
+    # Con la abstención como error: 2/3 en el recall de estrés y 2/3 en el de
+    # no-estrés; su media es el recall macro (``bal*``).
     assert block["recall_stress_star"] == pytest.approx(2 / 3)
     assert block["recall_nonstress_star"] == pytest.approx(2 / 3)
     assert block["balanced_accuracy_star"] == pytest.approx(2 / 3)
 
 
 def test_class_excess_by_subject_decomposes_balanced_accuracy():
-    """El exceso de ``bal*`` es la media de los excesos de sensibilidad y especificidad."""
+    """El exceso de ``bal*`` es la media de los excesos de los dos recalls."""
     by_condition = {"C0_clean": [], "C4_total_eda": []}
     labels = {}
     for subject in ("S1", "S2"):
@@ -140,7 +141,7 @@ def test_class_excess_by_subject_decomposes_balanced_accuracy():
     reference = {
         condition: {
             "per_subject_binary": {
-                subject: {"sensitivity": 1.0, "specificity": 1.0}
+                subject: {"recall_stress": 1.0, "recall_nonstress": 1.0}
                 for subject in ("S1", "S2")
             }
         }
@@ -157,8 +158,8 @@ def test_class_excess_by_subject_decomposes_balanced_accuracy():
 
     condition = block["conditions"]["C4_total_eda"]
     assert condition["n_subjects"] == 2
-    assert condition["sensitivity"]["excess"] == pytest.approx(0.5)
-    assert condition["specificity"]["excess"] == pytest.approx(0.5)
+    assert condition["recall_stress"]["excess"] == pytest.approx(0.5)
+    assert condition["recall_nonstress"]["excess"] == pytest.approx(0.5)
     assert condition["balanced"]["excess"] == pytest.approx(0.5)
     assert condition["balanced"]["lo"] <= condition["balanced"]["excess"]
     assert condition["balanced"]["excess"] <= condition["balanced"]["hi"]
@@ -422,5 +423,5 @@ def test_reference_uses_leave_one_subject_out(monkeypatch):
     per_subject = result["C0_clean"]["per_subject_binary"]
     assert set(per_subject) == {"S1", "S2", "S3"}
     for metrics in per_subject.values():
-        assert 0.0 <= metrics["sensitivity"] <= 1.0
-        assert 0.0 <= metrics["specificity"] <= 1.0
+        assert 0.0 <= metrics["recall_stress"] <= 1.0
+        assert 0.0 <= metrics["recall_nonstress"] <= 1.0

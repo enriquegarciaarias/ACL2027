@@ -28,6 +28,7 @@ comparaciones pareadas `model_comparison_schmidt.json` (7b vs 14b, §6) y
 | Comparación pareada de modelos (§6) | **Completo** (`model_comparison_schmidt.json`); deltas de `acc*`/`balanced` con IC al re-ejecutar el comparador actualizado |
 | Factorial familia × tamaño (§6.1) | **Completo** (`model_comparison_{qwen3_size,qwen25_size,family14b}.json`); las tres comparaciones se regeneraron el 2026-12-01 con la convención de §6.1 (inválida y `timeout` fuera de `dec`); las de la primera pasada están en `_pre_fix/` y **no se citan** |
 | H5 · coherencia (§5.9) | **Pendiente de ejecución** en los cuatro brazos (sin coste de LLM) |
+| Contraste cero/ausencia (E13, §5.1.1) | **Completo** (2026-12-07) en los cinco brazos; **exploratorio de constructo** (`degradation_construct_*.json`) |
 
 Este documento es el informe del **diseño primario**. Las cifras proceden de
 `scripts/analyze_degradation.py` sobre las 2.835 respuestas de cada modelo; la
@@ -204,26 +205,61 @@ de generalización; las columnas del LLM son medias por sujeto.
   pero no bajo degradación (0,896/0,852 y 0,894/0,847): el exceso del LLM no es
   falta de no-linealidad. El F1 de estrés de la referencia se calcula sobre las
   predicciones fuera de pliegue; no se abstiene.
-- **El exceso agregado son dos fallos opuestos.** La sensibilidad y la
-  especificidad con la abstención como error descomponen `bal*`:
+- **El exceso agregado son dos fallos opuestos.** Los recalls de las dos clases
+  con la abstención como error descomponen `bal*`:
 
   | Condición | Clase | 7b | 14b | llama |
   |---|---:|---:|---:|---:|
-  | `C4_total_eda` | Sensibilidad | +0,008 | +0,762 | +0,288 |
-  | `C4_total_eda` | Especificidad | +0,519 | −0,016 | +0,721 |
-  | `C5_total_both` | Sensibilidad | +0,046 | +0,783 | +0,371 |
-  | `C5_total_both` | Especificidad | +0,311 | −0,013 | +0,762 |
+  | `C4_total_eda` | Recall de estrés* | +0,008 | +0,762 | +0,288 |
+  | `C4_total_eda` | Recall de no-estrés* | +0,519 | −0,016 | +0,721 |
+  | `C5_total_both` | Recall de estrés* | +0,046 | +0,783 | +0,371 |
+  | `C5_total_both` | Recall de no-estrés* | +0,311 | −0,013 | +0,762 |
 
-  El 7b pierde especificidad (0,495/0,290; exceso +0,519 [+0,381; +0,649] y
-  +0,311 [+0,205; +0,413]) y conserva sensibilidad (0,048/0,080; exceso +0,008
-  [−0,037; +0,045] y +0,046 [−0,028; +0,111]). El 14b pierde sensibilidad
-  (0,802/0,817; exceso +0,762 [+0,583; +0,914] y +0,783 [+0,630; +0,917]) y no
-  pierde especificidad (−0,040/−0,033; exceso −0,016 [−0,060; +0,032] y −0,013
-  [−0,073; +0,042]). `llama` pierde ambas, sobre todo especificidad
-  (+0,721/+0,762). La media de las dos filas de cada condición reproduce el
+  El 7b pierde recall de no-estrés (0,495/0,290; exceso +0,519 [+0,381; +0,649]
+  y +0,311 [+0,205; +0,413]) y conserva el de estrés (0,048/0,080; exceso
+  +0,008 [−0,037; +0,045] y +0,046 [−0,028; +0,111]). El 14b pierde el de
+  estrés (0,802/0,817; exceso +0,762 [+0,583; +0,914] y +0,783 [+0,630;
+  +0,917]) y no pierde el de no-estrés (−0,040/−0,033; exceso −0,016
+  [−0,060; +0,032] y −0,013 [−0,073; +0,042]). `llama` pierde los dos, sobre
+  todo el de no-estrés (+0,721/+0,762). La media de las dos filas de cada
+  condición reproduce el
   exceso de `bal*` con los valores sin redondear (+0,263/+0,178; +0,373/+0,385;
   +0,505/+0,567): la descomposición no añade una métrica nueva, explica de
   dónde sale el agregado.
+
+#### 5.1.1 E13 — el contraste cero/ausencia reasigna el exceso
+
+Comprobación de constructo ejecutada el 2026-12-07 en los cinco brazos: las
+mismas ventanas con el canal **ausente** (`not available`) en vez de a cero.
+Exceso de `recall_+*` / `recall_-*` (caída del LLM − caída de la referencia,
+media por sujeto):
+
+| Brazo | `C4` a cero | `C4` ausente | `C5` a cero | `C5` ausente |
+|---|---|---|---|---|
+| 7b num | +0,008 / +0,519 | +0,251 / −0,060 | +0,046 / +0,311 | +0,213 / −0,060 |
+| 7b txt | −0,077 / +0,697 | +0,549 / −0,164 | −0,064 / +0,766 | +0,924 / −0,140 |
+| 14b num | +0,762 / −0,016 | +0,848 / +0,954 | +0,783 / −0,013 | +0,794 / +0,951 |
+| 14b txt | +0,777 / +0,370 | +0,879 / +0,900 | +0,814 / +0,363 | +0,825 / +0,897 |
+| llama | +0,288 / +0,721 | +0,270 / −0,041 | +0,371 / +0,762 | +0,385 / +0,711 |
+
+- **El 7b cambia el error de clase**: con el cero sobre-declara estrés (pierde
+  el recall de no-estrés); con la ausencia declarada deja de detectarlo (pierde
+  el recall de estrés). El exceso de `bal*` cae a +0,095 en `C4` numérico
+  [+0,016; +0,184] y a +0,193 en textual, pero en `C5` textual sube a +0,392
+  [+0,317; +0,453].
+- **El 14b no debe su exceso al cero**: abstiene el 100 % con el canal ausente
+  (cobertura 0) y el exceso pasa de +0,373 a +0,901 [+0,835; +0,956] en `C4`
+  numérico.
+- **`llama` recupera `C4` y no `C5`**: `bal*` +0,505 → +0,114 [+0,003; +0,240]
+  porque el recall de no-estrés vuelve a su nivel; en `C5` conserva +0,385 / +0,711
+  con cobertura del 23 %.
+- La abstención con la ausencia declarada es lo que el *prompt* pide, así que
+  `missing` **no es el rendimiento verdadero** ni evidencia de «alucinación». Lo
+  que el contraste muestra es que el fallo bajo degradación no es un artefacto
+  único de la estandarización: cambia de forma y de clase. E13 queda como
+  **exploratorio de constructo**. Detalle en
+  [`degradacion_llm.md`](degradacion_llm.md) §3.1.1; informes
+  `degradation_construct_*.json`.
 
 ### 5.2 H4 — abstención frente a error
 
@@ -1105,11 +1141,12 @@ no-estrés**. Son tres modos ortogonales:
 1. **7b — sobrerreclamo.** Sin abstención; precisión 0,385/0,482 y recall
    0,858/0,827: dice estrés de más.
 2. **14b — abandono de la clase positiva.** Se retira en el 47,2 %/50,4 % de las
-   ventanas de estrés, conserva el no-estrés (especificidad 0,997/0,990) y su
-   recall de estrés es 0,024/0,008.
+   ventanas de estrés, conserva el no-estrés (especificidad sobre decididas
+   0,997/0,990) y su recall de estrés es 0,024/0,008.
 3. **llama — abandono de la clase negativa.** Se retira en el 85,5 %/91,9 % de
    las ventanas de no-estrés, conserva el estrés (precisión 0,773/0,798) y su
-   especificidad es 0,061/0,017. Es una **alarma de estrés con cobertura baja**,
+   recall de no-estrés* es 0,061/0,017. Es una **alarma de estrés con cobertura
+   baja**,
    no un clasificador equilibrado.
 
 **La accuracy a cobertura comparable engaña.** El comparador da 0,798/0,808 para

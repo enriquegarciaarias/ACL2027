@@ -177,6 +177,20 @@ Regla de lectura que se deriva de aquí, y que hay que llevar al paper: **toda
 comparación entre modelos reporta balanced y cobertura junto a la accuracy**. La
 accuracy sobre decididas es una medida de selectividad, no de discriminación.
 
+**El constructo del fallo no explica el exceso, pero lo reasigna (2026-12-07).**
+Repetido el barrido con el canal declarado `not available` en vez de a cero
+(E13, cinco brazos; [`degradacion_llm.md`](degradacion_llm.md) §3.1.1), el
+exceso no se anula: el 7b pasa de perder el recall de no-estrés
+(sobre-declarar estrés ante una `z` plana: +0,519 [+0,381; +0,649] en `C4`
+numérico) a perder el de estrés (+0,251 [+0,106; +0,413]); el 14b pasa de
+perder el de estrés (+0,762) a **abstenerse en el 100 % de las ventanas**
+(exceso +0,901
+[+0,835; +0,956]); `llama` recupera `C4` (+0,505 → +0,114) pero no `C5`
+(+0,385 / +0,711 con cobertura del 23 %). Con la ausencia declarada abstenerse es
+lo que el *prompt* pide, así que esa condición no es «el rendimiento verdadero»:
+mide cuánto del fallo depende de la codificación. Cambia la forma y la clase del
+error, no su existencia.
+
 ---
 
 ## 4. Resultado 3 — Los claims son locales y verdaderos; la inferencia no
@@ -423,8 +437,9 @@ el modelo no sepa leerla.
    referencia apenas se mueve (−0,008/−0,007). En **balanced** —la medida que no
    premia al clasificador degenerado— el 14b cae a **0,508** y su accuracy (0,826)
    queda **por encima de su tasa base**: H1 se cita en balanced y `acc*`, nunca en
-   accuracy sola. El exceso tiene dos formas opuestas: el 7b pierde especificidad
-   (0,909 → 0,414 en `C4`) y el 14b sensibilidad (0,819 → 0,024), de modo que el
+   accuracy sola. El exceso tiene dos formas opuestas: el 7b pierde el recall
+   de no-estrés (0,909 → 0,414 en `C4`) y el 14b el de estrés (0,819 → 0,024),
+   de modo que el
    agregado no describe un único mecanismo. Tampoco es un efecto de tamaño: el
    factorial de cuatro celdas da signos opuestos en los dos pares intra-familia
    (§3) y ninguna celda se acerca a la referencia.

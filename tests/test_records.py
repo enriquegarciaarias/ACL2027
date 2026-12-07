@@ -159,14 +159,14 @@ def test_binary_metrics_count_abstentions_and_invalids():
     assert m["n_decided"] == 1
     assert m["coverage"] == 1 / 3
     # La abstención y la inválida son FN de la clase verdadera, no una
-    # predicción: la sensibilidad se queda en 1 y la especificidad en 0.
+    # predicción: el recall de estrés se queda en 1 y el de no-estrés en 0.
     assert m["recall_stress_star"] == 1.0
     assert m["recall_nonstress_star"] == 0.0
     assert m["balanced_accuracy_star"] == 0.5
 
 
 def test_binary_star_recalls_decompose_balanced_accuracy():
-    """``bal*`` es exactamente la media de sensibilidad* y especificidad*."""
+    """``bal*`` es exactamente la media de los dos recalls estrella."""
     records = [
         _bin_record("w1", "stress"),      # TP de stress
         _bin_record("w5", "non-stress"),  # FN de stress

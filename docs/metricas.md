@@ -24,15 +24,20 @@ Para una condición con $n$ ventanas, de las cuales el modelo responde a $D$
 | `acc` | $C/D$ | decididas | acierto bruto, solo contexto |
 | `acc*` | $C/n$ | todas | acierto con la abstención como error |
 | `bal` | $\tfrac12(\text{recall}_+ + \text{recall}_-)$ | decididas | corrige el desbalance |
-| `bal*` | igual, con abstención como $FN$ | todas | corrige desbalance y retirada |
-| `sens*` | $TP_+/(TP_+ + FN_+)$ | todas | recall de `stress` con retirada como error |
-| `spec*` | $TN_-/(TN_- + FN_-)$ | todas | recall de `non-stress` con retirada como error |
+| `bal*` | $\tfrac12(\text{recall}_+^* + \text{recall}_-^*)$ | todas | recall macro: corrige desbalance y retirada |
+| `recall_+*` | $TP_+/(TP_+ + FN_+)$ | todas | recall de `stress` con retirada como error |
+| `recall_-*` | $TN_-/(TN_- + FN_-)$ | todas | recall de `non-stress` con retirada como error |
 | `F1` | $\tfrac12(F1_+ + F1_-)$ | decididas | añade precisión |
 | `F1*` | $\tfrac1K\sum_k F1_k$ | todas | F1 macro con abstención como error |
 | `F1+*` | $F1$ de la clase positiva | todas | sobrerreclamo de `stress` |
 
-Para la tarea binaria, $K=2$ y `F1*` es la media de `F1+*` y `F1-*`. Para $K$
-clases:
+Para la tarea binaria, $K=2$ y `F1*` es la media de `F1+*` y `F1-*`. En tareas
+con $K>2$ clases **balanceadas por diseño** —como DREAMT, 120 ventanas de cada
+estadio— el análogo de `bal*` es `acc*`: con clases equiprobables la exactitud no
+premia al clasificador degenerado y coincide en expectativa con el recall macro.
+Si el reparto no está balanceado, se cita `bal` junto a `acc*`; nunca `acc` sola.
+
+Para $K$ clases:
 
 $$
 \mathrm{F1}_k=\frac{2TP_k}{2TP_k+FP_k+FN_k},
@@ -71,7 +76,7 @@ cobertura difiere entre modelos.
 
 | Eje | Métrica principal | Acompañantes obligatorias |
 |---|---|---|
-| H1 · corrección | `Δbal*` **preregistrada** | `ΔF1*` como robustez declarada, exceso de `sens*`/`spec*` (descomposición), `acc*`, cobertura |
+| H1 · corrección | `Δbal*` **preregistrada** | `ΔF1*` como robustez declarada, exceso de `recall_+*`/`recall_-*` (descomposición), `acc*`, cobertura |
 | H2a · confianza | AUROC de la confianza y sobreconfianza | número de valores distintos, ECE, Brier |
 | H2b · certeza | índice de certeza | cambios dentro de la condición, cobertura |
 | H3 · representación | `Δbal*` y `ΔF1*` | `acc*`, cobertura, F1 por clase |
@@ -86,14 +91,16 @@ de fijar el criterio y se publica como **robustez**, no como primaria ni como
 discrepancia es el resultado.
 
 Para el contraste de constructo **cero vs ausencia** (`C4_missing_eda`,
-`C5_missing_both`, E13), que aún no se ha medido, `F1*` se fija como **primaria**
-antes de ejecutar, con `bal*`, `acc*` y cobertura obligatorias.
+`C5_missing_both`, E13), `F1*` se fijó como **primaria** antes de ejecutarlo
+(2026-12-07), con `bal*`, `acc*` y cobertura obligatorias, y no se cambió al ver
+los resultados; el contraste está en
+[`degradacion_llm.md`](degradacion_llm.md) §3.1.1.
 
 ---
 
 ## 3. `F1*` y `bal*` no son intercambiables
 
-`bal` promedia sensibilidad y especificidad; `F1` añade **precisión**. Por eso
+`bal` promedia los dos recalls por clase; `F1` añade **precisión**. Por eso
 distinguen modos de fallo distintos, y en `C4` los tres brazos lo muestran:
 
 | Brazo (`C4_total_eda`) | `cov` | `acc` | `bal*` | `F1*` | `F1+*` |
@@ -111,27 +118,29 @@ distinguen modos de fallo distintos, y en `C4` los tres brazos lo muestran:
 Valores agregados sobre las 424 ventanas (`resultados_jerarquia.md` §6.2). Las
 tablas por sujeto pueden diferir ≤0,003; ver §5.
 
-### 3.1 Sensibilidad y especificidad con la abstención como error
+### 3.1 Los dos recalls con la abstención como error
 
-`sens*` y `spec*` son los dos recalls que promedia `bal*`:
-$\mathrm{bal}^{*}=(\mathrm{sens}^{*}+\mathrm{spec}^{*})/2$. No son
-`recall_stress` ni `specificity` (sin asterisco), que se miden sobre decididas;
-la diferencia importa cuando la abstención es selectiva. Los dos recalls separan
-el modo de fallo sin cambiar de escala. Valores agregados sobre las 424
-ventanas; en `C4`:
+`recall_+*` y `recall_-*` son los dos recalls que promedia `bal*`:
+$\mathrm{bal}^{*}=(\mathrm{recall}_{+}^{*}+\mathrm{recall}_{-}^{*})/2$. No son
+la sensibilidad ni la especificidad clínicas (`recall_stress` y `specificity`
+sin asterisco), que se miden sobre decididas: con cobertura completa coinciden,
+y con retirada el recall estrella es menor porque su denominador incluye las
+ventanas de su clase que el modelo no resolvió. Los dos recalls separan el modo
+de fallo sin cambiar de escala. Valores agregados sobre las 424 ventanas; en
+`C4`:
 
-- el **7b** conserva sensibilidad (0,906 → 0,858) y pierde especificidad
-  (0,909 → 0,414): sobrerreclama `stress`;
-- el **14b** pierde sensibilidad (0,819 → 0,024) y conserva especificidad
+- el **7b** conserva el recall de estrés (0,906 → 0,858) y pierde el de
+  no-estrés (0,909 → 0,414): sobrerreclama `stress`;
+- el **14b** pierde el de estrés (0,819 → 0,024) y conserva el de no-estrés
   (0,956 → 0,997): abandona la clase positiva;
-- **`llama`** pierde las dos (0,992 → 0,669 y 0,758 → 0,061), sobre todo la
-  negativa.
+- **`llama`** pierde los dos (0,992 → 0,669 y 0,758 → 0,061), sobre todo el de
+  no-estrés.
 
 El **exceso por clase** se calcula con la misma resta que el de `bal*`:
 (caída del LLM desde `C0`) − (caída de la referencia desde `C0`). Su media es
 el exceso de `bal*`; la tabla, los IC por sujeto y la lectura están en
 `resultados_jerarquia.md` §5.1 y en la Tabla II.1.3 del paper. No se compara
-`sens*` con `spec*` entre sí: son errores de clases distintas.
+`recall_+*` con `recall_-*` entre sí: son errores de clases distintas.
 
 ---
 
@@ -179,9 +188,11 @@ declara, se asume agregado sobre ventanas.
    codifica la ausencia como cero y la estandariza, una afirmación puede ser
    verdadera respecto de la entrada y falsa como fisiología. Eso es un problema
    de **validez de constructo**, no una prueba de que el modelo lea mal la
-   señal. El contraste `C4_missing_eda`/`C5_missing_both` (E13) está diseñado
-   para separarlo; hasta que se ejecute, `C4`/`C5` se leen como condición de
-   robustez de la representación, no como competencia fisiológica.
+   señal. El contraste `C4_missing_eda`/`C5_missing_both` (E13) se ejecutó el
+   2026-12-07: el exceso no desaparece al declarar la ausencia, **cambia de
+   clase** ([`degradacion_llm.md`](degradacion_llm.md) §3.1.1). Por eso `C4`/`C5`
+   se leen como condición de robustez de la representación, no como competencia
+   fisiológica.
 2. **La abstención está inducida en parte por el prompt.** La instrucción de
    abstenerse y la existencia o no de una clase comodín cambian la tasa. H4
    informa la abstención por clase y la brecha; la ablación de la regla es una

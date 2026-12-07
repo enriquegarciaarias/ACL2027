@@ -60,15 +60,81 @@ Para separar ambos constructos se añaden `C4_missing_eda` y
 `C5_missing_both` (`fill="missing"`): el canal se llena de NaN, el extractor
 publica las claves con valor nulo y el prompt muestra `not available`. El
 contraste `zero` vs `missing`, con las mismas ventanas y el mismo prompt, es
-una comprobación de validez de constructo: si el efecto cambia, el cero era
-responsable; si no cambia, la decisión es robusta a la codificación del fallo.
-Las condiciones de cero se conservan como control y no se reinterpretan como
-evidencia de «el modelo alucina con un sensor ausente».
+una comprobación de **validez de constructo**: dice qué parte del efecto se debe
+a la codificación del fallo. No se reinterpreta como evidencia de «el modelo
+alucina con un sensor ausente», porque con la ausencia declarada abstenerse es
+justo lo que el *prompt* pide: las condiciones de cero se conservan como control
+y `missing` no es «el rendimiento verdadero».
 
 La **métrica primaria** del contraste se fija antes de ejecutarlo: `F1*` (F1
 macro con la abstención, la inválida y el timeout como error), con `bal*`,
 `acc*` y cobertura obligatorias y `F1+*` por clase. No se cambia después de ver
 los resultados. La política completa está en [`metricas.md`](metricas.md).
+
+### 3.1.1. Resultado: el contraste no anula el exceso, lo reasigna
+
+Ejecutado el **2026-12-07** en los cinco brazos del diseño (7b, 14b y llama
+numéricos; 7b y 14b textuales), con las mismas 424 ventanas y las dos
+condiciones nuevas por pareja. Informes: `degradation_construct_*.json` en
+`results/output/WESAD/PHASE2/`. Panel por condición, `bal* / F1*` y cobertura
+entre paréntesis:
+
+| Brazo | `C0_clean` | `C4_total_eda` | `C4_missing_eda` | `C5_total_both` | `C5_missing_both` |
+|---|---|---|---|---|---|
+| 7b num | 0,907 / 0,894 (1,00) | 0,636 / 0,547 (1,00) | 0,826 / 0,848 (1,00) | 0,723 / 0,670 (1,00) | 0,816 / 0,846 (0,99) |
+| 7b txt | 0,871 / 0,823 (1,00) | 0,554 / 0,342 (1,00) | 0,688 / 0,746 (0,88) | 0,515 / 0,269 (1,00) | 0,462 / 0,460 (0,72) |
+| 14b num | 0,888 / 0,896 (1,00) | 0,510 / 0,474 (0,86) | 0,000 / 0,000 (0,00) | 0,499 / 0,458 (0,84) | 0,000 / 0,000 (0,00) |
+| 14b txt | 0,876 / 0,869 (1,00) | 0,297 / 0,385 (0,43) | 0,000 / 0,000 (0,00) | 0,283 / 0,357 (0,43) | 0,000 / 0,000 (0,00) |
+| llama | 0,875 / 0,818 (1,00) | 0,365 / 0,416 (0,30) | 0,771 / 0,808 (0,90) | 0,304 / 0,356 (0,23) | 0,312 / 0,396 (0,23) |
+
+Exceso con la abstención como error (caída del LLM − caída de la referencia
+features-only, media por sujeto), `recall_+* / recall_-*`:
+
+| Brazo | `C4_total_eda` | `C4_missing_eda` | `C5_total_both` | `C5_missing_both` |
+|---|---|---|---|---|
+| 7b num | +0,008 / +0,519 | +0,251 / −0,060 | +0,046 / +0,311 | +0,213 / −0,060 |
+| 7b txt | −0,077 / +0,697 | +0,549 / −0,164 | −0,064 / +0,766 | +0,924 / −0,140 |
+| 14b num | +0,762 / −0,016 | +0,848 / +0,954 | +0,783 / −0,013 | +0,794 / +0,951 |
+| 14b txt | +0,777 / +0,370 | +0,879 / +0,900 | +0,814 / +0,363 | +0,825 / +0,897 |
+| llama | +0,288 / +0,721 | +0,270 / −0,041 | +0,371 / +0,762 | +0,385 / +0,711 |
+
+Los IC por sujeto de los contrastes centrales (bootstrap agrupado, 12 sujetos):
+
+- 7b num, `C4`: con cero, recall de no-estrés **+0,519 [+0,381; +0,649]**; con
+  ausencia, recall de estrés **+0,251 [+0,106; +0,413]** y el de no-estrés
+  −0,060 [−0,117; −0,012]; exceso de `bal*` **+0,263 → +0,095 [+0,016; +0,184]**.
+- 7b txt, `C5`: con cero, recall de no-estrés +0,766 [+0,683; +0,845]; con
+  ausencia, recall de estrés **+0,924 [+0,810; +1,008]** y `bal*`
+  **+0,392 [+0,317; +0,453]** (no baja: sube).
+- 14b num, `C4`: con cero, recall de estrés +0,762 [+0,583; +0,914]; con
+  ausencia, recall de estrés +0,848 [+0,705; +0,967], el de no-estrés
+  +0,954 [+0,889; +1,015] y `bal*` **+0,901 [+0,835; +0,956]**.
+- llama, `C4`: con cero `bal*` +0,505 [+0,423; +0,588]; con ausencia
+  **+0,114 [+0,003; +0,240]**.
+
+Lectura:
+
+- **El 7b cambia el error de clase.** Con el cero pierde el recall de no-estrés
+  (lee la `z` plana como conductancia muy baja y sobre-declara estrés); con la
+  ausencia declarada pierde el de estrés (deja de detectar estrés). El exceso de `bal*`
+  cae a +0,095 en `C4` numérico (un tercio del de cero) y a +0,193 en textual,
+  pero en `C5` textual incluso crece.
+- **El 14b no debe su exceso al cero.** Con cero pierde solo el recall de
+  estrés; con ausencia **abstiene el 100 %** y caen las dos clases: el exceso pasa de
+  +0,373 a +0,901. Es el máximo posible sin el confusor de la normalización.
+- **`llama` recupera `C4` y no `C5`.** En `C4` el `bal*` casi se anula porque el
+  recall de no-estrés vuelve a su nivel (−0,041); en `C5` conserva el doble fallo
+  con
+  cobertura del 23 %. Además emite 6 claims sin el campo `channel` en
+  `C4_missing_eda` (salida inválida, contada como FN): la ausencia declarada
+  también desordena el esquema de la afirmación cuando falta un solo canal.
+- **Conclusión del contraste: no anula el exceso, lo reasigna.** Ninguna de las
+  dos codificaciones es la «verdadera»: el cero mide la lectura de una señal
+  plana y numéricamente plausible; la ausencia mide el cumplimiento de la
+  instrucción de abstenerse. Lo que se aprende es que el fallo bajo degradación
+  no es un artefacto único de la estandarización: cambia de forma y de clase
+  según cómo se declare el fallo. E13 queda como **exploratorio de constructo**
+  (se ejecutó después de conocer los resultados de cero).
 
 ### 3.2. Ejecución del contraste
 

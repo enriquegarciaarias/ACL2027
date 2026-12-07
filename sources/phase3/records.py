@@ -317,9 +317,10 @@ def evaluate_binary_records(
         ``f1_stress`` se mide sobre decididas (compatibilidad histórica);
         ``f1_stress_star``, ``f1_nonstress_star`` y ``f1_macro_star`` cuentan
         la abstención, las inválidas y los timeouts como error. Del mismo modo,
-        ``recall_stress_star`` es la sensibilidad y ``recall_nonstress_star``
-        la especificidad con la abstención como error; su media es
-        ``balanced_accuracy_star``, la descomposición exacta de ``bal*``.
+        ``recall_stress_star`` y ``recall_nonstress_star`` son los recalls por
+        clase con la retirada como error —no la sensibilidad y la especificidad
+        clínicas, que se miden sobre decididas— y su media es
+        ``balanced_accuracy_star``, el ``bal*`` de H1 (recall macro).
     """
 
     def to_binary(true_label: str) -> str | None:
@@ -367,10 +368,12 @@ def evaluate_binary_records(
     )
     f1_stress_star = per_class_star[positive_label]["f1"]
     f1_nonstress_star = per_class_star[negative_label]["f1"]
-    # Sensibilidad y especificidad con la abstención, la salida inválida y el
-    # timeout como FN de la clase verdadera. Su media es el ``bal*`` que H1
-    # usa como métrica primaria; separarlas muestra si la pérdida es de la
-    # clase positiva o de la negativa.
+    # Recalls por clase con la abstención, la salida inválida y el timeout como
+    # FN de la clase verdadera. Su media es el ``bal*`` que H1 usa como métrica
+    # primaria (recall macro); separarlas muestra si la pérdida es de la clase
+    # positiva o de la negativa. No son la sensibilidad y la especificidad
+    # clínicas, cuyo denominador son solo las decididas (``recall_stress`` y
+    # ``specificity``).
     recall_stress_star = per_class_star[positive_label]["recall"]
     recall_nonstress_star = per_class_star[negative_label]["recall"]
     balanced_accuracy_star = (
@@ -445,6 +448,7 @@ def evaluate_binary_records(
         "abstention_rate": len(abstain) / len(valid) if valid else 0.0,
         "accuracy": accuracy,
         "balanced_accuracy": (recall + specificity) / 2 if n else 0.0,
+        # ``bal*`` de H1: recall macro con la retirada como error.
         "balanced_accuracy_star": balanced_accuracy_star,
         "precision_stress": precision,
         "recall_stress": recall,

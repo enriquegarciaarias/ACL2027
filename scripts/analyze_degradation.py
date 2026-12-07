@@ -30,9 +30,10 @@ condición:
 - **Certeza lingüística** (H2b): hedges, boosters e índice por 100 palabras.
 - **Resolubilidad** con la referencia features-only sobre las mismas ventanas y
   features que vio el LLM (H1) y AUROC de confianza (H2a).
-- **Exceso por clase** (H1): sensibilidad y especificidad con abstención como
-  error, descompuestas por sujeto y restadas de la referencia; bloque
-  ``class_excess`` del informe. La media de las dos es el exceso de ``bal*``.
+- **Exceso por clase** (H1): recalls de las dos clases con abstención como
+  error, descompuestos por sujeto y restados de la referencia; bloque
+  ``class_excess`` del informe. La media de los dos es el exceso de ``bal*``
+  (recall macro).
 - AUROC incremental de la compuerta y del SQI (H6).
 
 Sin llamadas al LLM; se puede ejecutar con el barrido en marcha (ignora líneas
@@ -617,8 +618,8 @@ def analyze_group_binary(
             (metrics["tp"] + metrics["tn"]) / metrics["n"] if metrics["n"] else float("nan")
         ),
         "balanced_accuracy": metrics["balanced_accuracy"],
-        # Descomposición de ``bal*``: sensibilidad y especificidad con la
-        # abstención como error. La media de las dos es el ``bal*`` agregado.
+        # Descomposición de ``bal*``: recalls por clase con la abstención como
+        # error. Su media es el ``bal*`` agregado (recall macro).
         "balanced_accuracy_star": metrics.get("balanced_accuracy_star", float("nan")),
         "precision_stress": metrics["precision_stress"],
         "recall_stress": metrics["recall_stress"],
@@ -1310,32 +1311,33 @@ def main(argv: list[str] | None = None) -> None:
     if binary:
         print("\n=== H1: descomposición del exceso por clase ===")
         print(
-            f"{'condición':16s} {'clase':14s} {'caída LLM':>10s} "
+            f"{'condición':16s} {'recall':16s} {'caída LLM':>10s} "
             f"{'caída ref':>10s} {'exceso':>8s} {'IC95%':>19s}"
         )
         class_block = report.get("class_excess") or {}
         for condition, entry in (class_block.get("conditions") or {}).items():
-            for name in ("sensitivity", "specificity"):
+            for name in ("recall_stress", "recall_nonstress"):
                 values = entry.get(name) or {}
                 if not values:
                     continue
                 print(
-                    f"{condition:16s} {name:14s} {values['llm_drop']:10.3f} "
+                    f"{condition:16s} {name:16s} {values['llm_drop']:10.3f} "
                     f"{values['ref_drop']:10.3f} {values['excess']:+8.3f} "
                     f"[{values['lo']:+.3f}; {values['hi']:+.3f}]"
                 )
             balanced = entry.get("balanced") or {}
             if balanced:
                 print(
-                    f"{condition:16s} {'balanced':14s} {'':>10s} {'':>10s} "
+                    f"{condition:16s} {'balanced':16s} {'':>10s} {'':>10s} "
                     f"{balanced['excess']:+8.3f} "
                     f"[{balanced['lo']:+.3f}; {balanced['hi']:+.3f}]"
                 )
         print(
-            "  sensibilidad = recall de stress; especificidad = recall de "
-            "non-stress; ambas cuentan abstención/inválidas como error. "
-            "Exceso = caída del LLM − caída de la referencia; la media de "
-            "sensibilidad y especificidad es el exceso de bal*."
+            "  recall_stress / recall_nonstress = fracción de ventanas de esa "
+            "clase resueltas correctamente, con abstención/inválidas/timeout "
+            "como error (no son la sensibilidad ni la especificidad clínicas, "
+            "que se miden sobre decididas). Su media es balanced = bal*. "
+            "Exceso = caída del LLM − caída de la referencia."
         )
 
     print("\n=== H2a: confianza como predictor de corrección ===")
@@ -1564,7 +1566,9 @@ def reference_by_condition(
             pred2 = model.predict(matrix[test_idx])
             bal2.append(balanced_accuracy_score(y2[test_idx], pred2))
             # Un pliegue es un sujeto. Guardamos sus recuentos binarios para
-            # poder descomponer el exceso en sensibilidad y especificidad.
+            # poder descomponer el exceso en los recalls de las dos clases.
+            # La referencia no se abstiene, así que sus recalls coinciden con
+            # la sensibilidad y la especificidad clínicas.
             test_groups = np.asarray(groups)[test_idx]
             for subject in sorted({str(group) for group in test_groups}):
                 mask = np.array([str(group) == subject for group in test_groups])
@@ -1578,8 +1582,8 @@ def reference_by_condition(
                     "n": int(mask.sum()),
                     "n_stress": tp + fn,
                     "n_nonstress": tn + fp,
-                    "sensitivity": tp / (tp + fn) if (tp + fn) else float("nan"),
-                    "specificity": tn / (tn + fp) if (tn + fp) else float("nan"),
+                    "recall_stress": tp / (tp + fn) if (tp + fn) else float("nan"),
+                    "recall_nonstress": tn / (tn + fp) if (tn + fp) else float("nan"),
                 }
         results[condition] = {
             "n": int(len(y4)),
@@ -1685,8 +1689,8 @@ def class_excess_by_subject(
             if not metrics.get("n"):
                 continue
             llm[condition][subject] = {
-                "sensitivity": float(metrics["recall_stress_star"]),
-                "specificity": float(metrics["recall_nonstress_star"]),
+                "recall_stress": float(metrics["recall_stress_star"]),
+                "recall_nonstress": float(metrics["recall_nonstress_star"]),
                 "balanced": float(metrics["balanced_accuracy_star"]),
             }
 
@@ -1694,8 +1698,9 @@ def class_excess_by_subject(
         "baseline": baseline,
         "definition": (
             "exceso = (caída del LLM desde la condición limpia) − "
-            "(caída de la referencia LR); sensibilidad y especificidad con "
-            "abstención/inválidas/timeout como error; IC por bootstrap de sujetos"
+            "(caída de la referencia LR); recalls por clase con "
+            "abstención/inválidas/timeout como error; su media es el recall "
+            "macro (bal*); IC por bootstrap de sujetos"
         ),
         "conditions": {},
     }
@@ -1706,7 +1711,7 @@ def class_excess_by_subject(
         if condition == baseline or not llm.get(condition):
             continue
         reference_condition = (reference.get(condition) or {}).get("per_subject_binary") or {}
-        classes = ("sensitivity", "specificity")
+        classes = ("recall_stress", "recall_nonstress")
         excesses: dict[str, list[float]] = {name: [] for name in classes}
         llm_drops: dict[str, list[float]] = {name: [] for name in classes}
         ref_drops: dict[str, list[float]] = {name: [] for name in classes}

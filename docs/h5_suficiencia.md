@@ -13,7 +13,7 @@ fijaron antes de generar ninguna respuesta y no se han modificado.
 ## 1. Alcance
 
 H5 mide la relación entre lo que el modelo **afirma** y lo que **concluye**. Se
-ha medido en tres ejes:
+ha medido en cuatro ejes:
 
 | Eje | Pregunta | Estado |
 |---|---|---|

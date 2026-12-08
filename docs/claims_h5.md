@@ -173,10 +173,12 @@ localmente ciertos, inferencia global falsa»).
 ### 5.5. Por qué el eje falta y cómo se cerraría
 
 Dar los valores explícitos es deliberado: hace el fallo **atribuible a la
-inferencia** y no a la percepción (si el modelo viera la señal cruda, un claim
-falso sería ambiguo: ¿no lo vio, lo leyó mal o razonó mal?). El precio es que
-H5 mide una **cota inferior**: el claim es necesario pero no suficiente. El
-verificador actual (`claims.py`) comprueba **verdad de la premisa**, no:
+decisión** y no a la percepción (si el modelo viera la señal cruda, un claim
+falso sería ambiguo: ¿no lo vio, lo leyó mal o decidió mal?). El precio es que
+H5 mide una **cota inferior**: el claim es necesario para auditar la
+justificación, pero no suficiente. El verificador actual (`claims.py`)
+comprueba **verdad de la premisa** —la afirmación factual, no una premisa causal
+de la decisión: el esquema emite la decisión antes que los claims—, no:
 
 | Eje | Pregunta | Estado |
 |---|---|---|

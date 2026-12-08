@@ -67,7 +67,11 @@ tabla**: si falla, se reporta como predicción fallida.
 
 La coherencia es **independiente de la verdad**: se evalúa la dirección
 declarada contra la dirección esperada bajo la clase predicha, sin mirar el
-valor. Por eso un claim puede ser:
+valor. Es, por tanto, una relevancia **relativa a la firma**: no mide relevancia
+fisiológica o clínica en abstracto. Es también una relación **normativa**, no
+una secuencia temporal: el esquema de salida emite la decisión antes que los
+claims y el análisis no interpreta ese orden como causal. Por eso un claim puede
+ser:
 
 - `supported` + coherente → el caso ideal;
 - `supported` + contrario → **el hallazgo de H5** (narra bien, concluye mal);

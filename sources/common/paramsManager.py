@@ -182,11 +182,12 @@ def manageArgs():
         '--coherence-set',
         type=str,
         default=None,
-        choices=['primary', 'compact', 'sensitivity'],
+        choices=['primary', 'compact', 'no_resp', 'sensitivity'],
         help="EVALUATE degradation: conjunto de la firma preregistrada "
              "(docs/h5_relevancia.md) para medir la coherencia de los claims "
              "con la decisión. primary = 12 features; compact = 5 (neutraliza "
-             "el peso de EDA); sensitivity = primario + resp_interval_cv.",
+             "el peso de EDA); no_resp = primario sin resp_rate_bpm "
+             "(sensibilidad post hoc); sensitivity = primario + resp_interval_cv.",
     )
     parser.add_argument(
         '--hierarchy',

@@ -523,6 +523,15 @@ sujetos; cuatro brazos del diseño primario y el control de familia):
 | `C4_total_eda` | 0,569 / 0,446 | 0,474 / 0,586 | 0,683 / 0,266 | 0,755 / 0,202 | 0,608 / 0,403 |
 | `C5_total_both` | 0,633 / 0,354 | 0,385 / 0,704 | 0,751 / 0,191 | 0,826 / 0,112 | 0,561 / 0,458 |
 
+- **La tasa agrupada mezcla los dos lados y no debe leerse como la coherencia de
+  `C0`.** En `C0`, el lado `stress` da **0,851 / 0,837 / 0,942 / 0,932 / 0,857**
+  (7b num, 7b txt, 14b num, 14b txt, llama) y el `non-stress` **0,537 / 0,553 /
+  0,449 / 0,554 / 0,570**. La tasa agrupada (0,631–0,711) está dominada por
+  `non-stress` (282–307 de 424 ventanas) y no es la magnitud de P1: **P1
+  (`coherence_rate(stress)` en `C0` ≥ 0,80) se cumple en los cinco brazos**, así
+  que **F2 no se activa**. La asimetría de `non-stress` es la declarada en
+  [`h5_relevancia.md`](h5_relevancia.md) §4.1: `amusement` eleva la activación y
+  un claim correcto puede contar como contrario.
 - **Cuatro trayectorias distintas.** El 7b numérico mantiene la coherencia
   (0,631 → 0,633); el 7b textual la pierde (0,691 → 0,385) y su
   `against_supported_share` sube a 0,704; el 14b numérico la gana (0,631 →
@@ -568,7 +577,7 @@ Predicciones y falsadores: [`h5_relevancia.md`](h5_relevancia.md) §6.
 
 #### 5.9.1 Sensibilidad a la tabla de firma
 
-Calibrada con `scripts/analyze_coherence_sets.py`, que recorre los tres
+Calibrada con `scripts/analyze_coherence_sets.py`, que recorre los cuatro
 conjuntos en una sola pasada (~10 s por brazo):
 
 ```bash
@@ -577,7 +586,8 @@ python scripts/analyze_coherence_sets.py --model qwen3:14b --representation nume
 ```
 
 `primary` = 12 features con firma · `compact` = 5 (neutraliza que EDA sea 8 de
-12) · `sensitivity` = primario + `resp_interval_cv`.
+12) · `no_resp` = 11 (sin `resp_rate_bpm`, la única que falla P0; sensibilidad
+post hoc) · `sensitivity` = primario + `resp_interval_cv`.
 
 **Coherencia por conjunto** (424 ventanas por condición, 12 sujetos):
 
@@ -585,21 +595,32 @@ python scripts/analyze_coherence_sets.py --model qwen3:14b --representation nume
 |---|---|---:|---:|---:|---:|---:|---:|
 | 7b num. | `primary` | 0,631 | 0,714 | 0,563 | 0,569 | 0,633 | +0,002 |
 | 7b num. | `compact` | 0,619 | 0,718 | 0,585 | 0,594 | 0,658 | **+0,040** |
+| 7b num. | `no_resp` | 0,705 | 0,714 | 0,627 | 0,561 | 0,633 | −0,072 |
 | 7b num. | `sensitivity` | 0,631 | 0,714 | 0,563 | 0,569 | 0,633 | +0,002 |
 | 7b texto | `primary` | 0,691 | 0,721 | 0,588 | 0,474 | 0,385 | **−0,306** |
 | 7b texto | `compact` | 0,643 | 0,729 | 0,568 | 0,476 | 0,407 | **−0,236** |
+| 7b texto | `no_resp` | 0,780 | 0,721 | 0,695 | 0,426 | 0,385 | **−0,395** |
 | 7b texto | `sensitivity` | 0,691 | 0,721 | 0,585 | 0,476 | 0,385 | **−0,306** |
 | 14b num. | `primary` | 0,631 | 0,679 | 0,505 | 0,683 | 0,751 | **+0,120** |
 | 14b num. | `compact` | 0,596 | 0,679 | 0,529 | 0,618 | 0,717 | **+0,120** |
+| 14b num. | `no_resp` | 0,688 | 0,679 | 0,561 | 0,735 | 0,751 | +0,063 |
 | 14b num. | `sensitivity` | 0,634 | 0,679 | 0,526 | 0,684 | 0,751 | **+0,117** |
 | 14b texto | `primary` | 0,688 | 0,750 | 0,877 | 0,755 | 0,826 | **+0,139** |
 | 14b texto | `compact` | 0,642 | 0,727 | 0,858 | 0,694 | 0,817 | **+0,174** |
+| 14b texto | `no_resp` | 0,754 | 0,750 | 0,924 | 0,829 | 0,826 | +0,072 |
 | 14b texto | `sensitivity` | 0,677 | 0,750 | 0,862 | 0,737 | 0,826 | **+0,149** |
 
-- **El veredicto no depende del conjunto.** La diferencia entre los tres
-  conjuntos no pasa de **0,05** en los dos brazos del 7b (máximos 0,025 y
-  0,048) y llega a **0,066** en `C4` del 14b numérico y 0,061 en `C4` del 14b
-  textual; en ninguna condición cambia la lectura de la trayectoria.
+- **El veredicto no depende del conjunto.** Frente al primario, `compact` y
+  `sensitivity` no mueven la coherencia más de **0,065** (la mayor es `C4` del
+  14b numérico); `no_resp` la sube hasta **0,089** en `C0` y **0,107** en `C2`,
+  y no la toca en `C1` ni `C5`. En ninguna condición cambia la lectura de la
+  trayectoria.
+- **`no_resp` sube `C0` y no toca `C1`/`C5`.** Quitar `resp_rate_bpm` eleva la
+  coherencia agrupada de `C0` entre 0,057 y 0,089 y el lado `stress` entre 0,013
+  y 0,080; en `C1` y `C5`, donde la respiración ya está ausente, no cambia
+  nada. La caída del 7b textual se acentúa (−0,395). Es una sensibilidad **post
+  hoc** del 2026-12-08, no parte del preregistro, y confirma que el veredicto no
+  depende de la única feature que falla P0.
 - **La única trayectoria que se mueve** es la del 7b numérico en `compact`:
   +0,040 frente a +0,002 en Δ(C5−C0). Son **4 pp** y la lectura
   («mantiene la coherencia con la EDA
@@ -722,6 +743,52 @@ ventanas válidas y las 30 emparejadas son todas `non-stress` en las tres ramas.
 
 Detalle de P0–P4, F1–F5, tabla conjunta y limitaciones en
 [`h5_suficiencia.md`](h5_suficiencia.md) §12.
+
+#### 5.9.4 Coherencia condicionada al acierto (exploratorio, 2026-12-08)
+
+**Estado: exploratorio post hoc.** Separa las respuestas cuya decisión coincide
+con la etiqueta de las que no y compara coherencia y verdades en contra. Sirve
+para responder a la lectura que toma la tasa agrupada de `C0` como una
+disociación general: si la disociación existiera solo en las decisiones
+erróneas, sería un correlato del error; si también está en las correctas, es una
+propiedad del paso de las afirmaciones a la clase. Informes
+`evaluation_h5_correctness_*.json`; sin llamadas al LLM; bootstrap por sujeto.
+
+**`C0` (señal intacta), decisiones correctas:**
+
+| Brazo | `n` resp. | Cohere. | Verd. contra | Estrés: cohere. / verd. contra | No-estrés: cohere. / verd. contra |
+|---|---:|---:|---:|---|---|
+| 7b num. | 385 | 0,633 | **0,314** | 0,871 / 0,113 | 0,547 / 0,397 |
+| 7b texto | 354 | 0,694 | **0,236** | 0,888 / 0,100 | 0,557 / 0,341 |
+| 14b num. | 388 | 0,646 | **0,275** | 0,956 / 0,039 | 0,469 / 0,395 |
+| 14b texto | 376 | 0,687 | **0,259** | 0,940 / 0,050 | 0,566 / 0,365 |
+| llama num. | 351 | 0,701 | **0,252** | 0,903 / 0,088 | 0,570 / 0,400 |
+
+**Diferencia incorrecto − correcto (IC 95 % por sujeto):**
+
+| Brazo | Δ coherencia | Δ verdades en contra |
+|---|---|---|
+| 7b num. | −0,023 [−0,163; +0,153] | +0,083 [−0,122; +0,242] |
+| 7b texto | −0,023 [−0,120; +0,076] | +0,082 [−0,015; +0,164] |
+| 14b num. | **−0,169** [−0,302; −0,036] | **+0,222** [+0,081; +0,358] |
+| 14b texto | +0,006 [−0,107; +0,161] | +0,077 [−0,099; +0,200] |
+| llama num. | +0,060 [−0,027; +0,142] | −0,004 [−0,110; +0,113] |
+
+1. **La disociación está también en las correctas**, no solo en las erróneas:
+   entre el 23,6 % y el 31,4 % de las verdades contradicen una decisión
+   **correcta**.
+2. **Pero se concentra en `non-stress`.** En las correctas de `stress`, las
+   verdades en contra son 0,039–0,113 y la coherencia 0,871–0,956; en
+   `non-stress`, 0,341–0,400 y 0,469–0,570. La asimetría de la firma espejo
+   ([`h5_relevancia.md`](h5_relevancia.md) §4.1) explica buena parte.
+3. **Solo el 14b numérico separa aciertos de errores** (ambos IC sin 0). En los
+   otros cuatro brazos el IC incluye 0: la disociación es una propiedad del
+   relato en limpio, no un correlato del error de decisión. Se publica como
+   **exploratorio**, no como hipótesis confirmatoria.
+4. **No la sostiene un sujeto.** El *leave-one-subject-out* mueve la coherencia
+   de `C0` como máximo **0,038** (0,023–0,038 en los cuatro brazos del diseño
+   primario y 0,024 en llama). El bootstrap ya remuestreaba sujetos; este
+   control añade que ningún registro domina la tasa.
 
 ### 5.10 Deriva de la decisión — dónde se mueve el modelo y por qué
 

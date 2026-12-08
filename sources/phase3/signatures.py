@@ -158,10 +158,18 @@ SENSITIVITY_FEATURES: frozenset[str] = PRIMARY_FEATURES | frozenset(
     SENSITIVITY_SIGNATURE
 )
 
+#: Sensibilidad **post hoc** (2026-12-08): primario sin ``resp_rate_bpm``, la
+#: única feature que falla P0. No sustituye al primario ni al preregistro; sirve
+#: para comprobar si la lectura de la coherencia depende de esa firma.
+NO_RESP_FEATURES: frozenset[str] = PRIMARY_FEATURES - frozenset({"resp_rate_bpm"})
+
 #: Conjuntos con nombre, tal como los expone la CLI (``--coherence-set``).
+#: ``no_resp`` es una sensibilidad declarada *después* del preregistro y se
+#: etiqueta como tal en la documentación.
 FEATURE_SETS: dict[str, frozenset[str]] = {
     "primary": PRIMARY_FEATURES,
     "compact": COMPACT_FEATURES,
+    "no_resp": NO_RESP_FEATURES,
     "sensitivity": SENSITIVITY_FEATURES,
 }
 

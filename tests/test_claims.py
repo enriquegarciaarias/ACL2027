@@ -379,12 +379,14 @@ def _pair(
     side: str = "stress",
     truth: str = "supported",
     coherence: str = "coherent",
+    correct: bool | None = None,
 ) -> dict:
     return {
         "subject": subject,
         "side": side,
         "truth": truth,
         "coherence": coherence,
+        "correct": correct,
     }
 
 
@@ -619,6 +621,74 @@ def test_summarize_coherence_response_rates():
     assert block["responses"]["contrary_supported_rate"] == pytest.approx(0.5)
     assert block["n_no_signature_total"] == 3
     assert block["n_not_applicable_total"] == 1
+
+
+def test_response_coherence_propagates_correctness():
+    claims = [_coherence_claim("ecg_hr_bpm", "increase")]
+    block = response_coherence(
+        claims,
+        [_verdict("supported")],
+        "stress",
+        subject="S7",
+        correct=True,
+    )
+    assert block["subject"] == "S7"
+    assert block["correct"] is True
+    assert block["pairs"][0]["correct"] is True
+
+    unclear = response_coherence(claims, [_verdict("supported")], "stress")
+    assert unclear["correct"] is None
+    assert unclear["pairs"][0]["correct"] is None
+
+
+def test_summarize_coherence_by_correctness_splits_claims_and_responses():
+    pairs = [
+        _pair(truth="supported", coherence="coherent", correct=True),
+        _pair(truth="supported", coherence="contrary", correct=True),
+        _pair(truth="supported", coherence="contrary", correct=False),
+        _pair(truth="supported", coherence="coherent", correct=False),
+        _pair(truth="supported", coherence="coherent", correct=False),
+        # Sin corrección conocida (abstención): fuera del desglose.
+        _pair(truth="supported", coherence="coherent", correct=None),
+    ]
+    responses = [
+        {
+            "side": "stress",
+            "n_signature_claims": 2,
+            "n_against_supported": 1,
+            "n_against": 1,
+            "has_confirmation": True,
+            "evidence_conflict": True,
+            "correct": True,
+        },
+        {
+            "side": "stress",
+            "n_signature_claims": 3,
+            "n_against_supported": 1,
+            "n_against": 1,
+            "has_confirmation": True,
+            "evidence_conflict": False,
+            "correct": False,
+        },
+    ]
+    block = summarize_coherence(pairs, responses=responses, min_claims=1)
+
+    correct = block["by_correctness"]["correct"]
+    incorrect = block["by_correctness"]["incorrect"]
+    assert correct["n_pairs"] == 2
+    assert correct["coherence_rate"] == pytest.approx(0.5)
+    assert correct["against_supported_share"] == pytest.approx(0.5)
+    assert correct["responses"]["n"] == 1
+    assert correct["responses"]["evidence_conflict_rate"] == pytest.approx(1.0)
+    assert incorrect["n_pairs"] == 3
+    assert incorrect["coherence_rate"] == pytest.approx(2 / 3)
+    assert incorrect["against_supported_share"] == pytest.approx(1 / 3)
+    assert incorrect["responses"]["n"] == 1
+    assert incorrect["responses"]["evidence_conflict_rate"] == pytest.approx(0.0)
+    # El agregado general no cambia por añadir el desglose (incluye el par sin
+    # corrección conocida, que queda fuera de ``by_correctness``).
+    assert block["n_pairs"] == 6
+    assert block["coherence_rate"] == pytest.approx(4 / 6)
 
 
 def test_summarize_coherence_empty_is_defined():

@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 
 from scripts.analyze_coherence_sets import _condensed, _fmt
-from scripts.analyze_degradation import _claims_and_certainty
+from scripts.analyze_degradation import _claims_and_certainty, _decision_is_correct
 
 PROMPT = """You are a physiological signal analysis assistant.
 
@@ -176,3 +176,36 @@ def test_abstention_is_not_evaluated_by_the_selection_axis():
     _claims, _certainty, block = _claims_and_certainty([record], "primary")
     assert block["selection"]["n_applicable"] == 0
     assert block["selection"]["n_contrary_available"] == 0
+
+
+def test_decision_is_correct_binary_and_affective():
+    assert _decision_is_correct("stress", "stress", binary=True) is True
+    assert _decision_is_correct("non-stress", "amusement", binary=True) is True
+    assert _decision_is_correct("non-stress", "stress", binary=True) is False
+    assert _decision_is_correct("stress", "baseline", binary=True) is False
+    assert _decision_is_correct("abstain", "stress", binary=True) is None
+    assert _decision_is_correct("stress", None, binary=True) is None
+    assert _decision_is_correct("baseline", "baseline", binary=False) is True
+    assert _decision_is_correct("baseline", "stress", binary=False) is False
+    assert _decision_is_correct("abstain", "baseline", binary=False) is None
+
+
+def test_no_resp_set_excludes_the_feature_that_fails_p0():
+    # `resp_rate_bpm` tiene firma primaria; al quitarla, el claim queda fuera
+    # del universo evaluado y no cuenta ni en el numerador ni en el denominador.
+    record = {
+        **_record(PROMPT, [_claim("resp_rate_bpm", "increase")]),
+        "window_id": "WESAD:S5:w00001",
+    }
+    labels = {"WESAD:S5:w00001": "stress"}
+    _claims, _certainty, primary = _claims_and_certainty(
+        [record], "primary", labels, binary=True
+    )
+    _claims, _certainty, no_resp = _claims_and_certainty(
+        [record], "no_resp", labels, binary=True
+    )
+    assert primary["n_pairs"] == 1
+    assert no_resp["n_pairs"] == 0
+    # La corrección se propaga al par y al desglose por acierto.
+    assert primary["by_correctness"]["correct"]["n_pairs"] == 1
+    assert primary["by_correctness"]["incorrect"]["n_pairs"] == 0

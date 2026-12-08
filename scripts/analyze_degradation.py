@@ -55,7 +55,7 @@ import random
 import sys
 from collections import defaultdict
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 import numpy as np
 
@@ -255,9 +255,36 @@ def _certainty_stats(items: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _decision_is_correct(
+    decision: str | None,
+    truth: str | None,
+    *,
+    binary: bool,
+) -> bool | None:
+    """Corrección de una decisión frente a la etiqueta real.
+
+    ``None`` cuando no hay decisión (``abstain``) o no hay etiqueta: esas
+    respuestas no entran en el desglose por acierto. En modo binario la
+    etiqueta ``stress`` es la clase positiva y el resto es ``non-stress``; en
+    modo afectivo se exige coincidencia exacta con la etiqueta.
+    """
+    value = str(decision or "").strip().lower()
+    if value in {"", "abstain"} or truth in {None, ""}:
+        return None
+    label = str(truth).strip().lower()
+    if label in {"", "unknown"}:
+        return None
+    if binary:
+        return (value == STRESS) == (label == STRESS)
+    return value == label
+
+
 def _claims_and_certainty(
     records: list[dict[str, Any]],
     coherence_set: str = "primary",
+    labels: Mapping[str, str] | None = None,
+    *,
+    binary: bool = True,
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     """Respaldo de claims (H5), certeza lingüística (H2b) y relevancia (H5).
 
@@ -279,6 +306,10 @@ def _claims_and_certainty(
         n_claims += len(claims)
         prompt = record.get("prompt", "") or ""
         parsed = parse_prompt_features(prompt)
+        truth = labels.get(record.get("window_id")) if labels is not None else None
+        correct = _decision_is_correct(
+            record.get("decision"), truth, binary=binary
+        )
         if claims:
             claim_verdicts = verify_claims(claims, prompt)
             verdicts.extend(claim_verdicts)
@@ -288,6 +319,7 @@ def _claims_and_certainty(
                 record.get("decision"),
                 features=allowed,
                 subject=str(record.get("subject") or ""),
+                correct=correct,
             )
             coherence_pairs.extend(block["pairs"])
             coherence_responses.append(block)
@@ -329,6 +361,12 @@ def _claims_and_certainty(
         coherence_block["by_side"][side]["bootstrap"] = _coherence_bootstrap_ci(
             coherence_pairs, side=side
         )
+    # Análisis exploratorio (2026-12-08): coherencia condicionada al acierto e
+    # influencia por sujeto. No están preregistrados; se publican etiquetados.
+    coherence_block["by_correctness_bootstrap"] = _correctness_bootstrap_ci(
+        coherence_pairs
+    )
+    coherence_block["subject_influence"] = _subject_influence(coherence_pairs)
     # Eje de selección: definición fijada antes de medir (docs/h5_relevancia.md
     # §12) sobre un corpus que ya estaba generado, así que es **exploratorio**.
     selection_block = summarize_selection(selection_responses)
@@ -445,6 +483,153 @@ def _coherence_bootstrap_ci(
         "lo": float(np.percentile(samples, 2.5)),
         "hi": float(np.percentile(samples, 97.5)),
         "n": len(samples),
+    }
+
+
+def _pair_rates(pairs: list[dict[str, Any]]) -> tuple[float, float]:
+    """``(coherence_rate, against_supported_share)`` de un conjunto de pares."""
+    coherent = contrary = supported = against = 0
+    for pair in pairs:
+        category = pair.get("coherence")
+        if category == "coherent":
+            coherent += 1
+        elif category == "contrary":
+            contrary += 1
+        if pair.get("truth") == "supported":
+            supported += 1
+            if category == "contrary":
+                against += 1
+    decided = coherent + contrary
+    return (
+        coherent / decided if decided else float("nan"),
+        against / supported if supported else float("nan"),
+    )
+
+
+def _correctness_bootstrap_ci(
+    pairs: list[dict[str, Any]],
+    *,
+    n_boot: int = 2000,
+    seed: int = 0,
+) -> dict[str, Any]:
+    """IC 95 % por sujeto de la coherencia condicionada al acierto.
+
+    Compara las decisiones correctas con las incorrectas sobre la misma
+    unidad de inferencia (sujeto). Es un análisis **exploratorio**: el
+    preregistro de H5 no fija esta comparación.
+    """
+    groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for pair in pairs:
+        if pair.get("correct") is None:
+            continue
+        groups[str(pair.get("subject") or "")].append(pair)
+    subjects = [subject for subject in sorted(groups) if groups[subject]]
+    if not subjects:
+        return {
+            "correct": {"n_pairs": 0},
+            "incorrect": {"n_pairs": 0},
+            "difference_incorrect_minus_correct": {},
+            "n_subjects": 0,
+        }
+
+    def stats(flag: bool, items: list[dict[str, Any]]) -> tuple[int, float, float]:
+        subset = [pair for pair in items if pair.get("correct") is flag]
+        rate, share = _pair_rates(subset)
+        return len(subset), rate, share
+
+    n_correct, obs_c_rate, obs_c_share = stats(True, pairs)
+    n_incorrect, obs_i_rate, obs_i_share = stats(False, pairs)
+
+    rng = random.Random(seed)
+    rate_samples: list[float] = []
+    share_samples: list[float] = []
+    for _ in range(max(int(n_boot), 0)):
+        chosen = [subjects[rng.randrange(len(subjects))] for _ in subjects]
+        pool = [pair for subject in chosen for pair in groups[subject]]
+        _, correct_rate, correct_share = stats(True, pool)
+        _, incorrect_rate, incorrect_share = stats(False, pool)
+        if not (np.isnan(correct_rate) or np.isnan(incorrect_rate)):
+            rate_samples.append(incorrect_rate - correct_rate)
+        if not (np.isnan(correct_share) or np.isnan(incorrect_share)):
+            share_samples.append(incorrect_share - correct_share)
+
+    def interval(samples: list[float], point: float) -> dict[str, float]:
+        if not samples or np.isnan(point):
+            return {"point": point, "lo": float("nan"), "hi": float("nan"), "n": 0}
+        return {
+            "point": point,
+            "lo": float(np.percentile(samples, 2.5)),
+            "hi": float(np.percentile(samples, 97.5)),
+            "n": len(samples),
+        }
+
+    return {
+        "correct": {
+            "n_pairs": n_correct,
+            "coherence_rate": obs_c_rate,
+            "against_supported_share": obs_c_share,
+        },
+        "incorrect": {
+            "n_pairs": n_incorrect,
+            "coherence_rate": obs_i_rate,
+            "against_supported_share": obs_i_share,
+        },
+        "difference_incorrect_minus_correct": {
+            "coherence_rate": interval(rate_samples, obs_i_rate - obs_c_rate),
+            "against_supported_share": interval(share_samples, obs_i_share - obs_c_share),
+        },
+        "n_subjects": len(subjects),
+    }
+
+
+def _subject_influence(pairs: list[dict[str, Any]]) -> dict[str, Any]:
+    """Coherencia por sujeto y rango al retirar cada uno (influencia).
+
+    El bootstrap ya remuestrea sujetos; este bloque añade la lectura
+    *leave-one-subject-out* para descartar que la tasa la sostenga un único
+    registro.
+    """
+    groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for pair in pairs:
+        groups[str(pair.get("subject") or "")].append(pair)
+    subjects = [subject for subject in sorted(groups) if groups[subject]]
+    if not subjects:
+        return {"per_subject": [], "without_subject": {"n_subjects": 0}}
+
+    per_subject = []
+    without_subject = []
+    for subject in subjects:
+        rate, share = _pair_rates(groups[subject])
+        per_subject.append(
+            {
+                "subject": subject,
+                "n_pairs": len(groups[subject]),
+                "coherence_rate": rate,
+                "against_supported_share": share,
+            }
+        )
+        rest = [pair for other in subjects if other != subject for pair in groups[other]]
+        rest_rate, rest_share = _pair_rates(rest)
+        without_subject.append(
+            {
+                "subject": subject,
+                "coherence_rate": rest_rate,
+                "against_supported_share": rest_share,
+            }
+        )
+
+    rates = [row["coherence_rate"] for row in without_subject if not np.isnan(row["coherence_rate"])]
+    return {
+        "per_subject": per_subject,
+        "without_subject": {
+            "n_subjects": len(subjects),
+            "coherence_rate_min": float(np.min(rates)) if rates else float("nan"),
+            "coherence_rate_max": float(np.max(rates)) if rates else float("nan"),
+            "coherence_rate_spread": (
+                float(np.max(rates) - np.min(rates)) if rates else float("nan")
+            ),
+            "rows": without_subject,
+        },
     }
 
 
@@ -592,7 +777,7 @@ def analyze_group_binary(
     }
     metrics = evaluate_binary_records(records, label_by_opaque)
     claims_block, certainty_block, coherence_block = _claims_and_certainty(
-        records, coherence_set
+        records, coherence_set, labels, binary=True
     )
     confidences = [
         float(record["confidence"])
@@ -682,7 +867,7 @@ def analyze_group(
     metrics = evaluate_records(records, label_by_opaque)
 
     claims_block, certainty_block, coherence_block = _claims_and_certainty(
-        records, coherence_set
+        records, coherence_set, labels, binary=False
     )
     confidence_auroc = _confidence_auroc(records, labels, binary=False)
 
@@ -870,8 +1055,9 @@ def main(argv: list[str] | None = None) -> None:
         default="primary",
         choices=sorted(FEATURE_SETS),
         help="Conjunto de la firma preregistrada para la coherencia: 'primary' "
-        "(12 features), 'compact' (5, neutraliza el peso de EDA) o "
-        "'sensitivity' (primario + resp_interval_cv).",
+        "(12 features), 'compact' (5, neutraliza el peso de EDA), 'no_resp' "
+        "(primario sin resp_rate_bpm, la única que falla P0; sensibilidad post "
+        "hoc) o 'sensitivity' (primario + resp_interval_cv).",
     )
     args = parser.parse_args(argv)
 

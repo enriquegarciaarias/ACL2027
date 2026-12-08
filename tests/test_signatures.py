@@ -13,6 +13,7 @@ from sources.phase3.signatures import (
     COMPACT_FEATURES,
     EXCLUDED_FEATURES,
     FEATURE_SETS,
+    NO_RESP_FEATURES,
     PRIMARY_FEATURES,
     SENSITIVITY_FEATURES,
     SENSITIVITY_SIGNATURE,
@@ -145,8 +146,13 @@ def test_sign_of_unknown_metric_is_zero():
 def test_feature_set_lookup_and_error():
     assert feature_set("primary") is PRIMARY_FEATURES
     assert feature_set("compact") is COMPACT_FEATURES
+    assert feature_set("no_resp") is NO_RESP_FEATURES
     assert feature_set("sensitivity") is SENSITIVITY_FEATURES
-    assert set(FEATURE_SETS) == {"primary", "compact", "sensitivity"}
+    # ``no_resp`` es el primario menos la única feature que falla P0.
+    assert NO_RESP_FEATURES == PRIMARY_FEATURES - {"resp_rate_bpm"}
+    assert len(NO_RESP_FEATURES) == 11
+    assert "resp_rate_bpm" not in NO_RESP_FEATURES
+    assert set(FEATURE_SETS) == {"primary", "compact", "no_resp", "sensitivity"}
     with pytest.raises(ValueError):
         feature_set("todas")
 

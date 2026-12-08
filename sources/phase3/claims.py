@@ -640,12 +640,18 @@ def response_coherence(
     signatures: Mapping[str, Mapping[str, int]] | None = None,
     extra_aliases: Mapping[str, str] | None = None,
     subject: str = "",
+    correct: bool | None = None,
 ) -> dict[str, Any]:
     """Bloque de coherencia de **una** respuesta.
 
     ``verdicts`` debe venir alineado con ``claims`` (misma longitud); solo se
     usa su categoría de verdad para la tabla conjunta. Con ``signatures`` se
     evalúa en modo multiclase y el «lado» pasa a ser la clase predicha.
+
+    ``correct`` es la corrección de la decisión frente a la etiqueta real
+    (``None`` para ``abstain`` o cuando no hay etiqueta). Se propaga al bloque y
+    a cada par para poder desglosar la coherencia por acierto sin recalcular
+    nada (análisis exploratorio del 2026-12-08).
     """
     pairs: list[dict[str, Any]] = []
     counts = {
@@ -675,6 +681,7 @@ def response_coherence(
             "side": coherence.side,
             "truth": truth,
             "coherence": coherence.category,
+            "correct": correct,
         }
         pairs.append(pair)
         if coherence.category == "contrary" and truth == "supported":
@@ -682,8 +689,10 @@ def response_coherence(
 
     with_signature = counts["coherent"] + counts["contrary"] + counts["neutral"]
     return {
+        "subject": subject,
         "side": (sides[0] if sides else None) or coherence_side(decision),
         "decision": decision,
+        "correct": correct,
         "n_claims": len(claims),
         "n_signature_claims": with_signature,
         "n_confirming": counts["coherent"],
@@ -739,6 +748,47 @@ def _coherence_aggregate(
             against_supported / n_supported if n_supported else float("nan")
         ),
         "joint": joint,
+    }
+
+
+def _response_stats(decided_responses: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Agregado por respuesta de un conjunto ya restringido a decisiones.
+
+    ``zero_confirmation_share`` se mide solo sobre ``stress``: es la pregunta
+    «¿decide estrés sin una sola afirmación a favor?». El resto usa todas las
+    decisiones.
+    """
+    stress_responses = [
+        response for response in decided_responses if response.get("side") == STRESS
+    ]
+    stress_with_signature = [
+        response
+        for response in stress_responses
+        if (response.get("n_signature_claims") or 0) > 0
+    ]
+    return {
+        "n": len(decided_responses),
+        "n_stress": len(stress_responses),
+        "n_non_stress": len(decided_responses) - len(stress_responses),
+        "zero_confirmation_share": (
+            sum(1 for response in stress_with_signature if not response.get("has_confirmation"))
+            / len(stress_with_signature)
+            if stress_with_signature
+            else float("nan")
+        ),
+        "evidence_conflict_rate": (
+            sum(1 for response in decided_responses if response.get("evidence_conflict"))
+            / len(decided_responses)
+            if decided_responses
+            else float("nan")
+        ),
+        "contrary_supported_rate": (
+            sum(int(response.get("n_against_supported") or 0) for response in decided_responses)
+            / max(1, sum(int(response.get("n_against") or 0) for response in decided_responses))
+        ),
+        # Share de los claims *contrarios* que además son verdaderos. El
+        # agregado principal (``against_supported_share``) divide por los
+        # ``supported``, no por los contrarios: no son el mismo número.
     }
 
 
@@ -811,34 +861,27 @@ def summarize_coherence(
     decided_responses = [
         response for response in responses if response.get("side") in (STRESS, NON_STRESS)
     ]
-    stress_responses = [
-        response for response in decided_responses if response.get("side") == STRESS
-    ]
-    stress_with_signature = [
-        response for response in stress_responses if (response.get("n_signature_claims") or 0) > 0
-    ]
-    block["responses"] = {
-        "n": len(decided_responses),
-        "n_stress": len(stress_responses),
-        "n_non_stress": len(decided_responses) - len(stress_responses),
-        "zero_confirmation_share": (
-            sum(1 for response in stress_with_signature if not response.get("has_confirmation"))
-            / len(stress_with_signature)
-            if stress_with_signature
-            else float("nan")
-        ),
-        "evidence_conflict_rate": (
-            sum(1 for response in decided_responses if response.get("evidence_conflict"))
-            / len(decided_responses)
-            if decided_responses
-            else float("nan")
-        ),
-        "contrary_supported_rate": (
-            sum(int(response.get("n_against_supported") or 0) for response in decided_responses)
-            / max(1, sum(int(response.get("n_against") or 0) for response in decided_responses))
-        ),
-        # Share de los claims *contrarios* que además son verdaderos. El
-        # agregado principal (``against_supported_share``) divide por los
-        # ``supported``, no por los contrarios: no son el mismo número.
-    }
+    # Análisis exploratorio (2026-12-08): ¿la disociación depende del acierto?
+    # Se separan las decisiones correctas de las incorrectas. Es post hoc y no
+    # sustituye a ninguna predicción preregistrada del eje de relevancia.
+    by_correctness: dict[str, dict[str, Any]] = {}
+    for name, flag in (("correct", True), ("incorrect", False)):
+        subset_pairs = [pair for pair in pairs if pair.get("correct") is flag]
+        subset = _coherence_aggregate(subset_pairs, min_claims=min_claims)
+        subset["by_side"] = {
+            side: _coherence_aggregate(
+                [pair for pair in subset_pairs if pair.get("side") == side],
+                min_claims=min_claims,
+            )
+            for side in groups
+        }
+        subset_responses = [
+            response
+            for response in decided_responses
+            if response.get("correct") is flag
+        ]
+        subset["responses"] = _response_stats(subset_responses)
+        by_correctness[name] = subset
+    block["by_correctness"] = by_correctness
+    block["responses"] = _response_stats(decided_responses)
     return block

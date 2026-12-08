@@ -221,7 +221,11 @@ Son tres cosas distintas y conviene no confundirlas:
 
 La formulación correcta del resultado de H5 es: **lo citado basta para
 reproducir la decisión, también cuando es errónea; no se ha medido si es
-necesario.**
+necesario.** La coherencia agrupada de `C0` **no es** la coherencia de `C0`:
+mezcla los dos lados y está dominada por `non-stress` (0,45–0,57 frente a
+0,84–0,94 en `stress`). El desglose por acierto (2026-12-08, exploratorio)
+muestra que la disociación también aparece en las decisiones correctas y se
+concentra en `non-stress`; no cambia el panel ni la jerarquía de H1.
 
 ---
 

@@ -185,6 +185,15 @@ verificador actual (`claims.py`) comprueba **verdad de la premisa**, no:
 | Suficiencia | ¿bastan esos claims para sostener la decisión? | **medido** (2026-12-06; [`h5_suficiencia.md`](h5_suficiencia.md) §12) |
 | Selección | ¿cita lo que apoya y omite lo que contradice? | **implementado, exploratorio** (`selection.py`; [`h5_relevancia.md`](h5_relevancia.md) §10.1) |
 
+El 2026-12-08 se añadió un desglose **exploratorio** de la relevancia por
+corrección de la decisión (`by_correctness`): separa las respuestas acertadas de
+las erróneas y repite coherencia y verdades en contra. Resultados en
+[`h5_relevancia.md`](h5_relevancia.md) §12.5 y
+[`resultados_jerarquia.md`](resultados_jerarquia.md) §5.9.4. La lectura corta: la
+disociación aparece también en decisiones correctas, pero se concentra en
+`non-stress`; solo el 14b numérico separa aciertos de errores. No es una
+hipótesis preregistrada.
+
 La implementación (2026-11-21) está en `sources/phase3/signatures.py`
 (tabla congelada) y `sources/phase3/claims.py` (`claim_coherence`,
 `response_coherence`, `summarize_coherence`); el analizador expone el bloque

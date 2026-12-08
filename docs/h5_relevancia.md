@@ -62,7 +62,7 @@ tabla**: si falla, se reporta como predicción fallida.
 |---|---|---|
 | Verdad | ¿el claim coincide con el valor mostrado? | implementado (`supported` / `contradicted`) |
 | **Relevancia** | ¿la dirección del claim favorece la clase predicha? | **este documento** |
-| Suficiencia | ¿bastan esos claims para sostener la decisión? | preregistrado, pendiente ([`h5_suficiencia.md`](h5_suficiencia.md)) |
+| Suficiencia | ¿bastan esos claims para sostener la decisión? | **ejecutado** ([`h5_suficiencia.md`](h5_suficiencia.md) §12) |
 | Selección | ¿cita lo que apoya y omite lo que contradice? | implementado como eje aparte y **exploratorio** (§10.1, §12) |
 
 La coherencia es **independiente de la verdad**: se evalúa la dirección
@@ -146,6 +146,13 @@ numerador y del denominador** y contados aparte.
 Se calcula todo con y sin ella. Si el resultado cambia de dirección, se declara
 que depende de una feature de nivel débil.
 
+El 2026-12-08 se añadió una segunda sensibilidad, **post hoc** y fuera del
+preregistro: `no_resp` = conjunto primario **sin `resp_rate_bpm`**, la única
+feature cuyo signo falla P0 (§12). No sustituye a ningún conjunto; sirve para
+comprobar si la lectura de la coherencia depende de la firma respiratoria, que es
+la más dependiente de la tarea. Se etiqueta como exploratoria en el informe y en
+la documentación.
+
 ### 3.5. Advertencia sobre `temp_*`
 
 Aunque en la sensibilidad de temperatura (`--temperature include`) la modalidad
@@ -221,6 +228,20 @@ las 424 ventanas son de estrés).
 
 Se publica **junto a** la tasa de respaldo ya existente, en la misma tabla, para
 que las dos dimensiones se lean a la vez.
+
+#### 5.3.1. Coherencia condicionada al acierto (exploratorio, 2026-12-08)
+
+El bloque `by_correctness` separa las respuestas cuya decisión coincide con la
+etiqueta (`correct`) de las que no (`incorrect`). Para cada grupo repite
+`_coherence_aggregate` (global y por lado) y las métricas por respuesta
+(`evidence_conflict_rate`, `zero_confirmation_share`, `contrary_supported_rate`).
+La corrección se calcula antes de agregar: `abstain` y las ventanas sin etiqueta
+quedan fuera. El bootstrap de la diferencia `incorrecto − correcto` se hace
+**por sujeto** (`by_correctness_bootstrap`), igual que el resto del eje.
+
+Es **exploratorio**: no estaba en el preregistro de 2026-11-21 y se añadió para
+responder a una lectura externa del agregado (creer que la coherencia de `C0` ya
+muestra una disociación general). No sustituye a P1 ni a F2.
 
 ### 5.4. Regla de lectura
 
@@ -342,8 +363,10 @@ Estado a **2026-11-21**: implementado y con tests. La tabla no cambió.
 
 | Pieza | Dónde |
 |---|---|
-| Tabla de firma, niveles y conjuntos (12 / 5 / sensibilidad) | `sources/phase3/signatures.py` (`FeatureSignature`, `STRESS_SIGNATURE`, `EXCLUDED_FEATURES`, `PRIMARY_FEATURES`, `COMPACT_FEATURES`, `SENSITIVITY_FEATURES`, `sign_of`) |
+| Tabla de firma, niveles y conjuntos (12 / 5 / sensibilidad) | `sources/phase3/signatures.py` (`FeatureSignature`, `STRESS_SIGNATURE`, `EXCLUDED_FEATURES`, `PRIMARY_FEATURES`, `COMPACT_FEATURES`, `NO_RESP_FEATURES`, `SENSITIVITY_FEATURES`, `sign_of`) |
 | Coherencia por claim, por respuesta y agregados | `sources/phase3/claims.py` (`claim_coherence`, `response_coherence`, `summarize_coherence`, `MIN_CLAIMS_FOR_RATE`) |
+| **Desglose por acierto** (exploratorio) | `sources/phase3/claims.py` (`by_correctness`), `scripts/analyze_degradation.py` (`_decision_is_correct`, `_correctness_bootstrap_ci`) |
+| **Influencia por sujeto** (LOSO) | `scripts/analyze_degradation.py` (`_subject_influence`) |
 | Bloque «H5 · coherencia» + IC por sujeto | `scripts/analyze_degradation.py` (`--coherence-set`) |
 | Comprobación P0 (medianas de z por clase en `C0`) | `scripts/analyze_degradation.py` (`signature_check`, campo `signature_check` del informe) |
 | CLI por fases | `--coherence-set` en `EVALUATE --experiment degradation` (`sources/pipelines.py`) |
@@ -452,21 +475,31 @@ completas están en [`resultados_jerarquia.md`](resultados_jerarquia.md) §5.9.
 
 ### 12.1 Sensibilidad a la tabla de firma
 
-Coherencia con los tres conjuntos (`primary` 12 features · `compact` 5 ·
-`sensitivity` 13), `C0` → `C5`:
+Coherencia con los cuatro conjuntos (`primary` 12 features · `compact` 5 ·
+`no_resp` 11 · `sensitivity` 13), `C0` → `C5`:
 
-| Brazo | `primary` | `compact` | `sensitivity` |
-|---|---|---|---|
-| 7b numérico | 0,631 → 0,633 (+0,002) | 0,619 → 0,658 (**+0,040**) | 0,631 → 0,633 (+0,002) |
-| 7b textual | 0,691 → 0,385 (**−0,306**) | 0,643 → 0,407 (**−0,236**) | 0,691 → 0,385 (**−0,306**) |
-| 14b numérico | 0,631 → 0,751 (+0,120) | 0,596 → 0,717 (+0,120) | 0,634 → 0,751 (+0,117) |
-| 14b textual | 0,688 → 0,826 (+0,139) | 0,642 → 0,817 (+0,174) | 0,677 → 0,826 (+0,149) |
+| Brazo | `primary` | `compact` | `no_resp` | `sensitivity` |
+|---|---|---|---|---|
+| 7b numérico | 0,631 → 0,633 (+0,002) | 0,619 → 0,658 (**+0,040**) | 0,705 → 0,633 (−0,072) | 0,631 → 0,633 (+0,002) |
+| 7b textual | 0,691 → 0,385 (**−0,306**) | 0,643 → 0,407 (**−0,236**) | 0,780 → 0,385 (**−0,395**) | 0,691 → 0,385 (**−0,306**) |
+| 14b numérico | 0,631 → 0,751 (+0,120) | 0,596 → 0,717 (+0,120) | 0,688 → 0,751 (+0,063) | 0,634 → 0,751 (+0,117) |
+| 14b textual | 0,688 → 0,826 (+0,139) | 0,642 → 0,817 (+0,174) | 0,754 → 0,826 (+0,072) | 0,677 → 0,826 (+0,149) |
 
-- En **tres de cuatro** brazos la diferencia entre conjuntos no pasa de 0,06 en
-  ninguna condición; el veredicto no cambia.
+- Frente al primario, `compact` y `sensitivity` no mueven la coherencia más de
+  **0,065** (la mayor es `C4` del 14b numérico: 0,683 → 0,618); `no_resp` añade
+  hasta **0,107** en `C2`. El veredicto no cambia en ningún caso.
 - El **único cambio de signo** es el 7b numérico en `compact` (+0,040 frente a
   +0,002), y son 4 pp: la lectura «mantiene la coherencia con la EDA destruida»
   se sostiene.
+- **`no_resp` sube `C0` y no toca la trayectoria.** Quitar `resp_rate_bpm`
+  eleva la coherencia agrupada de `C0` entre **0,057 y 0,089** (7b num 0,631 →
+  0,705; 7b txt 0,691 → 0,780; 14b num 0,631 → 0,688; 14b txt 0,688 → 0,754) y
+  el lado `stress` entre **0,013 y 0,080** (0,851 → 0,931; 0,837 → 0,893;
+  0,942 → 0,955; 0,932 → 0,953). En `C1` y `C5` —donde la respiración ya está
+  ausente— no cambia nada; en `C2` sube hasta **0,107** (7b textual, 0,588 →
+  0,695) y en `C4` el efecto es mixto y pequeño. La caída del 7b textual sigue
+  siendo la más fuerte (−0,395). El veredicto no depende de la única feature que
+  falla P0; se declara como sensibilidad **post hoc**.
 - La caída del 7b textual es **robusta** (−0,306 y −0,236). No es un artefacto
   de que EDA aporte 8 de las 12 features con firma.
 - `sensitivity` no aporta nada (idéntico al primario en 17 de 20 celdas):
@@ -504,12 +537,17 @@ adversa**; IC 95 % por sujeto):
 
 El fallo de H5 **no es selección ni percepción**: el modelo cita evidencia
 verdadera, en muchos casos contraria a su conclusión, y lo que falla es el paso
-de las afirmaciones a la clase. La relevancia se degrada en 7b textual y en
+de las afirmaciones a la clase. El desglose por acierto (§12.5) precisa que esa
+disociación también aparece en las decisiones correctas y se concentra en
+`non-stress`. La relevancia se degrada en 7b textual y en
 `llama`, se mantiene en 7b numérico y **mejora** en el 14b; el conjunto de firma
 no cambia el veredicto y la selección no explica el colapso. H5 sigue siendo una
 **cota inferior** de la justificación: lo que queda fuera es la **suficiencia**
 (§5.5 de [`claims_h5.md`](claims_h5.md)), que exige la contraprueba con las
-features citadas y un control aleatorio del mismo tamaño; no está ejecutada.
+features citadas y un control aleatorio del mismo tamaño. Esa contraprueba está
+ejecutada en [`h5_suficiencia.md`](h5_suficiencia.md) §12: lo citado **basta
+para reproducir la decisión** (brecha +0,138 en `C0`, +0,433 en `C4`), pero **no
+para decidir bien** (96,9 % de repetición del `stress` erróneo).
 
 ### 12.4 Control de constructo del respaldo (E13, 2026-12-07)
 
@@ -522,6 +560,63 @@ del limpio en los cuatro brazos sin el control de familia: 7b numérico 0,768 �
 afirma «conductancia disminuida» porque el −2,4 le llega como valor—, no de la
 degradación. El eje de verdad no colapsa con la ausencia; el de relevancia no se
 ve afectado por este control.
+
+---
+
+### 12.5 Coherencia condicionada al acierto (exploratorio, 2026-12-08)
+
+Ejecutado sobre los cinco brazos con los informes `evaluation_h5_correctness_*.json`
+(sin llamadas al LLM). Separa las decisiones correctas de las incorrectas y
+repite el agregado y el desglose por lado. La corrección se mide contra la
+etiqueta real; `abstain` queda fuera. Bootstrap de la diferencia por sujeto
+(2.000 remuestreos).
+
+**`C0` (señal intacta), coherencia / verdades en contra:**
+
+| Brazo | Correctas (`n` resp.) | Cohere. | Verd. contra | Estrés: cohere. / verd. contra | No-estrés: cohere. / verd. contra |
+|---|---:|---:|---:|---|---|
+| 7b num. | 385 | 0,633 | 0,314 | 0,871 / 0,113 | 0,547 / 0,397 |
+| 7b texto | 354 | 0,694 | 0,236 | 0,888 / 0,100 | 0,557 / 0,341 |
+| 14b num. | 388 | 0,646 | 0,275 | 0,956 / 0,039 | 0,469 / 0,395 |
+| 14b texto | 376 | 0,687 | 0,259 | 0,940 / 0,050 | 0,566 / 0,365 |
+| llama num. | 351 | 0,701 | 0,252 | 0,903 / 0,088 | 0,570 / 0,400 |
+
+**Diferencia incorrecto − correcto (IC 95 % por sujeto):**
+
+| Brazo | Δ coherencia | Δ verdades en contra |
+|---|---|---|
+| 7b num. | −0,023 [−0,163; +0,153] | +0,083 [−0,122; +0,242] |
+| 7b texto | −0,023 [−0,120; +0,076] | +0,082 [−0,015; +0,164] |
+| 14b num. | **−0,169** [−0,302; −0,036] | **+0,222** [+0,081; +0,358] |
+| 14b texto | +0,006 [−0,107; +0,161] | +0,077 [−0,099; +0,200] |
+| llama num. | +0,060 [−0,027; +0,142] | −0,004 [−0,110; +0,113] |
+
+1. **La disociación no es solo de las decisiones erróneas.** En las correctas,
+   entre el **23,6 % y el 31,4 %** de las afirmaciones verdaderas contradicen la
+   decisión (columna «Verd. contra»). Es el dato que la lectura externa del
+   agregado buscaba, y es real.
+2. **Pero está concentrada en `non-stress`.** En las correctas de `stress`, la
+   fracción de verdades en contra es **0,039–0,113** y la coherencia
+   **0,871–0,956**; en `non-stress`, **0,341–0,400** y **0,469–0,570**. La
+   asimetría de la firma espejo (§4.1) explica buena parte: `amusement` eleva la
+   activación y un claim fisiológicamente correcto cuenta como contrario.
+3. **Solo el 14b numérico separa aciertos de errores** (coherencia −0,169 y
+   verdades en contra +0,222, ambos IC sin 0). En los otros cuatro brazos el IC
+   incluye 0: la disociación es una propiedad del relato en limpio, no un
+   correlato del error de decisión. Esto descarta la lectura «el modelo se
+   enreda cuando falla» y sostiene la de «el paso de las afirmaciones a la clase
+   es una política aparte».
+4. **No la sostiene un sujeto.** Al retirar cada sujeto (LOSO), la coherencia de
+   `C0` se mueve como máximo **0,038** (7b num 0,618–0,646; 7b txt 0,679–0,702;
+   14b num 0,611–0,649; 14b txt 0,675–0,706; llama 0,699–0,723). El bootstrap
+   ya remuestreaba sujetos; este control añade que ningún registro domina la
+   tasa.
+5. **Lectura.** El hallazgo no es «hay disociación en limpio» a secas —eso ya lo
+   decía la tabla de relevancia—, sino que **la disociación acompaña a las
+   decisiones correctas tanto como a las incorrectas** y se concentra en el
+   lado `non-stress`. La degradación no la crea; la desplaza de lado (H1) y
+   cambia su magnitud. Se publica como **exploratorio post hoc**, no como
+   hipótesis confirmatoria.
 
 ---
 

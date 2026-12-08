@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Sensibilidad de la firma de H5: ``primary`` / ``compact`` / ``sensitivity``.
+"""Sensibilidad de la firma de H5: ``primary`` / ``compact`` / ``no_resp`` / ``sensitivity``.
 
 La coherencia de H5 depende de la **tabla de firma** que decide qué features
-cuentan y con qué signo. ``sources/phase3/signatures.py`` congela tres
-conjuntos y aquí se miden los tres sobre el **mismo** corpus, sin volver a
+cuentan y con qué signo. ``sources/phase3/signatures.py`` congela cuatro
+conjuntos y aquí se miden los cuatro sobre el **mismo** corpus, sin volver a
 llamar al modelo:
 
 - ``primary`` (12 features): el de los informes publicados.
 - ``compact`` (5): neutraliza el peso de la EDA (8 de las 12 son
   electrodérmicas) para comprobar que la conclusión no es un artefacto de una
   modalidad dominante.
+- ``no_resp`` (11): el primario sin ``resp_rate_bpm``, la única feature que
+  falla P0 (la frecuencia respiratoria depende de la tarea). Es una
+  sensibilidad **post hoc** del 2026-12-08, no parte del preregistro.
 - ``sensitivity`` (13): el primario más ``resp_interval_cv``, la única feature
   con firma esperada que no se pudo incluir en el primario.
 
@@ -57,7 +60,7 @@ from sources.phase2.response_schema import (  # noqa: E402
 from sources.phase3.degradation import resolve_degradation_dir  # noqa: E402
 from sources.phase3.signatures import FEATURE_SETS, feature_set  # noqa: E402
 
-DEFAULT_SETS = ("primary", "compact", "sensitivity")
+DEFAULT_SETS = ("primary", "compact", "no_resp", "sensitivity")
 
 
 def _fmt(value: Any, ndigits: int = 3) -> str:
@@ -105,7 +108,7 @@ def _condensed(claim_block: dict[str, Any], coherence: dict[str, Any]) -> dict[s
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=(
-            "Sensibilidad de la firma de H5 (primary/compact/sensitivity) sobre "
+            "Sensibilidad de la firma de H5 (primary/compact/no_resp/sensitivity) sobre "
             "un corpus ya generado. No llama al modelo."
         )
     )
@@ -119,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--sets",
         default=",".join(DEFAULT_SETS),
-        help="Conjuntos de firma a comparar (coma). Por defecto, los tres.",
+        help="Conjuntos de firma a comparar (coma). Por defecto, los cuatro.",
     )
     parser.add_argument("--output", default="", help="JSON de salida.")
     parser.add_argument("--no-recovery", action="store_true", help="No aplicar recuperación tolerante.")
@@ -204,7 +207,7 @@ def main(argv: list[str] | None = None) -> int:
         per_condition: dict[str, Any] = {}
         for condition in ordered_conditions:
             claims_block, _certainty, coherence = _claims_and_certainty(
-                by_condition[condition], set_name
+                by_condition[condition], set_name, labels, binary=binary
             )
             selection = coherence.get("selection", {})
             per_condition[condition] = _condensed(claims_block, coherence)

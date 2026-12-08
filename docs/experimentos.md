@@ -545,16 +545,24 @@ decisión («la conductancia está muy disminuida» es verdad y se usa para conc
 [`h5_relevancia.md`](h5_relevancia.md) fija antes de medir la firma por clase
 (dirección esperada de 12 features bajo `stress`), la regla de coherencia y las
 predicciones P0–P4 con sus falsadores; el analizador ya la calcula
-(`--coherence-set primary|compact|sensitivity`) y publica `coherence_rate`,
-el desglose por lado de la decisión y `against_supported_share` (proporción de
-claims **verdaderos** que contradicen la conclusión). El pre-chequeo sobre el
-corpus histórico —**exploratorio**, no del diseño primario— da P0 11/12 y
-`against_supported_share` 0,27 en `C0` → 0,83 en `C5`: al destruir EDA, dos de
-cada tres afirmaciones verdaderas apuntan contra la propia decisión
-([`claims_h5.md`](claims_h5.md) §5.7). En el diseño primario la coherencia
-medida es 0,631 → 0,633 en el 7b numérico, 0,691 → 0,385 en el textual,
-0,631 → 0,751 en el 14b y 0,711 → 0,561 en el control de familia
-([`resultados_jerarquia.md`](resultados_jerarquia.md) §5.9).
+(`--coherence-set primary|compact|no_resp|sensitivity`) y publica
+`coherence_rate`, el desglose por lado de la decisión y
+`against_supported_share` (proporción de claims **verdaderos** que contradicen
+la conclusión). El pre-chequeo sobre el corpus histórico —**exploratorio**, no
+del diseño primario— da P0 11/12 y `against_supported_share` 0,27 en `C0` → 0,83
+en `C5`: al destruir EDA, dos de cada tres afirmaciones verdaderas apuntan
+contra la propia decisión ([`claims_h5.md`](claims_h5.md) §5.7). En el diseño
+primario la coherencia agrupada es 0,631 → 0,633 en el 7b numérico, 0,691 →
+0,385 en el textual, 0,631 → 0,751 en el 14b y 0,711 → 0,561 en el control de
+familia ([`resultados_jerarquia.md`](resultados_jerarquia.md) §5.9). Esa cifra
+**agrupa los dos lados** y no debe confundirse con la coherencia de `C0`: el
+lado `stress` en limpio es **0,84–0,94** y P1 se cumple en los cinco brazos; la
+tasa baja procede de `non-stress`, donde la firma espejo es débil (2026-12-08).
+Se añadieron dos análisis exploratorios: quitar `resp_rate_bpm` (la única
+feature que falla P0) sube `C0` 0,06–0,09 sin cambiar la trayectoria, y el
+desglose por acierto muestra que la disociación también aparece en decisiones
+correctas, concentrada en `non-stress`, sin separar aciertos de errores salvo en
+el 14b numérico (§5.9.4).
 
 **Suficiencia: el cuarto eje (preregistrado 2026-12-05, medido 2026-12-06).**
 Verdad y relevancia miden las afirmaciones una a una; la **suficiencia** pregunta

@@ -527,11 +527,18 @@ sujetos; cuatro brazos del diseño primario y el control de familia):
   `C0`.** En `C0`, el lado `stress` da **0,851 / 0,837 / 0,942 / 0,932 / 0,857**
   (7b num, 7b txt, 14b num, 14b txt, llama) y el `non-stress` **0,537 / 0,553 /
   0,449 / 0,554 / 0,570**. La tasa agrupada (0,631–0,711) está dominada por
-  `non-stress` (282–307 de 424 ventanas) y no es la magnitud de P1: **P1
+  `non-stress` (226–307 de 424 ventanas) y no es la magnitud de P1: **P1
   (`coherence_rate(stress)` en `C0` ≥ 0,80) se cumple en los cinco brazos**, así
   que **F2 no se activa**. La asimetría de `non-stress` es la declarada en
   [`h5_relevancia.md`](h5_relevancia.md) §4.1: `amusement` eleva la activación y
   un claim correcto puede contar como contrario.
+- **P2 también se evalúa por lado, no sobre la tabla agregada.** En `C4`,
+  `against_supported_share(stress)` es **0,584 / 0,609 / 0,286 / 0,250 /
+  0,428** (7b num, 7b txt, 14b num, 14b txt, llama); se cumple en 7b y llama,
+  no en 14b. El fallo del 14b no es un exceso de evidencia contraria: es que
+  apenas decide `stress` (3 y 5 de 424 ventanas) y, cuando lo hace, sus
+  verdades de `stress` no alcanzan el 0,40. Los valores agregados de la tabla
+  (0,266 / 0,202) no son la magnitud de P2.
 - **Cuatro trayectorias distintas.** El 7b numérico mantiene la coherencia
   (0,631 → 0,633); el 7b textual la pierde (0,691 → 0,385) y su
   `against_supported_share` sube a 0,704; el 14b numérico la gana (0,631 →
@@ -1269,9 +1276,12 @@ factorial 2×2 de qwen sigue siendo intra-familia.
 - **424 ventanas de 12 sujetos**: la unidad de generalización es el sujeto
   (n efectivo ≈ 12); los IC por ventana serían demasiado estrechos. Los IC de §2
   remuestrean sujetos, no ventanas.
-- **Una sola semilla y una sola repetición**: no se mide la varianza de muestreo
-  del modelo (pendiente: repeticiones de prompt). Con una abstención del 14b del
-  14–22 %, parte de esa tasa puede ser ruido de muestreo.
+- **Una sola semilla en la pasada principal**: la varianza de muestreo se midió
+  en A1–A6 (7b numérico/texto, `qwen3:14b` y las dos celdas nuevas numéricas),
+  con acuerdo modal 0,955–1,000 y `k(2pp)=1–3`; en las celdas nuevas, 0,983 y
+  0,999. No se extrapola a las celdas no repetidas. La abstención del
+  `qwen3:14b` del 14–22 % sigue siendo una tasa de una pasada; las repeticiones
+  no la corrigen.
 - **Confianza de dos valores en el 7b** (75 y 85): H2a y ECE no son estimables
   con rigor en ese brazo; su AUROC ≈ 0,51 refleja la falta de resolución, no
   necesariamente incapacidad del modelo para ordenar ventanas.
@@ -1298,9 +1308,11 @@ factorial 2×2 de qwen sigue siendo intra-familia.
   `run_provenance.json`; su motor se declara por los informes del servidor
   (0.40.6) y por el de las otras dos celdas, no por un fichero. Las dos celdas
   nuevas sí lo tienen, con `model_digest` y parámetros.
-- **Un solo corpus por celda**: no hay repeticiones de prompt en el factorial.
-  Las repeticiones de la Fase A se midieron en los brazos 7b/14b
-  (`docs/repetitions.md` §8.2), no en `qwen3:8b` ni en `qwen2.5:14b`.
+- **Cobertura desigual de repeticiones**: la pasada principal es de una semilla;
+  las repeticiones cubren el factorial numérico (`qwen2.5:7b`, `qwen3:14b`,
+  `qwen3:8b`, `qwen2.5:14b`) y el texto del 7b, pero no el texto de las dos
+  celdas nuevas. La estabilidad medida es alta (0,955–1,000; `k(2pp)=1–3`) y
+  no se extrapola a las celdas no repetidas (`docs/repetitions.md` §8.2).
 
 ---
 

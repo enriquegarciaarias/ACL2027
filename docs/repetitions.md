@@ -455,6 +455,32 @@ de la degradación (−0,512 frente a −0,226) **no cambia**.
 - **Repetir no añade valor al agregado** (`k(2pp)` = 1–3), pero sí para describir
   una ventana (k ≈ 20) y para medir la **volatilidad del formato** (A4).
 
+#### 8.2.6 A5–A6: las dos celdas nuevas (2026-12-08)
+
+La extensión cubre las dos celdas del factorial que no tenían repeticiones:
+`qwen3:8b` y `qwen2.5:14b`, numérico, `C5_total_both`, 12 sujetos de evaluación,
+424 ventanas y `R=3` (semillas 42–44). Cada brazo son **1.701 llamadas**; el
+primero no tuvo errores y el segundo, **2 inválidas** (una en S10 y otra en S11,
+que se cuentan como inválidas y no obligan a relanzar).
+
+| Brazo | Modelo | Acuerdo | Deterministas | `k(2pp)` | Cobertura | Inválidas | `bal*` | Δ AUROC |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| A5 | `qwen3:8b` | 0,983 | 94,8 % | 1 | 1,000 | 0 | 0,426 | +0,0018 [−0,0086; +0,0150] |
+| A6 | `qwen2.5:14b` | 0,999 | 99,8 % | 1 | 0,9992 | 2 | 0,504 | +0,0061 [−0,0023; +0,0219] |
+
+- **Las dos cierran** por la regla de §9.1/§4: acuerdo ≥ 0,98 y `k(2pp)=1`.
+  El `qwen3:8b` está justo por encima del umbral (0,9827), pero no baja de él;
+  no se amplía a `R=5`.
+- El Δ AUROC incluye 0 en los dos brazos: promediar tres repeticiones no mejora
+  el orden. La estabilidad es de la decisión, no del acierto.
+- El rendimiento es bajo (`bal*` 0,426 y 0,504): es la condición degradada, no
+  un problema de muestreo. El `qwen2.5:14b` queda en el azar y el `qwen3:8b` por
+  debajo; la repetición solo descarta que eso sea ruido de semilla.
+- La confianza de estas celdas es aún más degenerada que la del 7b: constante
+  en el 70,8 % y el 98,3 % de las ventanas. No se usó para recalcular la AUROC
+  de confianza de H2a; refuerza la lectura de que el número no codifica la
+  incertidumbre, no añade una conclusión nueva.
+
 ### 8.3 El caso que decide la interpretación
 
 | Ventana | Clase real | Reparto (20) | Confianza |
@@ -597,6 +623,9 @@ Total Fase A ≈ **4.842 llamadas**, ~3,5 h. A2/A4 admiten un atajo declarado:
 copiar los registros de la repetición 0 desde el corpus base (mismo prompt y
 semilla 42) ahorra 567 llamadas por brazo; si se hace, se anota en el informe y
 se verifica con `scripts/verify_corpus_rebuild.py`.
+
+La extensión posterior a las dos celdas nuevas (A5–A6) añade **3.402 llamadas**
+(1.701 por brazo); el total de la campaña WESAD con repeticiones es **8.244**.
 
 **Fase B — DREAMT, ya implementado** (`scripts/run_p4_dreamt.py --repetitions R`;
 mismo diseño que el barrido: prompt construido una vez en `prepare`, semillas
@@ -1755,9 +1784,13 @@ corpus editado a mano con uno generado.
 | A2 | **hecho** (job 16739, 2026-11-29) | Δ **+0,021 [0,007; 0,036]** (12 sujetos) · acuerdo 0,976 · `k(2pp)=1` → **cierra con desviación declarada** (§8.2.2) |
 | A3 | **hecho** (2026-11-29) | acuerdo **1,000** · clasificador nulo (balanced 0,500) · Δ +0,125 [0; 0,256] **no citable** (§8.2.3) |
 | A4 | **hecho** (job 16757, 2026-11-29) | acuerdo **0,990** pero balanced 0,523 · Δ +0,009 [−0,005; 0,031] nulo · 89 inválidas (§8.2.4) |
+| A5 | **hecho** (2026-12-08) | `qwen3:8b` numérico `C5`, R=3, 1.701 llamadas, 0 inválidas · acuerdo **0,983** · `k(2pp)=1` → **cierra** (§8.2.6) |
+| A6 | **hecho** (2026-12-08) | `qwen2.5:14b` numérico `C5`, R=3, 1.701 llamadas, 2 inválidas · acuerdo **0,999** · `k(2pp)=1` → **cierra** (§8.2.6) |
 
-La Fase A está **completa**: 4.842 llamadas, 0 errores de llamada. Resumen
-comparado en §8.2.5.
+La Fase A original (A1–A4) está **completa**: 4.842 llamadas, 0 errores de
+llamada. La extensión A5–A6 añade 3.402 llamadas y cierra las dos celdas nuevas.
+El total de la campaña WESAD con repeticiones es **8.244 llamadas**. Resumen
+comparado de A1–A4 en §8.2.5 y de A5–A6 en §8.2.6.
 
 La desviación de A2 es de **redacción del criterio**, no de resultado: el
 `acuerdo ≥ 0,98` de §4 se calibró con R=20 y **no es comparable** con R=3 (una

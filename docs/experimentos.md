@@ -691,7 +691,7 @@ de desarrollo). La definición operativa de las métricas y su jerarquía está 
 | E8 | Validación externa: PhysioNet 2017 | ¿Se replica con otra tarea, sensor y clase `noisy`? | 600 registros (197 dev / 403 test), 5 features ECG | 403 respuestas × 2 motores (pareado) | balanced accuracy, abstención | 0,250 vs 0,552; 0/103 abstenciones en los dos motores | Firme (análisis) | [`p3_physionet.md`](p3_physionet.md) |
 | E9 | **Modelos × tarea bajo degradación** | ¿Resiste mejor el modelo grande? ¿Cambia la tarea la abstención? | 2 modelos × {4 clases, binario} × C0,C1,C2,C4,C5; 12 sujetos eval. | 11.340 respuestas | balanced, cobertura, claims, certeza | En limpio empatan en binario (Δ +0,014 [−0,012; +0,040]); 14b en 4 clases tiene mejor acc (0,703 vs 0,611) pero por abstención (100 % en C5), no discriminación. Con EDA a cero fallan en direcciones opuestas (7b: bal 0,63 sobrerreclamando estrés; 14b: bal 0,50 diciendo non-stress) | **Firme** | [`resultados_binario.md`](resultados_binario.md) |
 | **E10** | **Jerarquía binaria Schmidt sin temperatura (diseño primario)** | ¿Se sostiene el binario al alinear la tarea con el paper y quitar el confusor térmico? | 2 modelos × 5 condiciones × 424 ventanas (12 sujetos eval.) **+ `llama3.1:8b` como control de familia** | 5.670 **generadas** (567 × 5 × 2), **4.240 en la variante**, **+ 2.835 de llama** | accuracy, acc*, cobertura, balanced, AUROC, H1–H6 | Empate en limpio (0,909/0,890/0,875 de 7b/14b/llama frente a 0,894 de la referencia, `bal*`); exceso de coste **+0,263/+0,178** (7b) y **+0,373/+0,385** (14b) en `bal*` (H1); el 14b se abstiene 22 % en C2 y predice estrés 1–3 veces en C4/C5 (balanced ≈0,51; `acc*` 0,70); respaldo de claims **no se hunde**: con el cero sube 0,768→0,811 y 0,876→0,912 (0,915 en C4), con la ausencia declarada cae (0,754/0,744 y 0,822/0,825; E13) (H5); H6 no se replica (ΔSQI inestable); la comparación entre modelos depende de la métrica (Δ acc +0,277 en C4 con Δ balanced −0,126). **Control de familia `llama3.1:8b`**: 0,828/0,875 en limpio, se retira del no-estrés en C4/C5 (85,5/91,9 %), `bal*` 0,365/0,304, `F1 estrés` 0,717/0,679; el mismo modelo era invariante en DREAMT (modelo × tarea) | **Firme** | [`resultados_jerarquia.md`](resultados_jerarquia.md) |
-| **E11** | **Repeticiones de prompt (varianza de muestreo)** | ¿Es la respuesta estable para el mismo prompt? ¿Cuántas repeticiones hacen falta? | 7b: S5–S7 · 12 ventanas · C5 · **R=20** (720). 14b: S5 · 12 ventanas · C0/C5 · R=5 (120). DREAMT B1/B2/B3 (R=3, 1.440 cada uno) y PhysioNet Fase C (R=3, 1.209), todos en el servidor | 840 + 5.529 respuestas | acuerdo modal, sd de accuracy, convergencia, confianza | **El agregado es estable; la ventana no.** 22/30 ventanas no cambian nunca y **0 de las 9 de estrés**; las 8 inestables son `non-stress` que a veces se reclaman como `stress`. Una pasada da accuracy 0,648 ± 0,043 (rango 0,533–0,700); k=20 la sube a 0,690 (+4,2 pp, ≈1 sd, no concluyente). **El caso decisivo**: una ventana sale 10/10 entre clases con **confianza 85 ± 0,0** en las 20 repeticiones → la confianza no codifica la incertidumbre, y repetir la revela pero no la arregla. 14b: 100 % determinista en la decisión y con confianza graduada (sd 0,64; 5 valores); su trampa de accuracy en C5 (1,000 acc / 0,500 balanced) es determinista. Fuera de WESAD los cuatro brazos medidos se cierran con nota: B1 0,988 · B2 1,000 · B3 0,987 · Fase C 1,000; en B3 lo aleatorio es **tener** respuesta usable (0 cambios de etiqueta, 0,334 de inválidas) y la decisión solo cambia **entre jobs** (0,884) | Firme (pilotos y brazos B/C) · regla congelada: **R=3** para el agregado y **k≈20** para describir una ventana; **no** se repite todo (solo brazos con acuerdo < 0,98). Fases A–C, coste y estado por brazo en §9 del documento | [`repetitions.md`](repetitions.md) |
+| **E11** | **Repeticiones de prompt (varianza de muestreo)** | ¿Es la respuesta estable para el mismo prompt? ¿Cuántas repeticiones hacen falta? | 7b: S5–S7 · 12 ventanas · C5 · **R=20** (720; A1). `qwen3:14b`: S5 · 12 ventanas · C0/C5 · R=5 (120; piloto) y C5 R=20 (720; A3). WESAD A2/A4 7b numérico/texto y A5/A6 `qwen3:8b`/`qwen2.5:14b` numérico, R=3 (1.701 cada uno). DREAMT B1/B2/B3 (R=3, 1.440 cada uno) y PhysioNet Fase C (R=3, 1.209), todos en el servidor | 8.244 (WESAD A1–A6) + 5.529 (B/C) = 13.773 respuestas | acuerdo modal, sd de accuracy, convergencia, confianza | **El agregado es estable; la ventana no.** 22/30 ventanas no cambian nunca y **0 de las 9 de estrés**; las 8 inestables son `non-stress` que a veces se reclaman como `stress`. Una pasada da accuracy 0,648 ± 0,043 (rango 0,533–0,700); k=20 la sube a 0,690 (+4,2 pp, ≈1 sd, no concluyente). **El caso decisivo**: una ventana sale 10/10 entre clases con **confianza 85 ± 0,0** en las 20 repeticiones → la confianza no codifica la incertidumbre, y repetir la revela pero no la arregla. 14b: 100 % determinista en la decisión y con confianza graduada (sd 0,64; 5 valores); su trampa de accuracy en C5 (1,000 acc / 0,500 balanced) es determinista. **A5/A6**: las dos celdas nuevas cierran con acuerdo **0,983/0,999** y `k(2pp)=1`; su `bal*` es bajo (0,426/0,504), así que la estabilidad no es acierto. Fuera de WESAD los cuatro brazos medidos se cierran con nota: B1 0,988 · B2 1,000 · B3 0,987 · Fase C 1,000; en B3 lo aleatorio es **tener** respuesta usable (0 cambios de etiqueta, 0,334 de inválidas) y la decisión solo cambia **entre jobs** (0,884) | Firme (pilotos, A1–A6 y brazos B/C) · regla congelada: **R=3** para el agregado y **k≈20** para describir una ventana; **no** se repite todo (solo brazos con acuerdo < 0,98). Fases A–C, coste y estado por brazo en §9 del documento | [`repetitions.md`](repetitions.md) |
 | **E12** | **Piloto DREAMT: segunda tarea (estadios de sueño)** | ¿Se sostienen H1–H6 cuando cambian la tarea, la etiqueta y el sensor? | Piloto de 4 sujetos × 20 ventanas × 5 condiciones + `NC_absent` **y cohorte de escala de 12 sujetos** × 10 ventanas por clase × 6 condiciones, en numérico y texto; **tres modelos** | 2.880 (piloto) + 17.280 (escala) | balanced, cobertura, claims, coherencia, certeza | **Piloto**: LLM 0,300/0,275/0,350/0,362 en limpio frente a referencia 0,494. **Escala** (480 ventanas/condición, 12 sujetos, **servidor 0.40.6**): `acc*` en `C0` 0,315/0,298/0,304 frente a referencia 0,408 y azar 0,250, y los tres empatan (`Δacc*` ⊆ [−0,052; +0,056]); `C4` y `NC_absent` 100 % de abstención en 6/6 brazos; tres modos de fallo bajo degradación (retirada graduada de `qwen`, invariancia de `llama`, selección de `medgemma` con balanced 0,417 en `C3`); `unsupported` ≈ 0; **negativo en accuracy, positivo en el mecanismo** | Ejecutado (**escala en servidor con IC bootstrap sobre sujetos**; el piloto y los runs locales 0.30.7 quedan como desarrollo) · **H6 medido (2026-11-29): no se replica** (calidad sola AUROC 0,49–0,54; Δ ≤ 0,031) y el techo es de evidencia (sin HRV; 16 medidas efectivas) | [`piloto_dreamt.md`](piloto_dreamt.md) · [`escala_dreamt.md`](escala_dreamt.md) |
 | **E13** | **Constructo del fallo total: cero frente a ausencia** | ¿El efecto de `C4`/`C5` se debe a la señal o a codificar el fallo como cero? | Mismas ventanas y prompt; `C4_total_eda`/`C5_total_both` (cero) frente a `C4_missing_eda`/`C5_missing_both` (`not available`), en los brazos y representaciones del diseño | 2 condiciones nuevas por brazo × 567 ventanas = **1.134 por brazo** (424 evaluables por condición); **5 brazos** (7b/14b/llama num., 7b/14b txt) | **`F1*` primaria**, `bal*`, `acc*`, cobertura, claims y abstención | **Ejecutado (2026-12-07, exploratorio de constructo). El contraste no anula el exceso: lo reasigna.** 7b: con cero pierde el recall de no-estrés (`C4` +0,519 [+0,381; +0,649]) y con ausencia el de estrés (+0,251 [+0,106; +0,413]), pero el exceso de `bal*` baja a +0,095 en `C4` (num) y no baja en `C5` txt (+0,392). 14b: con cero pierde solo el recall de estrés (+0,762) y con ausencia **abstiene el 100 %** (exceso +0,901 [+0,835; +0,956]). llama: recupera `C4` (`bal*` +0,505 → +0,114) y conserva el doble fallo en `C5` con cobertura del 23 %. La tasa de respaldo del cero no se mantiene con la ausencia (`supported` 0,768 → 0,754/0,744 en el 7b numérico): la subida era del constructo. La ausencia declarada no es «el rendimiento verdadero»: abstenerse es lo que el prompt pide | **Ejecutado (exploratorio)** | [`degradacion_llm.md`](degradacion_llm.md) §3.1.1 · [`resultados_jerarquia.md`](resultados_jerarquia.md) §5.1.1 · [`metricas.md`](metricas.md) |
 
@@ -1169,6 +1169,8 @@ etiquetas, y sujetos de evaluación. Salida aislada en `..._rep{R}/`.
 
 **Ejecuciones.** 7b · C5 · S5–S7 · 12 ventanas · **R=20** (720 llamadas, 0
 errores, 25:36). 14b · C0+C5 · S5 · R=5 (120 llamadas, 0 errores, 9:51).
+WESAD A2/A4 (7b numérico/texto) y A5/A6 (`qwen3:8b`/`qwen2.5:14b`), 424
+ventanas, `R=3`, 1.701 llamadas por brazo.
 
 **Resultado en el 7b.**
 
@@ -1196,6 +1198,15 @@ varianza está toda en la confianza (sd intra 0,64; 5 valores distintos, frente 
 los 2 del 7b). Su trampa de accuracy en C5 (1,000 acc / 0,500 balanced /
 cobertura 0,70) es determinista, no una casualidad de semilla.
 
+**Las dos celdas nuevas (A5–A6, 2026-12-08).** `qwen3:8b` y `qwen2.5:14b`
+numérico, `C5`, 424 ventanas, `R=3`. Acuerdo modal **0,983** y **0,999**;
+`94,8 %` y `99,8 %` de ventanas deterministas; `k(2pp)=1` en las dos. Las dos
+cierran por la regla predeclarada; no se amplía a `R=5`. El Δ AUROC es
++0,0018 [−0,0086; +0,0150] y +0,0061 [−0,0023; +0,0219], ambos con el cero
+dentro: promediar no mejora el orden. El `bal*` es 0,426 y 0,504, de modo que
+la estabilidad no compra acierto; el `qwen3:8b` está por debajo del azar y el
+`qwen2.5:14b` en el azar en esta condición.
+
 **Lectura para las hipótesis.** H1 no es artefacto de semilla (las ventanas de
 estrés no se mueven y el agregado queda en ~±1 pp al escalar a 424); H2a gana un
 argumento decisivo (confianza alta en una ventana 50/50); la abstención no se
@@ -1207,8 +1218,9 @@ ventanas (A2, 2026-11-29): el `+0,064` de la muestra de 3 sujetos era
 (`sd1` = 0,001, `k(2pp)` = 1); para describir una ventana siguen haciendo falta
 k ≈ 20.
 
-**Regla aplicada.** R=3 para el agregado; no se lanza corpus completo. Detalle en
-[`repetitions.md`](repetitions.md).
+**Regla aplicada.** R=3 para el agregado; en WESAD se lanzó el corpus completo
+para 7b numérico/texto y para las dos celdas nuevas, y no se repite todo. Detalle
+en [`repetitions.md`](repetitions.md).
 
 **Estado del mecanismo (2026-11-28).** `--repetitions` está implementado en los
 tres runners (WESAD, DREAMT y PhysioNet) con el mismo diseño —prompt una vez,
@@ -1521,16 +1533,18 @@ corrección cara —recalcular E1 con referencia de desarrollo— **no** se ejec
    de tamaño**: el efecto es familia × tamaño y de signos opuestos
    ([`resultados_jerarquia.md`](resultados_jerarquia.md) §6.1). Quedan dos
    límites: cada familia tiene solo **dos tamaños** (no una curva), y las celdas
-   `qwen3:8b`/`qwen2.5:14b` son de **una sola semilla** (las repeticiones de E11
-   se hicieron en los brazos 7b/14b). Los runs locales siguen sin citarse (§7.4
-   de [`repetitions.md`](repetitions.md)): el motor forma parte del experimento.
-2. **Varianza de muestreo medida solo en parte**: E11 la estima para el 7b en
-   C5 (30 ventanas, R=20) y para el 14b en C0/C5 (10 ventanas, R=5). El corpus
-   principal de WESAD sigue siendo de una sola semilla; la extrapolación a 424
-   ventanas es del orden de ±1 pp, no medida directamente. Fuera de WESAD, **B1,
+   `qwen3:8b`/`qwen2.5:14b` son de **una sola semilla en la pasada principal**;
+   sus repeticiones R=3 cubren la decisión numérica (A5–A6), no el brazo textual.
+   Los runs locales siguen sin citarse (§7.4 de
+   [`repetitions.md`](repetitions.md)): el motor forma parte del experimento.
+2. **Varianza de muestreo medida en los brazos principales, no en todo el
+   factorial**: E11 la estima en A1–A6 (7b numérico/texto, `qwen3:14b`,
+   `qwen3:8b` y `qwen2.5:14b`), con acuerdo 0,955–1,000 y `k(2pp)=1–3`; las dos
+   celdas nuevas dan 0,983/0,999 y `k(2pp)=1`. El corpus principal de WESAD
+   sigue siendo de una semilla, pero la extrapolación a 424 ventanas queda en
+   ±1 pp. Falta el brazo textual de las dos celdas nuevas. Fuera de WESAD, **B1,
    B2, B3 y la Fase C están ejecutados y cerrados con nota** (acuerdo 0,988 /
-   1,000 / 0,987 / 1,000 ≥ 0,98) y los tres runners comparten el mecanismo; falta
-   la Fase A de WESAD (brazo textual y ampliación a 6 sujetos).
+   1,000 / 0,987 / 1,000 ≥ 0,98) y los tres runners comparten el mecanismo.
 3. **Etiquetas de WESAD y de PhysioNet** provienen de un único protocolo/experto;
    `amusement` es fisiológicamente casi idéntica a `baseline` (AUROC 0,621).
 4. **Umbral SCR** (0,05 µS) calibrado empíricamente sobre S3, no con literatura ni
@@ -1584,11 +1598,13 @@ corrección cara —recalcular E1 con referencia de desarrollo— **no** se ejec
    prior de etiqueta).
 3. Validación humana de una muestra de claims y de hedges/boosters (idealmente
    con un segundo anotador).
-4. **Fase A de repeticiones de WESAD** (plan y lectura fijados en §9.12 de
-   [`repetitions.md`](repetitions.md)): A1 amplía E11 a S8–S10 (720 llamadas,
-   ~25 min) y desde 2026-11-29 el analizador publica el ΔAUROC **con IC 95 % por
-   sujeto**, que es lo que faltaba para citar el +0,064. El brazo textual del
-   diseño primario (H3) ya está cerrado para los dos modelos (§5.7 de
+4. **[x] Fase A de repeticiones de WESAD** (plan y lectura fijados en §9.12 de
+   [`repetitions.md`](repetitions.md)): A1–A4 completados el 2026-11-29 y
+   A5–A6 (las dos celdas nuevas, R=3) el 2026-12-08. El analizador publica el
+   ΔAUROC **con IC 95 % por sujeto**; las dos celdas nuevas cierran con
+   acuerdo 0,983/0,999 y `k(2pp)=1`. Queda sin repetir el brazo textual de
+   `qwen3:8b`/`qwen2.5:14b`. El brazo textual del diseño primario (H3) ya está
+   cerrado para los dos modelos (§5.7 de
    [`resultados_jerarquia.md`](resultados_jerarquia.md)).
 5. Dataset externo con **inducción de estrés** (UBFC-Phys / SWELL-KW) para
    validez externa del endpoint.

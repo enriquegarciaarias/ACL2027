@@ -104,6 +104,14 @@ def manageArgs():
              "la varianza de muestreo.",
     )
     parser.add_argument(
+        '--allow-p0-failure',
+        dest='allow_p0_failure',
+        action='store_true',
+        help="Continuar el piloto claims-only aunque falle el P0 mecánico "
+             "(prefijo del prompt, R definido o determinismo). Se declara en el "
+             "informe; por defecto no se gasta ninguna llamada.",
+    )
+    parser.add_argument(
         '--model',
         type=str,
         default=None,
@@ -123,12 +131,13 @@ def manageArgs():
         default=None,
         choices=[
             'controls', 'degradation', 'centering', 'physionet', 'kemocon',
-            'dreamt', 'sufficiency',
+            'dreamt', 'sufficiency', 'claims_only',
         ],
         help="Experimento para GENERATE/EVALUATE: controls (C0 + controles "
              "negativos), degradation (C0–C5), centering (E12), physionet, "
-             "kemocon, dreamt (estadios de sueño) o sufficiency (contraprueba "
-             "de H5). Por defecto: controls.",
+             "kemocon, dreamt (estadios de sueño), sufficiency (contraprueba "
+             "de H5) o claims_only (piloto de claims sin decisión, E14). Por "
+             "defecto: controls.",
     )
     parser.add_argument(
         '--compare-models',

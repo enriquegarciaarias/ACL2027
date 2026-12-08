@@ -1,7 +1,7 @@
 # Verificación de afirmaciones (H5/RQ3) y certeza lingüística (H2b)
 
-**Fecha:** 2026-11-09 · **Actualizado:** 2026-11-19 (eje de relevancia
-registrado en §5, sin ejecutar)
+**Fecha:** 2026-11-09 · **Actualizado:** 2026-12-08 (preregistro e
+implementación de claims-only en §5.5, sin ejecutar)
 **Módulos:** `sources/phase3/claims.py`, `sources/phase3/certainty.py`
 **Script:** `scripts/analyze_degradation.py`
 **Reporte:** `results/output/WESAD/PHASE2/degradation_report.json`
@@ -186,6 +186,17 @@ de la decisión: el esquema emite la decisión antes que los claims—, no:
 | Relevancia | ¿la evidencia citada favorece la clase predicha? | **implementado** (`claim_coherence`; preregistro en [`h5_relevancia.md`](h5_relevancia.md)) |
 | Suficiencia | ¿bastan esos claims para sostener la decisión? | **medido** (2026-12-06; [`h5_suficiencia.md`](h5_suficiencia.md) §12) |
 | Selección | ¿cita lo que apoya y omite lo que contradice? | **implementado, exploratorio** (`selection.py`; [`h5_relevancia.md`](h5_relevancia.md) §10.1) |
+
+**El orden decisión → claims, y su prueba.** El esquema emite `decision` antes que
+`claims`; en un decoder autorregresivo los claims pueden condicionarse en la
+decisión ya escrita. El 2026-12-08 se preregistró en
+[`h5_claims_only.md`](h5_claims_only.md) (E14) una manipulación de una sola cosa:
+el mismo prompt, sin token de decisión, pidiendo **solo claims**. La regla fija
+de reconstrucción reutiliza la firma congelada y distingue tres lecturas —los
+claims **contienen** la decisión, la decisión se **desacopla** de ellos bajo
+degradación, o los claims publicados son una **racionalización posterior**—.
+Está **implementada** (908 tests; prefijo byte a byte y `R` definido verificados
+en el `--phase export`) y **sin ejecutar**; no cambia el veredicto de H5.
 
 El 2026-12-08 se añadió un desglose **exploratorio** de la relevancia por
 corrección de la decisión (`by_correctness`): separa las respuestas acertadas de

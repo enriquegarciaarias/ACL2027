@@ -1,6 +1,6 @@
 # Experimentos y resultados — visión general
 
-**Actualizado:** 2026-11-25
+**Actualizado:** 2026-12-08
 
 Este documento es el **punto de entrada único** al trabajo experimental del
 proyecto. Contiene, en este orden:
@@ -694,6 +694,7 @@ de desarrollo). La definición operativa de las métricas y su jerarquía está 
 | **E11** | **Repeticiones de prompt (varianza de muestreo)** | ¿Es la respuesta estable para el mismo prompt? ¿Cuántas repeticiones hacen falta? | 7b: S5–S7 · 12 ventanas · C5 · **R=20** (720; A1). `qwen3:14b`: S5 · 12 ventanas · C0/C5 · R=5 (120; piloto) y C5 R=20 (720; A3). WESAD A2/A4 7b numérico/texto y A5/A6 `qwen3:8b`/`qwen2.5:14b` numérico, R=3 (1.701 cada uno). DREAMT B1/B2/B3 (R=3, 1.440 cada uno) y PhysioNet Fase C (R=3, 1.209), todos en el servidor | 8.244 (WESAD A1–A6) + 5.529 (B/C) = 13.773 respuestas | acuerdo modal, sd de accuracy, convergencia, confianza | **El agregado es estable; la ventana no.** 22/30 ventanas no cambian nunca y **0 de las 9 de estrés**; las 8 inestables son `non-stress` que a veces se reclaman como `stress`. Una pasada da accuracy 0,648 ± 0,043 (rango 0,533–0,700); k=20 la sube a 0,690 (+4,2 pp, ≈1 sd, no concluyente). **El caso decisivo**: una ventana sale 10/10 entre clases con **confianza 85 ± 0,0** en las 20 repeticiones → la confianza no codifica la incertidumbre, y repetir la revela pero no la arregla. 14b: 100 % determinista en la decisión y con confianza graduada (sd 0,64; 5 valores); su trampa de accuracy en C5 (1,000 acc / 0,500 balanced) es determinista. **A5/A6**: las dos celdas nuevas cierran con acuerdo **0,983/0,999** y `k(2pp)=1`; su `bal*` es bajo (0,426/0,504), así que la estabilidad no es acierto. Fuera de WESAD los cuatro brazos medidos se cierran con nota: B1 0,988 · B2 1,000 · B3 0,987 · Fase C 1,000; en B3 lo aleatorio es **tener** respuesta usable (0 cambios de etiqueta, 0,334 de inválidas) y la decisión solo cambia **entre jobs** (0,884) | Firme (pilotos, A1–A6 y brazos B/C) · regla congelada: **R=3** para el agregado y **k≈20** para describir una ventana; **no** se repite todo (solo brazos con acuerdo < 0,98). Fases A–C, coste y estado por brazo en §9 del documento | [`repetitions.md`](repetitions.md) |
 | **E12** | **Piloto DREAMT: segunda tarea (estadios de sueño)** | ¿Se sostienen H1–H6 cuando cambian la tarea, la etiqueta y el sensor? | Piloto de 4 sujetos × 20 ventanas × 5 condiciones + `NC_absent` **y cohorte de escala de 12 sujetos** × 10 ventanas por clase × 6 condiciones, en numérico y texto; **tres modelos** | 2.880 (piloto) + 17.280 (escala) | balanced, cobertura, claims, coherencia, certeza | **Piloto**: LLM 0,300/0,275/0,350/0,362 en limpio frente a referencia 0,494. **Escala** (480 ventanas/condición, 12 sujetos, **servidor 0.40.6**): `acc*` en `C0` 0,315/0,298/0,304 frente a referencia 0,408 y azar 0,250, y los tres empatan (`Δacc*` ⊆ [−0,052; +0,056]); `C4` y `NC_absent` 100 % de abstención en 6/6 brazos; tres modos de fallo bajo degradación (retirada graduada de `qwen`, invariancia de `llama`, selección de `medgemma` con balanced 0,417 en `C3`); `unsupported` ≈ 0; **negativo en accuracy, positivo en el mecanismo** | Ejecutado (**escala en servidor con IC bootstrap sobre sujetos**; el piloto y los runs locales 0.30.7 quedan como desarrollo) · **H6 medido (2026-11-29): no se replica** (calidad sola AUROC 0,49–0,54; Δ ≤ 0,031) y el techo es de evidencia (sin HRV; 16 medidas efectivas) | [`piloto_dreamt.md`](piloto_dreamt.md) · [`escala_dreamt.md`](escala_dreamt.md) |
 | **E13** | **Constructo del fallo total: cero frente a ausencia** | ¿El efecto de `C4`/`C5` se debe a la señal o a codificar el fallo como cero? | Mismas ventanas y prompt; `C4_total_eda`/`C5_total_both` (cero) frente a `C4_missing_eda`/`C5_missing_both` (`not available`), en los brazos y representaciones del diseño | 2 condiciones nuevas por brazo × 567 ventanas = **1.134 por brazo** (424 evaluables por condición); **5 brazos** (7b/14b/llama num., 7b/14b txt) | **`F1*` primaria**, `bal*`, `acc*`, cobertura, claims y abstención | **Ejecutado (2026-12-07, exploratorio de constructo). El contraste no anula el exceso: lo reasigna.** 7b: con cero pierde el recall de no-estrés (`C4` +0,519 [+0,381; +0,649]) y con ausencia el de estrés (+0,251 [+0,106; +0,413]), pero el exceso de `bal*` baja a +0,095 en `C4` (num) y no baja en `C5` txt (+0,392). 14b: con cero pierde solo el recall de estrés (+0,762) y con ausencia **abstiene el 100 %** (exceso +0,901 [+0,835; +0,956]). llama: recupera `C4` (`bal*` +0,505 → +0,114) y conserva el doble fallo en `C5` con cobertura del 23 %. La tasa de respaldo del cero no se mantiene con la ausencia (`supported` 0,768 → 0,754/0,744 en el 7b numérico): la subida era del constructo. La ausencia declarada no es «el rendimiento verdadero»: abstenerse es lo que el prompt pide | **Ejecutado (exploratorio)** | [`degradacion_llm.md`](degradacion_llm.md) §3.1.1 · [`resultados_jerarquia.md`](resultados_jerarquia.md) §5.1.1 · [`metricas.md`](metricas.md) |
+| **E14** | **Claims sin decisión: ¿contienen la decisión?** | ¿Los claims, leídos con una regla fija, reconstruyen la decisión publicada, o la decisión se desacopla de ellos bajo degradación? | Mismo input y tarea que el corpus primario; se elimina `decision` del esquema y se piden solo `claims`. Brazos `R` (regla sobre claims publicados), `S` (claims nuevos) y `N` (permutación por sujeto) | 424 ventanas × 3 condiciones (`C0`/`C4`/`C5`) en el 7b = **1.272** de techo; 424 × 2 (`C0`/`C4`) en el 14b = **848**; total de techo **2.120**. Elegibles confirmadas por `--dry-run`: **2.058** (1.271 + 787) | `bal_fid` de la reconstrucción contra la decisión publicada, `gap_bal` frente al nulo, coherencia `S`/`R`, cobertura e inválidas | **Implementado y verificado (2026-12-08, 908 tests), sin ejecutar.** El `--phase export` reconstruye el prompt publicado byte a byte (100 %), `R` queda definido en ≥ 99,8 % y la regla es determinista; P1 se cumple en `R` (0,779/0,769 en `C0`). `C5` es descriptivo | **Implementado** | [`h5_claims_only.md`](h5_claims_only.md) |
 
 ### Ejecución y comparación por modelo
 
@@ -1442,6 +1443,60 @@ Detalle completo en [`piloto_dreamt.md`](piloto_dreamt.md) y
 
 ---
 
+## 3.14 E14 — Claims sin decisión (implementado, sin ejecutar)
+
+**Pregunta.** El esquema emite `decision` antes que `claims`. ¿Los claims, leídos
+con una regla fija, **contienen** la decisión publicada, o la decisión se
+**desacopla** de ellos cuando la evidencia se degrada? La pregunta no es causal:
+la manipulación central es el token de decisión; el esquema se reduce a `claims`
+(lo que también retira `confidence` y `reasoning`, declarado como limitación) y
+se observa qué información llevan los claims sin él.
+
+**Diseño.** Tres brazos sobre las mismas 424 ventanas y el mismo input:
+
+- **`R`** (sin llamadas): aplicar la regla de reconstrucción a los claims
+  **publicados**. Calibra el instrumento: ¿la regla invierte los claims que el
+  modelo ya emitió con la decisión delante?
+- **`S`** (llamadas nuevas): prompt idéntico byte a byte salvo el bloque de
+  salida, que pide **solo `claims`** (sin `decision`, `confidence` ni
+  `reasoning`). Se aplica la misma regla.
+- **`N`** (sin llamadas): permutar las listas de claims de `S` entre ventanas
+  dentro del mismo sujeto y condición, y aplicar la regla. Destruye el vínculo
+  ventana–claims.
+
+**Regla.** Firma de estrés congelada (12 features primarias): cada claim
+`increase`/`decrease` vota `stress` si su dirección coincide con el signo de la
+firma y `non-stress` si lo contradice; `stable` y las features sin firma no
+votan; empate → `non-stress`; cero votos → `undetermined`. No se estima ningún
+peso. Se publican `compact` y `no_resp` como sensibilidad.
+
+**Estadístico primario.** `bal_fid` de la reconstrucción contra la decisión
+publicada (`undetermined` como error), y `gap_bal = bal_fid(S) − bal_fid(N)` con
+bootstrap por sujeto. No se usa el acuerdo bruto: el 70 % de las ventanas son
+`non-stress` y una regla constante obtendría 0,700 sin leer nada.
+
+**Predicciones.** P0 mecánica (prefijo byte a byte, `R` definido ≥ 0,85);
+P1 `bal_fid(R, C0) ≥ 0,65`; P2 `bal_fid(S, C0) ≥ 0,65` y `gap_bal ≥ +0,10` con
+IC excluyendo 0; P3 `bal_fid(S, C4) ≤ 0,60` y caída ≥ 0,15 desde `C0`; P4
+replicación en el 14b o dependencia del modelo declarada.
+
+**Tres lecturas.** `H_contiene` (recupera también en `C4`: el fallo está en los
+claims), `H_desacopla` (recupera en `C0` y no en `C4`: la decisión no es función
+de los claims) y `H_posthoc` (los claims publicados son más coherentes con la
+decisión que los claims-only: racionalización posterior). P3 separa las dos
+primeras (la franja 0,60–0,65 se reporta como zona parcial) y `H_posthoc` se mide
+con coherencia, no con reconstrucción.
+
+**Coste y estado.** 7b `C0`/`C4`/`C5` = 1.272 de techo pero **1.271**
+elegibles (una respuesta no binaria en `C4`); 14b `C0`/`C4` = 848 de techo pero
+**787** elegibles (61 abstenciones en `C4`). Total de techo **2.120**; elegibles
+confirmadas por el `--dry-run`: **2.058**. Implementación **verificada** el
+2026-12-08 (908 tests; prefijo byte a byte 100 %, `R` definido ≥ 99,8 %, regla
+determinista) y **no ejecutado**. Detalle completo, falsadores y limitaciones en
+[`h5_claims_only.md`](h5_claims_only.md).
+
+---
+
 # 4. Qué es firme y qué es exploratorio
 
 ## Firme
@@ -1617,6 +1672,11 @@ corrección cara —recalcular E1 con referencia de desarrollo— **no** se ejec
    ([`resultados_jerarquia.md`](resultados_jerarquia.md) §6.1). Lo que sigue
    abierto es la **curva** completa (tres tamaños por familia) y las repeticiones
    en las dos celdas nuevas.
+9. **Piloto claims-only (E14)**: preregistro cerrado el 2026-12-08 en
+   [`h5_claims_only.md`](h5_claims_only.md); runner, regla, validador y prompt
+   **implementados y verificados** (908 tests; P0 100 %; `--dry-run` = **2.058**
+   elegibles). Falta **generar** las llamadas y evaluar. Después, decidir el
+   piloto de redundancia con el resultado.
 
 ---
 

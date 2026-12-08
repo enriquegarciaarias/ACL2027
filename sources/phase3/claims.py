@@ -30,7 +30,12 @@ from typing import Any, Iterable, Mapping, Sequence
 
 import numpy as np
 
-from sources.phase3.signatures import NON_STRESS, STRESS, sign_of
+from sources.phase3.signatures import (
+    NON_STRESS,
+    PRIMARY_FEATURES,
+    STRESS,
+    sign_of,
+)
 
 #: Alias de métricas que usa la representación textual (etiquetas legibles)
 #: y variantes que produce el modelo. Se normalizan al nombre canónico.
@@ -544,6 +549,85 @@ class ClaimCoherence:
 def coherence_side(decision: str | None) -> str | None:
     """Lado binario de una decisión (``None`` para ``abstain`` o desconocida)."""
     return DECISION_SIDES.get(str(decision or "").strip().lower())
+
+
+@dataclass(frozen=True)
+class Reconstruction:
+    """Clase implicada por un conjunto de claims (piloto E14).
+
+    ``side`` es ``stress``/``non-stress`` o ``None`` cuando ningún claim
+    direccional tiene firma (``status == "undetermined"``). ``n_votes`` es el
+    número de claims que votaron; un empate con al menos un voto se resuelve
+    como ``non-stress`` (§3 del preregistro).
+    """
+
+    side: str | None
+    n_stress: int
+    n_nonstress: int
+    n_votes: int
+    status: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "side": self.side,
+            "n_stress": self.n_stress,
+            "n_nonstress": self.n_nonstress,
+            "n_votes": self.n_votes,
+            "status": self.status,
+        }
+
+
+def reconstruct_decision(
+    claims: Sequence[Mapping[str, Any]],
+    *,
+    features: Iterable[str] | None = PRIMARY_FEATURES,
+    extra_aliases: Mapping[str, str] | None = None,
+) -> Reconstruction:
+    """Reconstruye la clase binaria a partir de los claims (E14, regla fija).
+
+    Reutiliza la misma alineación que :func:`claim_coherence`, pero al revés:
+    cada claim direccional vota por la clase con la que es coherente según la
+    firma congelada. No se estima ningún peso ni se usa la magnitud.
+
+    - ``increase``/``decrease`` sobre una feature con firma votan ``stress`` si
+      ``signo(feature) × dirección > 0`` y ``non-stress`` si es ``< 0``.
+    - ``stable`` es neutro; una feature sin firma o fuera de ``features`` no
+      vota.
+    - Con cero votos la clase queda ``undetermined``; un empate con al menos un
+      voto se resuelve como ``non-stress`` (preregistro §3).
+
+    Args:
+        claims: lista de claims con ``metric`` y ``direction``.
+        features: conjunto de firma; por defecto el primario (12 features).
+        extra_aliases: alias de métricas de otros vocabularios.
+
+    Returns:
+        :class:`Reconstruction` con el lado, los votos y el estado.
+    """
+    n_stress = n_nonstress = 0
+    for claim in claims or []:
+        metric = normalize_metric(str(claim.get("metric", "")).strip(), extra_aliases)
+        if not metric:
+            continue
+        declared = _DIRECTION_SIGN.get(
+            str(claim.get("direction", "")).strip().lower()
+        )
+        if not declared:
+            continue
+        sign = sign_of(metric, features)
+        if sign == 0:
+            continue
+        alignment = sign * declared
+        if alignment > 0:
+            n_stress += 1
+        elif alignment < 0:
+            n_nonstress += 1
+
+    n_votes = n_stress + n_nonstress
+    if n_votes == 0:
+        return Reconstruction(None, 0, 0, 0, "undetermined")
+    side = STRESS if n_stress > n_nonstress else NON_STRESS
+    return Reconstruction(side, n_stress, n_nonstress, n_votes, side)
 
 
 def claim_coherence(

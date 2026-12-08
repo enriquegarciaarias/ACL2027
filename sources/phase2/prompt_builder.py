@@ -1002,6 +1002,77 @@ def build_numeric_prompt(
     return prompt
 
 
+#: Línea donde empieza el bloque de salida de los prompts publicados. El
+#: piloto de claims-only (E14) sustituye **solo** lo que sigue a esta línea:
+#: el prefijo (tarea, few-shot, features y ventana) queda byte a byte.
+RESPONSE_MARKER = "Respond ONLY with a JSON object containing exactly these keys:"
+
+
+def response_prefix(prompt: str) -> str:
+    """Prefijo del prompt hasta el bloque de salida (para la verificación P0).
+
+    Devuelve el prompt completo si no contiene el marcador; así la comparación
+    de prefijos falla de forma explícita en lugar de comparar cadenas vacías.
+    """
+    index = prompt.find(RESPONSE_MARKER)
+    return prompt if index < 0 else prompt[:index]
+
+
+def build_claims_only_prompt(
+    published_prompt: str,
+    *,
+    nonstress_classes: tuple[str, ...] | None = None,
+) -> str:
+    """Prompt del piloto claims-only (E14): mismo input y tarea, sin decisión.
+
+    Toma un prompt publicado ya construido y reemplaza **solo el bloque final**
+    de esquema y reglas. El prefijo se conserva exactamente, así que la única
+    diferencia es que se piden únicamente ``claims``. La tarea sigue siendo la
+    binaria: el modelo lee la ventana y describe la evidencia, pero no emite la
+    clase.
+
+    Args:
+        published_prompt: prompt del corpus primario, ya renderizado.
+        nonstress_classes: clases que forman ``non-stress``; por defecto
+            ``baseline`` + ``amusement`` (variante ``schmidt``).
+
+    Returns:
+        Prompt con el mismo prefijo y un bloque de salida de solo ``claims``.
+
+    Raises:
+        ValueError: si ``published_prompt`` no contiene el marcador de salida.
+    """
+    index = published_prompt.find(RESPONSE_MARKER)
+    if index < 0:
+        raise ValueError(
+            "El prompt publicado no contiene el bloque de salida esperado "
+            f"({RESPONSE_MARKER!r}); no se puede construir el prompt claims-only."
+        )
+    classes = (
+        tuple(nonstress_classes)
+        if nonstress_classes is not None
+        else _DEFAULT_NONSTRESS_CLASSES
+    )
+    lines: list[str] = [
+        RESPONSE_MARKER,
+        "",
+        "{",
+        '  "claims": [',
+        '    {"metric": "<feature name>", "channel": "<modality>", "direction": "increase|decrease|stable", "magnitude": "low|medium|high"}',
+        "  ]",
+        "}",
+        "",
+        "Rules:",
+        "- Use only the features provided above. Do not invent data.",
+        "- Do not output a decision; report only the feature-level claims that describe the evidence.",
+        "- If no feature deviates clearly from the reference, return an empty claims list.",
+        "- Each claim must reference a real feature from the input.",
+        *render_rules(classes),
+        "- Respond with valid JSON only. No markdown, no extra text.",
+    ]
+    return published_prompt[:index] + "\n".join(lines)
+
+
 def build_text_prompt(
     text_representation: str,
     window_id_opaque: str,

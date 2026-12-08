@@ -38,6 +38,7 @@ EXPERIMENTS: tuple[str, ...] = (
     "kemocon",
     "dreamt",
     "sufficiency",
+    "claims_only",
 )
 DEFAULT_EXPERIMENT = "controls"
 
@@ -238,6 +239,23 @@ def build_generate_argv(
             argv.append("--allow-dev")
         if getattr(args, "allow_engine_change", False):
             argv.append("--allow-engine-change")
+    elif experiment == "claims_only":
+        # Piloto de claims sin decisión (docs/h5_claims_only.md §7): mismo
+        # patrón de fases que la suficiencia. El brazo se infiere del modelo.
+        argv.insert(0, "generate")
+        argv.insert(0, "--phase")
+        _append_flag(argv, "--conditions", getattr(args, "conditions", None))
+        _append_flag(argv, "--subjects", getattr(args, "subjects", None))
+        _append_flag(argv, "--temperature", getattr(args, "temperature", None))
+        _append_flag(argv, "--max-windows", getattr(args, "max_windows", None))
+        if getattr(args, "think", False):
+            argv.append("--think")
+        if getattr(args, "allowDev", False):
+            argv.append("--allow-dev")
+        if getattr(args, "allow_engine_change", False):
+            argv.append("--allow-engine-change")
+        if getattr(args, "allow_p0_failure", False):
+            argv.append("--allow-p0-failure")
     return argv
 
 
@@ -249,6 +267,7 @@ def _script_for_generate(experiment: str) -> str | None:
         "kemocon": "run_p3_kemocon",
         "dreamt": "run_p4_dreamt",
         "sufficiency": "run_h5_sufficiency",
+        "claims_only": "run_h5_claims_only",
     }.get(experiment)
 
 
@@ -417,6 +436,25 @@ def build_evaluate_argv(experiment: str, args: Any) -> list[str]:
         _append_flag(argv, "--subjects", getattr(args, "subjects", None))
         _append_flag(argv, "--temperature", getattr(args, "temperature", None))
         _append_flag(argv, "--output-dir", output)
+    elif experiment == "claims_only":
+        if int(getattr(args, "repetitions", None) or 1) > 1:
+            raise SystemExit(
+                "[EVALUATE] El piloto claims-only no admite --repetitions: es "
+                "de una pasada por ventana (docs/h5_claims_only.md §7)."
+            )
+        argv.extend(["--phase", "evaluate"])
+        _append_flag(
+            argv,
+            "--model",
+            getattr(args, "model", None)
+            or ((processControl.defaults or {}).get("llm", {}) or {}).get(
+                "primary_model"
+            ),
+        )
+        _append_flag(argv, "--conditions", getattr(args, "conditions", None))
+        _append_flag(argv, "--subjects", getattr(args, "subjects", None))
+        _append_flag(argv, "--temperature", getattr(args, "temperature", None))
+        _append_flag(argv, "--output-dir", output)
     return argv
 
 
@@ -429,6 +467,7 @@ def _script_for_evaluate(experiment: str) -> str:
         "kemocon": "run_p3_kemocon",
         "dreamt": "run_p4_dreamt",
         "sufficiency": "run_h5_sufficiency",
+        "claims_only": "run_h5_claims_only",
     }[experiment]
 
 
@@ -656,6 +695,41 @@ def _estimate_calls(experiment: str, subjects: Sequence[str], args: Any) -> int 
         if max_records:
             return min(n_records, int(max_records)) * n_reps
         return int(round(n_records * 0.7)) * n_reps  # split test por defecto
+    if experiment == "claims_only":
+        # Una llamada por ventana elegible y condición. El denominador no son
+        # todas las ventanas de INGEST: se excluyen las de `meditation` y las
+        # que no tienen decisión publicada binaria (abstención o inválida), que
+        # son exactamente las ventanas que el piloto puede comparar.
+        try:
+            module = _load_script("run_h5_claims_only")
+            model = str(
+                getattr(args, "model", None)
+                or ((processControl.defaults or {}).get("llm", {}) or {}).get(
+                    "primary_model"
+                )
+                or ""
+            )
+            _, resolved_model, resolved_conditions = module.resolve_arm(
+                None, model, getattr(args, "conditions", None)
+            )
+            published = module.load_published(
+                resolved_model,
+                resolved_conditions,
+                subjects,
+                module.load_labels(),
+            )
+            counts = {
+                condition: sum(
+                    1
+                    for record in published
+                    if record.get("condition_id") == condition
+                    and module._eligible(record)
+                )
+                for condition in resolved_conditions
+            }
+            return sum(module.estimate_calls(count, 1) for count in counts.values())
+        except Exception:  # noqa: BLE001 - plan best-effort
+            return total_windows * (n_conditions or 3)
     return None
 
 
@@ -723,7 +797,13 @@ def _paths_info(experiment: str, args: Any) -> dict[str, Any]:
             "(cp config_example.json config.json)"
         )
 
-    if experiment in ("controls", "degradation", "centering", "sufficiency"):
+    if experiment in (
+        "controls",
+        "degradation",
+        "centering",
+        "sufficiency",
+        "claims_only",
+    ):
         dataset = str(getattr(args, "subject", None) or "default")
         dataset_dir = Path(env.get("input") or "", dataset)
         info["dataset_dir"] = str(dataset_dir)
@@ -789,6 +869,19 @@ def _plan(phase: str) -> dict[str, Any]:
             getattr(args, "windows_per_class", None) or 5
         )
         plan["phase"] = getattr(args, "phase", None) or phase
+    if experiment == "claims_only":
+        # El runner fija el brazo por modelo y la temperatura de la evidencia
+        # en ``exclude`` (el corpus primario). El plan debe mostrarlo resuelto:
+        # ``conditions: null`` y ``temperature: include`` harían creer que se
+        # van a medir otras condiciones o con temperatura.
+        plan["temperature"] = getattr(args, "temperature", None) or "exclude"
+        if not getattr(args, "conditions", None):
+            try:
+                module = _load_script("run_h5_claims_only")
+                _, _, resolved_conditions = module.resolve_arm(None, model, None)
+                plan["conditions"] = list(resolved_conditions)
+            except Exception:  # noqa: BLE001 - plan best-effort
+                pass
     if phase == "generate":
         plan["think"] = bool(getattr(args, "think", False))
         plan["estimated_llm_calls"] = _estimate_calls(

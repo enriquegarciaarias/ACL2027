@@ -491,6 +491,28 @@ def _coerce_str(value: Any) -> str | None:
     return str(value).strip()
 
 
+def _parse_json_object(raw_output: str) -> tuple[dict | None, str | None]:
+    """Extrae el objeto JSON de una salida cruda (directo o embebido).
+
+    Devuelve ``(data, error)``: ``data`` es ``None`` cuando no se pudo parsear
+    y ``error`` describe el motivo. La raíz debe ser un objeto; un array o un
+    escalar no se aceptan.
+    """
+    try:
+        parsed = json.loads(raw_output)
+    except (json.JSONDecodeError, ValueError) as exc:
+        extracted = _extract_json_from_text(raw_output)
+        if extracted is None:
+            return None, f"JSON mal formado: {exc}"
+        try:
+            parsed = json.loads(extracted)
+        except (json.JSONDecodeError, ValueError) as exc2:
+            return None, f"JSON embebido inválido: {exc2}"
+    if not isinstance(parsed, dict):
+        return None, "La raíz del JSON no es un objeto"
+    return parsed, None
+
+
 def validate_llm_output(
     raw_output: str,
     decision_mode: str = DECISION_MODE_AFFECTIVE,
@@ -523,29 +545,7 @@ def validate_llm_output(
         )
     allowed_decisions = DECISION_MODES[decision_mode]
     # 1. Intentar parsear el texto directamente; si falla, extraer JSON.
-    data: dict | None = None
-    parse_error: str | None = None
-
-    try:
-        parsed = json.loads(raw_output)
-        if isinstance(parsed, dict):
-            data = parsed
-        else:
-            parse_error = "La raíz del JSON no es un objeto"
-    except (json.JSONDecodeError, ValueError) as exc:
-        parse_error = f"JSON mal formado: {exc}"
-        # Intentar extraer JSON embebido en texto.
-        extracted = _extract_json_from_text(raw_output)
-        if extracted is not None:
-            try:
-                parsed2 = json.loads(extracted)
-                if isinstance(parsed2, dict):
-                    data = parsed2
-                    parse_error = None
-                else:
-                    parse_error = "El JSON embebido no es un objeto"
-            except (json.JSONDecodeError, ValueError) as exc2:
-                parse_error = f"JSON embebido inválido: {exc2}"
+    data, parse_error = _parse_json_object(raw_output)
 
     if data is None:
         return LlmResponse(
@@ -678,6 +678,91 @@ def make_timeout_response(raw_output: str = "") -> LlmResponse:
         raw_output=raw_output,
         status="timeout",
         error_message="Tiempo de espera agotado",
+    )
+
+
+@dataclass
+class ClaimsOnlyResponse:
+    """Respuesta validada del piloto de claims sin decisión (E14).
+
+    Solo exige ``claims``. ``extra_keys`` registra las claves que el modelo
+    emitió de más (``decision``, ``confidence``, ``reasoning``): no invalidan la
+    respuesta, pero se publican para medir si la manipulación se debilitó.
+    """
+
+    claims: list[Claim]
+    raw_output: str
+    status: str  # "valid_response" | "invalid_output" | "timeout"
+    extra_keys: list[str] = field(default_factory=list)
+    error_message: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "claims": [claim.to_dict() for claim in self.claims],
+            "status": self.status,
+            "extra_keys": list(self.extra_keys),
+            "error_message": self.error_message,
+        }
+
+
+def validate_claims_only_output(
+    raw_output: str,
+    allowed_channels: Iterable[str] | None = None,
+) -> ClaimsOnlyResponse:
+    """Valida una salida del piloto claims-only (E14).
+
+    Requiere únicamente ``claims`` (array de objetos con el mismo contrato que
+    el corpus primario). Una lista vacía es **válida**: es lo que el prompt pide
+    cuando no hay desviación clara. Las claves extra no invalidan la respuesta,
+    porque el objetivo es observar si el modelo emite una decisión aunque no se
+    le pida; se registran en ``extra_keys``.
+
+    Nunca lanza excepción: los errores de formato se devuelven en ``status``.
+    """
+    data, parse_error = _parse_json_object(raw_output)
+    if data is None:
+        return ClaimsOnlyResponse(
+            claims=[],
+            raw_output=raw_output,
+            status="invalid_output",
+            error_message=parse_error or "No se pudo extraer JSON",
+        )
+    extra_keys = sorted(key for key in data if key != "claims")
+    if "claims" not in data:
+        return ClaimsOnlyResponse(
+            claims=[],
+            raw_output=raw_output,
+            status="invalid_output",
+            extra_keys=extra_keys,
+            error_message="Campos faltantes: ['claims']",
+        )
+    claims_raw = data["claims"]
+    if not isinstance(claims_raw, list):
+        return ClaimsOnlyResponse(
+            claims=[],
+            raw_output=raw_output,
+            status="invalid_output",
+            extra_keys=extra_keys,
+            error_message="claims no es un array",
+        )
+    claims: list[Claim] = []
+    for index, claim_raw in enumerate(claims_raw):
+        claim, error = _validate_claim(claim_raw, index, allowed_channels)
+        if error:
+            return ClaimsOnlyResponse(
+                claims=[],
+                raw_output=raw_output,
+                status="invalid_output",
+                extra_keys=extra_keys,
+                error_message=error,
+            )
+        claims.append(claim)
+    return ClaimsOnlyResponse(
+        claims=claims,
+        raw_output=raw_output,
+        status="valid_response",
+        extra_keys=extra_keys,
+        error_message=None,
     )
 
 

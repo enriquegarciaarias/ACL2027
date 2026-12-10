@@ -1,17 +1,24 @@
 # Verificación de afirmaciones (H5/RQ3) y certeza lingüística (H2b)
 
-**Fecha:** 2026-11-09 · **Actualizado:** 2026-12-08 (preregistro e
-implementación de claims-only en §5.5, sin ejecutar)
+**Fecha:** 2026-11-09 · **Actualizado:** 2026-12-08 (claims-only ejecutado en
+§5.5; resultados en [`h5_claims_only.md`](h5_claims_only.md) §9.2)
 **Módulos:** `sources/phase3/claims.py`, `sources/phase3/certainty.py`
 **Script:** `scripts/analyze_degradation.py`
 **Reporte:** `results/output/WESAD/PHASE2/degradation_report.json`
 
 ---
 
+> **Formulación vigente (2026-12-10).** En el paper `paper/ACL2027`, H5 es la
+> hipótesis de **coherencia entre las afirmaciones verdaderas y la decisión**; la
+> verificación de verdad local que se describe aquí es su componente. Este
+> documento conserva el registro del validador y no duplica el enunciado.
+
 ## 1. Qué se mide
 
-H5 pregunta si las afirmaciones del LLM están respaldadas por la evidencia que
-recibió, y cómo cambia esa proporción con la degradación. H2b pregunta si la
+H5 pregunta si la coherencia entre las afirmaciones verdaderas y la decisión
+depende del modelo y de la representación. La verdad local —si cada afirmación
+se sostiene con la evidencia que el modelo recibió— es su componente y se mide
+con el verificador que se describe aquí. H2b pregunta si la
 certeza del lenguaje (hedges/boosters) sigue a la evidencia o se desacopla.
 
 Ambas medidas son **deterministas y auditables**, y no necesitan etiquetas:
@@ -34,7 +41,7 @@ feature correspondiente **parseada del prompt** (`- nombre: valor unidad`).
 No hay una cuarta categoría: la causa del fallo se conserva en
 `ClaimVerdict.detail` («métrica ausente» / «valor no disponible» / «escala
 absoluta»), pero el estado es uno. Dos estados que significaran lo mismo harían
-ambigua la tasa de respaldo.
+ambigua la tasa de veracidad.
 
 ### 2.2. Intervalos de compatibilidad (z intra-sujeto)
 
@@ -86,8 +93,8 @@ predicen. **No son resultados finales** (n = 20 por condición; el barrido tiene
 
 Dos observaciones relevantes, a confirmar con el corpus completo:
 
-1. **Respaldo y corrección son ejes distintos.** En `C4_total_eda` la accuracy
-   cae a 0, pero el respaldo de claims **sube** (0,844): EDA está en el extremo
+1. **Verdad local y corrección son ejes distintos.** En `C4_total_eda` la accuracy
+   cae a 0, pero la tasa de veracidad **sube** (0,844): EDA está en el extremo
    bajo (z ≈ −3), así que los claims de «EDA disminuida» son literalmente
    ciertos aunque la inferencia del estado sea errónea. H5 debe reportarse
    junto a H1, no en su lugar. (El control de §4.1 muestra que esa subida es del
@@ -100,7 +107,7 @@ Dos observaciones relevantes, a confirmar con el corpus completo:
 ### 4.1. Control de constructo: la subida es del cero, no de la degradación (E13, 2026-12-07)
 
 Las condiciones de E13 declaran el canal `not available` en vez de ponerlo a
-cero. Sobre las mismas ventanas y brazos, la tasa de respaldo cae por debajo del
+cero. Sobre las mismas ventanas y brazos, la tasa de veracidad cae por debajo del
 limpio: 7b numérico 0,768 → 0,754/0,744; 14b numérico 0,876 → 0,822/0,825; 7b
 textual 0,778 → 0,744/0,655; 14b textual 0,784 → 0,768/0,766 (`C4`/`C5`).
 `llama` sube a 0,741/0,978, pero el segundo sobre 279 afirmaciones y una
@@ -108,12 +115,12 @@ cobertura de 0,23.
 
 La subida de las condiciones de cero, por tanto, la produce el propio cero —un
 valor real, z ≈ −2,4, que el modelo describe correctamente—, no la degradación.
-Lo que se sostiene es que **la verdad no colapsa**: en los cuatro brazos qwen la
-tasa se mantiene en 0,65–0,83 y las no respaldadas siguen en 0. La lectura de H5 cambia de «el
-respaldo sube» a «el respaldo no se hunde, y el suplemento del cero era del
-constructo».
+Lo que se sostiene es que **la veracidad no colapsa**: en los cuatro brazos qwen la
+tasa se mantiene en 0,65–0,83 y las no respaldadas siguen en 0. La lectura de H5 cambia de «la
+tasa de veracidad sube» a «la tasa de veracidad no se hunde, y el
+suplemento del cero era del constructo».
 
-## 5. Relevancia y coherencia con la decisión (eje ausente, registrado 2026-11-19)
+## 5. Coherencia con la decisión (eje ausente, registrado 2026-11-19)
 
 ### 5.1. La objeción
 
@@ -168,7 +175,7 @@ Con EDA destruida, el modelo decide `stress` y en dos de cada tres
 afirmaciones cita, **correctamente**, evidencia que apunta a lo contrario
 («EDA muy disminuida», z ≈ −3). No alucina: narra bien y concluye mal. Es la
 forma más nítida encontrada hasta ahora del hallazgo central de H5 («claims
-localmente ciertos, inferencia global falsa»).
+localmente verdaderos, inferencia global falsa»).
 
 ### 5.5. Por qué el eje falta y cómo se cerraría
 
@@ -177,13 +184,13 @@ decisión** y no a la percepción (si el modelo viera la señal cruda, un claim
 falso sería ambiguo: ¿no lo vio, lo leyó mal o decidió mal?). El precio es que
 H5 mide una **cota inferior**: el claim es necesario para auditar la
 justificación, pero no suficiente. El verificador actual (`claims.py`)
-comprueba **verdad de la premisa** —la afirmación factual, no una premisa causal
+comprueba la **veracidad de la premisa** —la afirmación factual, no una premisa causal
 de la decisión: el esquema emite la decisión antes que los claims—, no:
 
 | Eje | Pregunta | Estado |
 |---|---|---|
-| Verdad | ¿el claim coincide con el valor mostrado? | **implementado** (`supported`/`contradicted`) |
-| Relevancia | ¿la evidencia citada favorece la clase predicha? | **implementado** (`claim_coherence`; preregistro en [`h5_relevancia.md`](h5_relevancia.md)) |
+| Veracidad | ¿el claim coincide con el valor mostrado? | **implementado** (`supported`/`contradicted`) |
+| Coherencia | ¿la evidencia citada favorece la clase predicha? | **implementado** (`claim_coherence`; preregistro en [`h5_relevancia.md`](h5_relevancia.md)) |
 | Suficiencia | ¿bastan esos claims para sostener la decisión? | **medido** (2026-12-06; [`h5_suficiencia.md`](h5_suficiencia.md) §12) |
 | Selección | ¿cita lo que apoya y omite lo que contradice? | **implementado, exploratorio** (`selection.py`; [`h5_relevancia.md`](h5_relevancia.md) §10.1) |
 
@@ -196,11 +203,17 @@ de reconstrucción reutiliza la firma congelada y distingue tres lecturas —los
 claims **contienen** la decisión, la decisión se **desacopla** de ellos bajo
 degradación, o los claims publicados son una **racionalización posterior**—.
 Está **implementada** (908 tests; prefijo byte a byte y `R` definido verificados
-en el `--phase export`) y **sin ejecutar**; no cambia el veredicto de H5.
+en el `--phase export`) y **ejecutada** el 2026-12-08 con 2.058 llamadas. La
+lectura es `H_desacopla`: `S(C0)` 0,737/0,811 y `S(C4)` 0,579/0,490, con
+`H_contiene` y `H_posthoc` no sostenidas. El 7b pasa P3 por margen estrecho y el
+14b es concluyente; la reconstrucción sin decisión no mejora la corrección
+(`S_vs_truth` en `C4` 0,553/0,488 frente a 0,639/0,522 de lo publicado). Es una
+lectura posterior al enunciado de H5 y no cambia su veredicto («apoyo parcial»).
+Detalle en [`h5_claims_only.md`](h5_claims_only.md) §9.2.
 
-El 2026-12-08 se añadió un desglose **exploratorio** de la relevancia por
+El 2026-12-08 se añadió un desglose **exploratorio** de la coherencia por
 corrección de la decisión (`by_correctness`): separa las respuestas acertadas de
-las erróneas y repite coherencia y verdades en contra. Resultados en
+las erróneas y repite tasa de coherencia y afirmaciones verdaderas contrarias a la decisión. Resultados en
 [`h5_relevancia.md`](h5_relevancia.md) §12.5 y
 [`resultados_jerarquia.md`](resultados_jerarquia.md) §5.9.4. La lectura corta: la
 disociación aparece también en decisiones correctas, pero se concentra en
@@ -229,10 +242,11 @@ como registro de la decisión:
 
 ### 5.6. Estado y advertencias
 
-- **Implementado el 2026-11-21**: el eje de relevancia es código con tests
+- **Implementado el 2026-11-21**: el eje de coherencia es código con tests
   (`tests/test_signatures.py`, `tests/test_claims.py`) y bloque propio en el
   informe (`coherence`, `signature_check`). Los resultados del **diseño
-  primario** siguen pendientes de ejecutar en el servidor; lo de §5.7 es un
+  primario** están en [`h5_relevancia.md`](h5_relevancia.md) §12.5 y
+  [`resultados_jerarquia.md`](resultados_jerarquia.md) §5.9.4; lo de §5.7 es un
   pre-chequeo sobre el corpus histórico y tiene estatus **exploratorio**.
 - El corpus usado en §5.2–§5.4 y §5.7 es el **histórico de 4 clases**
   (`degradation/`), no el diseño primario
@@ -240,7 +254,7 @@ como registro de la decisión:
   resultado del experimento primario.
 - Pequeña discrepancia de auditoría: `degradation_report.json` declara 1.862
   claims en `C0` y el recálculo da 1.853 (Δ 9; −8/−8/0/−8/−6 en las cinco
-  condiciones, todas < 0,5 %). La tasa de respaldo coincide a tres decimales
+  condiciones, todas < 0,5 %). La tasa de veracidad coincide a tres decimales
   (0,7814 vs 0,7809), así que las conclusiones no cambian, pero el informe no
   es reproducible byte a byte desde el corpus actual.
 
@@ -268,9 +282,9 @@ bootstrap agrupado por sujeto):
 | `C4_total_eda` | 1.133 | 0,315 [0,285; 0,354] | 0,737 | 33,2 % |
 | `C5_total_both` | 1.191 | 0,299 [0,267; 0,332] | 0,825 | 38,8 % |
 
-- En limpio la coherencia no es perfecta (0,68): una de cada tres afirmaciones
+- En limpio la tasa de coherencia no es perfecta (0,68): una de cada tres afirmaciones
   verdaderas no apoya la conclusión.
-- Al destruir EDA la coherencia del lado `stress` cae a ≈0,31 y `a_favor` sube
+- Al destruir EDA la tasa de coherencia del lado `stress` cae a ≈0,31 y `a_favor` sube
   a 0,74–0,83: el modelo decide `stress` y cita, correctamente, evidencia que
   apunta a lo contrario.
 - El lado `non-stress` en `C4`/`C5` tiene < 30 claims decididos (celdas
@@ -292,7 +306,7 @@ lo que había que comprobar.
 - Las listas de hedges/boosters son cerradas y requieren validación con
   anotación humana (previsto en H2b).
 - `supported` no implica que la decisión sea correcta; son métricas separadas.
-- La verificación mide **verdad**, no **relevancia ni suficiencia**: un claim
+- La verificación mide **veracidad**, no **coherencia ni suficiencia**: un claim
   verdadero e irrelevante (o contrario a la conclusión) cuenta como
   `supported`. El eje que falta está especificado en §5.
 

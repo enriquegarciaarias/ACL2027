@@ -127,7 +127,7 @@ Se excluyen las siguientes señales:
 
 1. **Canales separables para degradación controlada (H1).** EDA y respiración del pecho pueden anularse o degradarse independientemente sin destruir todo el registro, lo que permite medir el coste de cada modalidad por separado.
 2. **EDA y ECG son las más informativas para el estrés.** La referencia features-only con las mismas 23 features separa stress vs baseline con balanced ≈ 0,87–0,92, de modo que cualquier error en la respuesta del LLM se debe a su interpretación de la evidencia y no a la falta de señal en los datos de entrada.
-3. **Etiquetas de protocolo conocidas.** Cada ventana tiene *ground truth* (baseline / stress / amusement / meditation), lo que permite evaluar corrección, abstención y respaldo de claims sin depender de anotación subjetiva continua.
+3. **Etiquetas de protocolo conocidas.** Cada ventana tiene *ground truth* (baseline / stress / amusement / meditation), lo que permite evaluar corrección, abstención y afirmaciones verdaderas sin depender de anotación subjetiva continua.
 4. **Tamaño manejable y reproducible.** 15 sujetos y 705 ventanas permiten ejecutar la matriz completa de experimentos en horas, y reconstruir el corpus en minutos mediante fingerprints de contenido.
 
 
@@ -542,7 +542,7 @@ Hipótesis:
 - **H2b** certeza lingüística (hedges/boosters)
 - **H3** representación
 - **H4** adecuación de la abstención
-- **H5** respaldo de las afirmaciones
+- **H5** veracidad y coherencia de las afirmaciones
 - **H6** indicador externo de calidad (secundario).
 
 | Paper | Dataset(s) | Compite en | Nivel | Qué hace | Coincidencias con esta tesis |
@@ -568,7 +568,7 @@ Hipótesis:
   estabilidad), **`manual_2`/`arxiv_288`** (evidencia fisiológica y
   sobreconfianza) y **`manual_1`** (evaluación sobre datos de wearables).
 - **Ninguno combina las cinco dimensiones** (corrección, confianza declarada,
-  certeza lingüística, respaldo de claims y abstención) dentro del mismo
+  certeza lingüística, afirmaciones verdaderas y abstención) dentro del mismo
   experimento, ni distingue **degradación física** de **pérdida real de
   información** y de **resolubilidad**.
 - **Ningún competidor usa WESAD bajo degradación**: de los 117 papers del
@@ -919,7 +919,7 @@ doi:10.1109/TAFFC.2024.3455371. PDF local:
 #### 7.4.5 Qué aporta DREAMT al proyecto: evidencia medida y límites (2026-12-06)
 
 DREAMT no es un segundo WESAD ni busca replicar sus cifras: es la **segunda
-tarea** que comprueba si el mecanismo —abstención, respaldo, coste de la
+tarea** que comprueba si el mecanismo —abstención, afirmaciones verdaderas, coste de la
 degradación— es una propiedad de WESAD o de la tarea. El criterio de suficiencia
 es, por tanto, **de mecanismo y de dirección**, no de precisión por celda. Las
 cifras citables son las del §7 de [`escala_dreamt.md`](escala_dreamt.md)
@@ -933,7 +933,7 @@ cifras citables son las del §7 de [`escala_dreamt.md`](escala_dreamt.md)
 | **H1** (coste) | Ningún brazo alcanza la referencia ni en limpio: `acc*` **0,298–0,315** frente a **0,408** (LOSO, 4.065 ventanas). Tres perfiles: cobertura (qwen), invariancia (llama) y corrección retenida (medgemma) | Muestra que el coste **no es común** y que el punto de partida ya está por debajo: el brazo **no apoya ni refuta H1** | Sin referencia supervisada **por condición**: mide nivel base, no exceso |
 | **H2a/H2b** (confianza y certeza) | Confianza degenerada en `C0`: `medgemma` responde 95 en 478 ventanas (AUROC **0,500**); `llama` responde 80 en 469 (AUROC **0,524**, sobreconfianza **+0,51**). El índice de certeza de las decididas se queda en torno a cero y apenas se mueve con la condición | Confirma que la confianza importa poco donde no hay resolución; DREAMT **no añade resolución nueva** | Ya documentado en el piloto; no se usa para sostener H2 |
 | **H3** (representación) | Medida en la escala (diferencia numérico − texto por condición, con IC bootstrap sobre sujetos), pero **no se cita en el capítulo H3** | La conclusión de representación se apoya en WESAD; DREAMT no la refuerza | Un solo modelo con diferencia grande; no hay réplica por sujeto de cada celda |
-| **H5** (respaldo) | `medgemma` numérico sube de **0,694** (`C0`) a **0,760** (`C3`) mientras su `acc*` cae de **0,304** a **0,067**; la coherencia de `llama` se mantiene en 0,93–0,97 en todas las condiciones | Replica la **desvinculación** claims↔corrección: los claims son locales y no siguen a la decisión | Sin contraprueba `cited` vs `random` en DREAMT: el eje de suficiencia es de WESAD |
+| **H5** (veracidad y coherencia) | `medgemma` numérico sube de **0,694** (`C0`) a **0,760** (`C3`) mientras su `acc*` cae de **0,304** a **0,067**; la tasa de coherencia de `llama` se mantiene en 0,93–0,97 en todas las condiciones | Replica la **desvinculación** claims↔corrección: los claims son locales y no siguen a la decisión | Sin contraprueba `cited` vs `random` en DREAMT: el eje de suficiencia es de WESAD |
 | **H6** (calidad) | Indicador propio (cobertura + plausibilidad + coherencia): detecta la manipulación (**0,997** en `C0` vs **0,600** en `NC`) pero no ordena aciertos: AUROC **0,494–0,541**, ΔAUROC **[−0,008; +0,031]**; constante en `C4`/`NC` | **Resultado negativo medido**: H6 **no evaluable** en esta tarea. El techo es de evidencia (HRV = 0; RR = 60000/HR; 16 de 18 features), no del modelo | No generaliza a tareas con varianza de calidad dentro de la condición |
 | **Reproducibilidad** | B1/B2 (qwen `C1`, R=3): abstención **0,885 vs 0,879**, acuerdo modal 0,988, `sd` de accuracy 0,001; texto modal **1,000**, cobertura 0,000. B3 (medgemma `C3`, R=3): acuerdo **0,987**, **0** cambios de etiqueta, 51,6 % de inválidas; entre jobs **0,870–0,884**, veredicto `format_volatile` | Permite citar los agregados **con cobertura** y separa formato de frontera decidir/abstenerse | Solo esas tres celdas tienen R=3; el resto es una pasada; falta el brazo limpio entre jobs (§9.11.4 de [`repetitions.md`](repetitions.md)) |
 | **Modelo** | Tres modelos: `qwen2.5:7b`, `llama3.1:8b` (control cross-familia, común a WESAD) y `medgemma:4b` (19,9 % de inválidas, 10,7 % irrecuperables) | El control de familia muestra que el mecanismo no es WESAD-específico | No es el factorial 2×2 de qwen; no están `qwen3:8b` ni `qwen2.5:14b` |
@@ -1078,8 +1078,8 @@ Anthology** (todos con similitud **M**: métodos de incertidumbre, calibración,
 abstención o fiabilidad en texto, transferibles a esta tesis). A ellos se suman
 **3 papers ACL con similitud B**. En total, 17 papers ACL en la franja alta de
 relevancia; **ninguno usa WESAD**. La tabla los ordena por relevancia conceptual
-para la tesis (degradación de la entrada, confianza/certeza, respaldo de
-afirmaciones, abstención y representación).
+para la tesis (degradación de la entrada, confianza/certeza, afirmaciones
+verdaderas, abstención y representación).
 
 | # | Paper | Título | Dataset(s) | Sim. | Relevancia (hipótesis) |
 |---|-------|--------|------------|:----:|------------------------|

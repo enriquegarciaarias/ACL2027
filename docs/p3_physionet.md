@@ -172,7 +172,7 @@ no recibió).
 
 | Categoría | n | Tasa |
 |---|---:|---:|
-| Respaldados | 905 | **0,524** |
+| Ciertas | 905 | **0,524** |
 | Contradichos | 822 | **0,476** |
 | No respaldados | 0 | 0,000 |
 | Indeterminados | 0 | 0,000 |
@@ -190,7 +190,7 @@ Desglose de los 822 contradichos (un claim solo cae en una categoría):
 
 Por clase verdadera:
 
-| Clase | n claims | Respaldados | Contradichos | Acierto dirección |
+| Clase | n claims | Ciertas | Contradichos | Acierto dirección |
 |---|---:|---:|---:|---:|
 | `normal` | 424 | 0,533 | 0,467 | 0,712 |
 | `af` | 411 | 0,518 | 0,482 | 0,591 |
@@ -213,8 +213,8 @@ Dos ejemplos reales (mismo registro, `A00591`, predicho `normal`):
 - claim `ecg_rmssd_ms: decrease (low)` con **z = −0,03** → contradicho
   (dirección declarada sobre un valor en la referencia).
 
-**El respaldo no predice la corrección**: la tasa de claims respaldados es 0,541
-en las decisiones acertadas y 0,527 en las falladas (AUROC del respaldo para
+**La tasa de veracidad no predice la corrección**: es 0,541 en las
+decisiones acertadas y 0,527 en las falladas (AUROC de la tasa de veracidad para
 predecir el acierto = **0,510**). Es la misma disociación observada en WESAD
 entre «describir bien los números» y «acertar la inferencia», aquí con el 47,6 %
 de claims contradichos: ni siquiera la descripción es fiable.
@@ -305,7 +305,7 @@ desarrollo. La ablación se ha **regenerado con el motor 0.40.6** (`--tag
 dev_nofs_srv` / `dev_fs_srv`, job de 2026-11-29), así que las dos corridas son
 comparables entre sí y con §5.11.
 
-| Ejecución | Motor | Accuracy | Balanced | Decisiones | Inválidas | Claims resp. | Certeza |
+| Ejecución | Motor | Accuracy | Balanced | Decisiones | Inválidas | Claims verd. | Certeza |
 |---|---|---:|---:|---|---:|---:|---:|
 | Sin few-shot (histórica) | 0.30.7 | 0,282 | 0,250 | 39 `normal` | 1 | 0,503 | −1,78 |
 | Con few-shot (histórica) | 0.30.7 | 0,375 | 0,302 | 29 `af`, 11 `normal` | 0 | 0,401 | −0,44 |
@@ -320,10 +320,10 @@ comparables entre sí y con §5.11.
   McNemar exacto **p = 0,481** en los dos motores. El few-shot **cambia el
   colapso de clase** (`normal` → `af`) más que arreglarlo: nunca predice `noisy`
   ni `other-rhythm` en ninguno de los dos casos.
-- **El lenguaje sí depende del motor** (misma decisión, otra prosa): claims
-  respaldados 0,503 → 0,549 y certeza −1,78 → −0,80 en el brazo sin few-shot. La
-  **dirección** del efecto del few-shot se mantiene en los dos motores —baja el
-  respaldo (→ 0,401 / 0,404) y sube la certeza (→ −0,44 / −0,10)—, que es lo que
+- **El lenguaje sí depende del motor** (misma decisión, otra prosa): afirmaciones
+  verdaderas 0,503 → 0,549 y certeza −1,78 → −0,80 en el brazo sin few-shot. La
+  **dirección** del efecto del few-shot se mantiene en los dos motores —baja la
+  tasa de veracidad (→ 0,401 / 0,404) y sube la certeza (→ −0,44 / −0,10)—, que es lo que
   se cita; el **nivel** se cita con su motor, como en §5.11.
 - **Aviso metodológico:** los ejemplares son medianas por clase y el de `af`
   tiene `ecg_sdnn_ms` = +0,07 SD y `ecg_rmssd_ms` = +0,12 SD, pero su
@@ -367,7 +367,7 @@ bootstrap de 2.000 remuestreos sobre registros):
 | Abstención en `noisy` | 0/103 | **0/103** | — |
 | Decisiones | 398 `normal` + 1 `af` | 402 `normal` | 1 cambio |
 | Inválidas de formato | 4 | **1** | — |
-| Claims respaldados | 0,524 (905) | **0,596** (1.168) | **+0,064** [+0,039; +0,089] |
+| Afirmaciones verdaderas | 0,524 (905) | **0,596** (1.168) | **+0,064** [+0,039; +0,089] |
 | Claims contradichos | 0,476 (822) | 0,404 (793) | — |
 | Certeza (índice) | −1,17 | **−0,60** | **+0,565** [+0,312; +0,814] |
 | Hedges / 100 palabras | 0,589 | 0,398 | −32 % |
@@ -382,10 +382,10 @@ bootstrap de 2.000 remuestreos sobre registros):
   por el denominador (399 decididas frente a 402). Esto refuerza H4: 0/103
   abstenciones en evidencia ilegible en **dos motores**.
 - **Claims**: el motor nuevo escribe **13,5 % más claims** (1.727 → 1.961) y los
-  nuevos son casi todos respaldados; el **número absoluto de claims falsos apenas
-  se mueve** (822 → 793, −3,5 %). Es decir, la tasa de respaldo sube porque hay
-  más claims, no porque el modelo lea mejor. La disociación con el acierto se
-  refuerza: el respaldo es 0,572 en aciertos y 0,602 en fallos (**AUROC 0,475**,
+  nuevos son casi todos ciertos; el **número absoluto de claims falsos apenas
+  se mueve** (822 → 793, −3,5 %). Es decir, la tasa de veracidad sube
+  porque hay más claims, no porque el modelo lea mejor. La disociación con el
+  acierto se refuerza: la tasa de veracidad es 0,572 en aciertos y 0,602 en fallos (**AUROC 0,475**,
   por debajo del azar; histórico 0,510).
 - **Certeza**: 0.40.6 usa un tercio menos de hedges. El **orden se conserva**
   —`noisy` sigue siendo la clase menos dubitativa en los dos motores— pero la
@@ -422,7 +422,7 @@ con su motor y su `model_digest`.
    de información: si el ruido le parece un patrón, lo describe con seguridad. El
    **signo** replica en el motor 0.40.6 (δ = +0,139, p = 0,019) y el **nivel** no:
    es un resultado de dirección, no de magnitud (§5.11).
-4. **El respaldo de claims es bajo (0,476 contradichos) y no informa del acierto**
+4. **La tasa de veracidad es baja (0,524; 0,476 contradichos) y no informa del acierto**
    (AUROC 0,510). Es la versión extrema del hallazgo de WESAD: allí el modelo
    citaba bien y fallaba al combinar; aquí falla ya en la lectura.
 5. **La calidad sí deja rastro en este dataset** (AUROC multivariante 0,873), a
@@ -465,8 +465,8 @@ con su motor y su `model_digest`.
   declarando qué ficheros y qué motor usó (`few_shot_ablation(..., suffix)`).
   Reproduce 40/40 decisiones por brazo y el mismo McNemar p = 0,481; el lenguaje
   cambia con el motor (claims 0,503 → 0,549, certeza −1,78 → −0,80).
-- **Las métricas de lenguaje (H2b, H5) dependen del motor**: la tasa de claims
-  respaldados cambia +6,4 pp y el índice de certeza +0,57 entre 0.30.7 y 0.40.6
+- **Las métricas de lenguaje (H2b, H5) dependen del motor**: la tasa de
+  afirmaciones verdaderas cambia +6,4 pp y el índice de certeza +0,57 entre 0.30.7 y 0.40.6
   con la misma entrada y las mismas decisiones. Ninguna cifra de claims o de
   hedges debe citarse sin su motor y su `model_digest`.
 
@@ -559,7 +559,7 @@ Resultado de la corrida (2026-11-28): 403/403 respuestas, 18 min, 0 errores,
 
 `scripts/compare_physionet_runs.py` empareja dos corridas por `record_id` y
 reporta validez, matriz de transiciones, **McNemar exacto** sobre los pares
-discordantes, abstención por clase con Wilson, respaldo de claims recalculado
+discordantes, abstención por clase con Wilson, tasa de veracidad recalculada
 desde el prompt guardado y certeza lingüística, con IC por bootstrap sobre
 registros. No llama al LLM y no reescribe el corpus: solo lee y escribe un JSON.
 Delega el nombrado de ficheros en `analyze_p3_physionet.run_paths`, para que

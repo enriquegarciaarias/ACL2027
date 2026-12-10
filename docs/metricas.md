@@ -8,8 +8,8 @@ los análisis, los informes y el resto de `docs/`.
 
 Regla transversal: **ninguna métrica se informa sola**. El panel de corrección
 se lee junto, la confianza se lee con el número de valores distintos, la
-abstención se cruza con la clase real y las afirmaciones se leen en verdad y en
-relevancia.
+abstención se cruza con la clase real y las afirmaciones se leen en veracidad y en
+coherencia.
 
 ---
 
@@ -81,9 +81,14 @@ cobertura difiere entre modelos.
 | H2b · certeza | índice de certeza | cambios dentro de la condición, cobertura |
 | H3 · representación | `Δbal*` y `ΔF1*` | `acc*`, cobertura, F1 por clase |
 | H4 · abstención | cobertura y brecha error–abstención | abstención por clase, `acc*`, `bal*` |
-| H5 · afirmaciones | tasa de respaldo, coherencia y suficiencia | **no** F1: es otro eje |
+| H5 · coherencia | tasa de coherencia (principal), tasa de veracidad (componente) y suficiencia (contraprueba) | **no** F1: es otro eje |
 | H6 · calidad | AUROC/`ΔSQI` | cobertura, confianza sola como base |
 | DREAMT 4 clases | `F1*` | `bal*`, `acc*`, cobertura, F1 por clase |
+
+> **Nomenclatura.** Los informes y el código usan `supported_rate` y
+> `coherence_rate`; en el paper se presentan como **tasa de veracidad** y
+> **tasa de coherencia**. El estado `supported` se presenta como **verdadera**.
+> La definición no cambia.
 
 **H1 conserva `Δbal*` como primaria preregistrada.** `ΔF1*` se añadió después
 de fijar el criterio y se publica como **robustez**, no como primaria ni como
@@ -199,7 +204,7 @@ declara, se asume agregado sobre ventanas.
    línea abierta.
 3. **El panel mide decisiones, no mecanismos.** Que `bal*` caiga no dice por sí
    solo si falla la lectura, la política o la representación. Para eso están la
-   verdad y la relevancia de las afirmaciones (H5) y el análisis de deriva.
+   veracidad y la coherencia de las afirmaciones (H5) y el análisis de deriva.
 4. **La calidad del texto generado no se mide aquí.** El índice de certeza es
    léxico y depende del idioma, del dominio y de la plantilla.
 
@@ -221,7 +226,7 @@ Son tres cosas distintas y conviene no confundirlas:
 
 La formulación correcta del resultado de H5 es: **lo citado basta para
 reproducir la decisión, también cuando es errónea; no se ha medido si es
-necesario.** La coherencia agrupada de `C0` **no es** la coherencia de `C0`:
+necesario.** La tasa de coherencia agrupada de `C0` **no es** la tasa por lado de `C0`:
 mezcla los dos lados y está dominada por `non-stress` (0,45–0,57 frente a
 0,84–0,94 en `stress`). El desglose por acierto (2026-12-08, exploratorio)
 muestra que la disociación también aparece en las decisiones correctas y se

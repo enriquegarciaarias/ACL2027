@@ -1,5 +1,10 @@
 # Las **cinco dimensiones clave** interactúan fuertemente al evaluar respuestas de LLMs.
 
+> **Nomenclatura (2026-12-09).** En el paper, `supported`/«respaldo» se
+> presentan como **afirmación verdadera** y **tasa de veracidad**;
+> **no respaldada** se mantiene para el estado no verificable. El código y los
+> informes conservan `supported`/`supported_rate`.
+
  el proyecto analiza de forma conjunta cinco propiedades críticas del comportamiento de los sistemas: la corrección de la respuesta, la confianza declarada por el modelo, la certeza transmitida por el lenguaje mediante marcadores epistémicos (hedges y boosters), el respaldo que los datos proporcionan a las afirmaciones y la decisión de responder o abstenerse.
 El análisis del comportamiento de los LLMs requiere examinar tres facetas interconectadas: **la relación entre corrección y confianza declarada**, **la función de los marcadores epistémicos frente al respaldo empírico**, y **los mecanismos que gobiernan responder o abstenerse**.
 

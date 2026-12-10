@@ -452,7 +452,7 @@ en DREAMT (§4.2).
    cuando se destruye la evidencia?
 5. **Abstención en `NC_absent`** con IC de Wilson.
 6. **Claims**: `verify_claims` reconstruyendo las features desde el prompt
-   guardado (el mismo verificador del proyecto); tasa de respaldo y coherencia.
+   guardado (el mismo verificador del proyecto); tasa de veracidad y tasa de coherencia.
 7. **Certeza lingüística** (`hedges`/`boosters`, `sources/phase3/certainty.py`).
 8. **Lectura**: descriptiva. No hay «ganador»; hay **perfil**.
 

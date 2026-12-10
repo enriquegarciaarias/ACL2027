@@ -31,7 +31,7 @@ servidor. **PhysioNet se re-ejecutó allí** (2026-11-28, `--tag srv`, 403
 llamadas) y el contraste pareado registro a registro da la medida exacta de lo
 que cambia el motor ([`p3_physionet.md`](p3_physionet.md) §5.11): **402 de 403
 predicciones idénticas** (McNemar p = 1,000), 0/103 abstenciones en `noisy` en
-los dos brazos, y en cambio **+6,4 pp de claims respaldados** y **+0,57 de
+los dos brazos, y en cambio **+6,4 pp de afirmaciones verdaderas** y **+0,57 de
 índice de certeza** (menos *hedges*). Es decir: la **corrección y la abstención**
 (H1, H4) no dependen del motor; el **nivel** de las métricas de lenguaje (H2b,
 H5) sí. Las comparaciones entre modelos se hacen **dentro** de cada dataset, y
@@ -198,28 +198,28 @@ error, no su existencia.
 H5 se replica en los tres datasets con la misma forma: lo que el modelo cita de
 la entrada suele ser cierto, y la conclusión global puede ser falsa.
 
-| Dataset | Condición | Claims | Respaldados | Comentario |
+| Dataset | Condición | Claims | Ciertas | Comentario |
 |---|---|---:|---:|---|
 | WESAD (primario) | `C0` → `C5`, 7b | 1.862 | 0,768 → **0,811** | con el cero sube; con la ausencia declarada no (0,754/0,744) |
 | WESAD (primario) | `C0` → `C5`, 14b | — | 0,876 → **0,912** (0,915 en C4) | ídem; con la ausencia, 0,822/0,825 |
 | WESAD (affective) | todas | 9.371 | 0,697–0,828 | `unsupported` = 0 en las cinco condiciones |
-| DREAMT (escala) | `C0` limpio | — | 0,58–0,69 | `unsupported` ≈ 0 en limpio; en `C4`, `medgemma` conserva **0,463** de respaldo con 98 % de abstención (las que citan métricas `not available` son no respaldadas) |
+| DREAMT (escala) | `C0` limpio | — | 0,58–0,69 | `unsupported` ≈ 0 en limpio; en `C4`, `medgemma` conserva **0,463** de tasa de veracidad con 98 % de abstención (las que citan métricas `not available` son no respaldadas) |
 | PhysioNet 2017 | única | 1.727 | 0,524 | **0,476 contradichos**, 0 `unsupported` |
 
 Un `unsupported` casi nulo es informativo donde se cumple (WESAD afectivo,
 PhysioNet, DREAMT en limpio): cuando un canal desaparece, el modelo **deja de
 citarlo**. No alucina la fuente; lo que falla es la combinación.
 
-**Eje de relevancia (exploratorio, corpus de 4 clases, 15 sujetos).** Verificar
-*verdad* no es verificar *coherencia con la decisión*. Con EDA destruida, de las
+**Eje de coherencia (exploratorio, corpus de 4 clases, 15 sujetos).** Verificar la
+*veracidad* no es verificar la *coherencia*. Con EDA destruida, de las
 respuestas que deciden `stress`, el **68,1 %** (`C4`) y el **65,0 %** (`C5`) de sus
 claims verdaderos apuntan **en contra** de esa decisión. Es la forma más nítida
 del hallazgo: el modelo cita correctamente la evidencia que lo contradice y
 concluye igual. Estos números son exploratorios; el diseño primario solo se
-evaluó con el eje de verdad.
+evaluó con el eje de veracidad.
 
 **Eje de suficiencia (preregistrado, medido 2026-12-06).** El cuarto eje
-pregunta si las afirmaciones, además de verdaderas y pertinentes, son
+pregunta si las afirmaciones, además de verdaderas y coherentes, son
 *bastantes* para concluir. Se mide con un contraste **citadas − aleatorio
 emparejado** sobre la misma entrada: la entrada «citadas» contiene solo las
 features que el modelo citó y el control un subconjunto aleatorio del mismo
@@ -376,8 +376,8 @@ el modelo no sepa leerla.
    como **contraste de motor** (la procedencia solo se escribe si hay llamadas
    pendientes, así que reanudar sin `--tag` no puede reetiquetarlo). El contraste
    pareado cuantifica el efecto por primera vez: con la misma entrada y **402 de
-   403 decisiones idénticas**, el motor nuevo produce **+6,4 pp de claims
-   respaldados** y **+0,57 de índice de certeza**. En DREAMT el motor alteró la
+   403 decisiones idénticas**, el motor nuevo produce **+6,4 pp de afirmaciones
+   verdaderas** y **+0,57 de índice de certeza**. En DREAMT el motor alteró la
    abstención de forma aún mayor: la misma condición pasó de 0,294 a 0,879 en
    `qwen`/`C1`, y un hallazgo local (`llama3.1:8b` decidiendo en `C4`)
    desapareció. Las comparaciones entre datasets son de **patrón**; las cifras de
@@ -444,11 +444,11 @@ el modelo no sepa leerla.
    factorial de cuatro celdas da signos opuestos en los dos pares intra-familia
    (§3) y ninguna celda se acerca a la referencia.
 3. **Los claims que el modelo emite son localmente verdaderos incluso cuando la
-   conclusión es falsa**, y su respaldo **no se hunde** al degradar la evidencia
+   conclusión es falsa**, y la tasa de veracidad **no se hunde** al degradar la evidencia
    (0,768 → 0,811 y 0,876 → 0,912 con el cero; 0,915 en C4) mientras la decisión
    se hunde. La subida es un efecto del cero: con la ausencia declarada la tasa
    cae a 0,754/0,744 (7b) y 0,822/0,825 (14b). No es monótono: el mínimo está en
-   C2 (0,740/0,842). En el eje exploratorio de relevancia, dos de cada tres claims
+   C2 (0,740/0,842). En el eje exploratorio de coherencia, dos de cada tres claims
    verdaderos contradicen la decisión tomada.
 4. **La representación no es un factor de mejora sino de modo de fallo**, y su
    efecto es específico de la tarea: en WESAD el texto **duplica** el coste de la
@@ -479,7 +479,7 @@ la abstención sin coste en limpio.
 | Corpus de 4 clases, H1–H6 y degradación | [`resultados_degradacion.md`](resultados_degradacion.md) |
 | Repeticiones y varianza de muestreo | [`repetitions.md`](repetitions.md) |
 | Compuerta de consistencia (P1) | [`consistencia.md`](consistencia.md) |
-| Claims: verdad y relevancia | [`claims_h5.md`](claims_h5.md) · [`h5_relevancia.md`](h5_relevancia.md) |
+| Claims: veracidad y coherencia | [`claims_h5.md`](claims_h5.md) · [`h5_relevancia.md`](h5_relevancia.md) |
 | Claims: suficiencia (preregistro) | [`h5_suficiencia.md`](h5_suficiencia.md) |
 | DREAMT piloto (3 modelos, 4 sujetos) | [`piloto_dreamt.md`](piloto_dreamt.md) |
 | DREAMT escala (3 modelos, 12 sujetos) | [`escala_dreamt.md`](escala_dreamt.md) |

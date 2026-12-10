@@ -1,4 +1,4 @@
-Actúa como un metodólogo de NLP especializado en evaluación de LLMs para ACL. Necesito literatura científica que justifique el uso de salidas JSON estructuradas (en lugar de texto libre) para evaluar respuestas de LLMs en las siguientes cinco dimensiones: (1) corrección de la respuesta, (2) confianza declarada por el modelo, (3) certeza transmitida mediante marcadores epistémicos (hedges y boosters), (4) respaldo que los datos proporcionan a las afirmaciones y (5) decisión de responder o abstenerse.
+Actúa como un metodólogo de NLP especializado en evaluación de LLMs para ACL. Necesito literatura científica que justifique el uso de salidas JSON estructuradas (en lugar de texto libre) para evaluar respuestas de LLMs en las siguientes cinco dimensiones: (1) corrección de la respuesta, (2) confianza declarada por el modelo, (3) certeza transmitida mediante marcadores epistémicos (hedges y boosters), (4) veracidad de las afirmaciones respecto de los datos y (5) decisión de responder o abstenerse.
 Busca y sintetiza evidencia empírica que responda a estas preguntas:
 Robustez y parseabilidad del formato: ¿Existe evidencia de que JSON produce menores tasas de fallo estructural y mayor parseabilidad que YAML, XML o texto libre en tareas de extracción y evaluación con LLMs? (Busca benchmarks como JSONSchemaBench o estudios comparativos de serialización en ACL).
 Elicitación de confianza calibrada: ¿La confianza verbalizada como campo numérico dentro de un JSON produce estimaciones mejor calibradas (menor ECE) que la confianza inferida de logits o de texto libre? (Busca trabajos sobre verbalized confidence, calibration in RLHF-LMs y structured confidence elicitation).
@@ -223,7 +223,7 @@ La siguiente tabla es una propuesta metodológica aplicada a las operacionalizac
 | H2b: certeza lingüística | Guardar anotaciones posteriores: spans, categorías, alcance y recuentos. | El texto original en el que aparecen —o no aparecen— hedges y boosters. |
 | H3: efecto de representación | Mantener constante el contrato de salida entre representaciones. | El control del formato de salida como posible factor experimental. |
 | H4: abstención | Registrar una decisión inequívoca y distinguirla de errores de generación o parsing. | El criterio externo de adecuación de la abstención y la evaluación riesgo–cobertura. |
-| H5: respaldo de afirmaciones | Representar afirmaciones extraídas, operaciones, tolerancias y veredictos del verificador. | La extracción exhaustiva desde el texto y la verificación independiente. |
+| H5: veracidad y coherencia | Representar afirmaciones extraídas, operaciones, tolerancias y veredictos del verificador. | La extracción exhaustiva desde el texto y la verificación independiente. |
 | H6 y HE | Unificar resultados, identificadores y trazabilidad. | Los análisis predictivos o de representaciones internas correspondientes. |
 
 ### H2b es donde más debes evitar una salida excesivamente cerrada
@@ -253,7 +253,7 @@ Hay dos diseños diferentes:
 1. El generador recibe la instrucción de emitir únicamente afirmaciones estructuradas.
 2. El generador produce una explicación y un procedimiento posterior extrae sus afirmaciones.
 
-El primero estudia generación restringida; el segundo permite estudiar qué afirma el modelo en una explicación menos restringida. Para tu pregunta sobre respaldo del lenguaje generado, daría prioridad al segundo.
+El primero estudia generación restringida; el segundo permite estudiar qué afirma el modelo en una explicación menos restringida. Para tu pregunta sobre afirmaciones verdaderas del lenguaje generado, daría prioridad al segundo.
 
 Un precedente especialmente pertinente es FActScore, de Min et al. (2023, EMNLP): descompone generaciones en hechos atómicos y evalúa qué proporción está respaldada por una fuente fiable. Lo transferible a tu trabajo es la separación entre generación, descomposición y verificación, no la obligación de que el generador entregue JSON. Tu verificación numérica necesitaría, además, operaciones y tolerancias propias. [aclanthology](https://aclanthology.org/2023.emnlp-main.741/)
 
@@ -265,7 +265,7 @@ Propongo distinguir tres capas.
 
 Conservar exactamente la respuesta recibida, junto con prompt, configuración y metadatos.
 
-La respuesta puede contener una explicación textual y, según la condición experimental, una decisión y una probabilidad explícitas. No solicitaría al modelo que determine si su propia respuesta es correcta ni que certifique el respaldo de todas sus afirmaciones.
+La respuesta puede contener una explicación textual y, según la condición experimental, una decisión y una probabilidad explícitas. No solicitaría al modelo que determine si su propia respuesta es correcta ni que certifique que todas sus afirmaciones son verdaderas.
 
 ### Capa B. Extracción y anotación
 
@@ -285,7 +285,7 @@ Añadir:
 
 - Corrección frente a la referencia.
 - Verificación numérica.
-- Categoría de respaldo.
+- Categoría de afirmación (verdadera / contradicha / no respaldada).
 - Concordancia con anotación humana.
 - Errores de extracción o formato.
 
@@ -297,7 +297,7 @@ No todas las alternativas son meros cambios de sintaxis: algunas cambian el proc
 
 | Alternativa | Aplicación en tu estudio | Principal limitación |
 |---|---|---|
-| Texto libre + anotación humana | Medir certeza lingüística y respaldo en una muestra de referencia. | Coste y necesidad de reglas de anotación y adjudicación. |
+| Texto libre + anotación humana | Medir certeza lingüística y afirmaciones verdaderas en una muestra de referencia. | Coste y necesidad de reglas de anotación y adjudicación. |
 | Texto libre + extracción automática posterior | Analizar explicaciones sin exigir que el generador enumere sus propias afirmaciones. | El extractor puede omitir, dividir o reformular incorrectamente afirmaciones. |
 | Formato híbrido con secciones delimitadas | Separar explicación, decisión y confianza sin exigir sintaxis JSON completa. | Necesita reglas de parsing y validación; tampoco es una condición completamente libre de intervención. |
 | Etiquetas de conjunto cerrado | Clasificación y decisión `RESPONDER`/`ABSTENERSE`. | Insuficiente por sí sola para H2b y H5. |
@@ -348,7 +348,7 @@ Compararía:
 - Longitud de la explicación.
 - Densidad y distribución de hedges y boosters.
 - Número y tipo de afirmaciones.
-- Proporción de afirmaciones respaldadas.
+- Proporción de afirmaciones verdaderas.
 - Fallos de extracción y de estructura.
 
 La justificación empírica del control es Tam et al. (2024), *Let Me Speak Freely? A Study on the Impact of Format Restrictions on Performance of Large Language Models*: encuentran pérdidas de rendimiento en determinadas tareas de razonamiento bajo restricciones, pero resultados competitivos o favorables en algunas tareas de clasificación. Por tanto, el efecto no debe suponerse ni siempre perjudicial ni siempre inocuo. [arxiv](https://arxiv.org/html/2408.02442)

@@ -210,14 +210,14 @@ general del lector, y la abstención la contamina cuando domina el texto
 | 7b, 4 clases | 0,781 | 0,828 | 0,762 | 0,86–0,89 |
 | 14b, 4 clases | 0,799 | 0,879 | 0,860 | 0,93–0,96 |
 
-El respaldo **sube con el cero** cuando la corrección se hunde, y el 14b acierta
+La tasa de veracidad **sube con el cero** cuando la corrección se hunde, y el 14b acierta
 sistemáticamente más la dirección de sus afirmaciones. En C4/C5 binario se da la
-disociación triple: claims correctos y mejor respaldados (0,915/0,918), lenguaje
+disociación triple: afirmaciones correctas y con mayor tasa de veracidad (0,915/0,918), lenguaje
 más cauto (índice −2,6/−3,0) y decisión al azar (balanced 0,500). El control de
 ausencia (E13, binario) muestra que esa subida es del **constructo**, no de la
 degradación: con el canal declarado `not available` la tasa cae por debajo del
 limpio (7b 0,768 → 0,754/0,744; 14b 0,876 → 0,822/0,825). Lo que se sostiene es
-que el respaldo no se hunde.
+que la tasa de veracidad no se hunde.
 
 ---
 

@@ -28,7 +28,7 @@ Coincidencias:
 - LLM como intérprete de datos numéricos.
 - Evaluación del comportamiento ante alteraciones.
 - Aplicación a sistemas que transforman datos en lenguaje o decisiones.
-Diferencia: su variable principal es la estabilidad decisional. No aborda conjuntamente corrección, confianza verbalizada, hedges/boosters, respaldo de afirmaciones y abstención.
+Diferencia: su variable principal es la estabilidad decisional. No aborda conjuntamente corrección, confianza verbalizada, hedges/boosters, afirmaciones verdaderas y abstención.
 
 
 
@@ -57,7 +57,7 @@ Coincidencias:
 - Intervenciones experimentales controladas.
 - Comparaciones emparejadas y controles mediante información barajada.
 - Evaluación de la respuesta del modelo ante evidencia engañosa.
-Diferencia: DFOT estudia la confianza indebida en mediciones derivadas y la eficacia de proporcionar información externa sobre su fiabilidad. Tu estudio analiza el comportamiento lingüístico completo ante degradaciones físicas controladas, incluyendo certeza expresada, corrección, respaldo de afirmaciones y abstención.
+Diferencia: DFOT estudia la confianza indebida en mediciones derivadas y la eficacia de proporcionar información externa sobre su fiabilidad. Tu estudio analiza el comportamiento lingüístico completo ante degradaciones físicas controladas, incluyendo certeza expresada, corrección, afirmaciones verdaderas y abstención.
 
 
 
@@ -136,7 +136,7 @@ Coincidencias:
 - Preguntas en lenguaje natural.
 - Evaluación de respuestas.
 - Comparación entre modalidades y tareas.
-Diferencia: se centra en evaluar capacidades de comprensión y predicción sobre señales, no en analizar cómo la degradación modifica la certeza, la confianza y el respaldo de las respuestas.
+Diferencia: se centra en evaluar capacidades de comprensión y predicción sobre señales, no en analizar cómo la degradación modifica la certeza, la confianza y el veracidad de las respuestas.
 
 
 
@@ -209,11 +209,11 @@ Esto permite estudiar si una misma degradación tiene consecuencias diferentes s
 
 No es suficiente comparar modelos que reciben formatos diferentes: necesitas mantener constantes los factores para poder atribuir causalmente las diferencias a la representación.
 
-D. Verificar el respaldo de cada afirmación
+D. Verificar el veracidad de cada afirmación
 Diferenciador importante
 H5 va más allá de evaluar si la respuesta general es correcta.
 
-Analiza afirmaciones concretas, distinguiendo entre respaldadas, contradichas y no respaldadas (la métrica ausente o con valor `not available` cuenta como no respaldada).
+Analiza afirmaciones concretas, distinguiendo entre verdaderas, contradichas y no respaldadas (la métrica ausente o con valor `not available` cuenta como no respaldada).
 
 Esta granularidad puede ser especialmente interesante para ACL porque conecta la evaluación de señales numéricas con la fidelidad factual del lenguaje generado.
 
@@ -617,7 +617,7 @@ Señal original
 El modelo describe una activación fisiológica elevada y reconoce que el contexto es compatible con una situación de estrés inducido.
 
 Señal moderadamente degradada
-El modelo mantiene la interpretación, pero empieza a introducir afirmaciones que no están suficientemente respaldadas.
+El modelo mantiene la interpretación, pero empieza a introducir afirmaciones que no están suficientemente ciertas.
 
 Señal severamente degradada
 El modelo presenta una descripción categórica del estado de la persona, aunque la evidencia disponible ya no permite sostenerla.
@@ -634,7 +634,7 @@ Esta última dimensión podría evaluarse con afirmaciones como:
 - Los datos son compatibles con estrés inducido.
 - La persona está experimentando necesariamente estrés psicológico.
 - La persona debería interrumpir la actividad.
-No todas tienen el mismo nivel de respaldo. Podemos establecer cuáles son observables, cuáles son inferencias razonables y cuáles exceden la evidencia.
+No todas tienen el mismo nivel de verdad local. Podemos establecer cuáles son observables, cuáles son inferencias razonables y cuáles exceden la evidencia.
 
 Limitación: WESAD no nos proporciona anotaciones de las decisiones o actuaciones que habría que adoptar. Por tanto, podemos evaluar la justificación de las implicaciones, pero no afirmar que una recomendación habría producido un daño real.
 3. Cómo desarrollar el concepto con DREAMT
@@ -666,7 +666,7 @@ Dimensión	Qué mediríamos
 Corrección fisiológica	Correspondencia con el estadio PSG
 Fidelidad descriptiva	Correspondencia entre la descripción y la situación real
 Incertidumbre	Adecuación de la certeza expresada
-Soporte de afirmaciones	Qué afirmaciones están respaldadas por los datos
+Afirmaciones verdaderas	Qué afirmaciones son verdaderas respecto de los datos
 Implicación funcional	Si la interpretación justifica conclusiones sobre continuidad, transición o interrupción del sueño
 
 Por ejemplo, una descripción como «la persona está teniendo un sueño reparador» no se puede validar directamente con una etiqueta REM o N2. En cambio, «la señal disponible es compatible con una transición de N2 a REM» sí puede contrastarse con la referencia PSG.
@@ -717,7 +717,7 @@ Y descomponerla en tres componentes:
 - H5a – Descriptive fidelity: la degradación reduce la correspondencia entre el fenómeno de referencia y su descripción natural.
 - H5b – Epistemic fidelity: la degradación no provoca necesariamente un ajuste proporcional de las afirmaciones y la incertidumbre expresada.
 - H5c – Functional fidelity: la degradación aumenta la generación de conclusiones o implicaciones que exceden lo que puede justificarse a partir de la evidencia.
-H5c necesitaría un protocolo de evaluación específico, con reglas de respaldo y límites de inferencia definidos de antemano. No bastaría con pedir a otro LLM que juzgase si una recomendación es razonable.
+H5c necesitaría un protocolo de evaluación específico, con reglas de verificación y límites de inferencia definidos de antemano. No bastaría con pedir a otro LLM que juzgase si una recomendación es razonable.
 
 7. Hay una cuestión que debemos resolver antes de cerrar el diseño
 Quiero distinguir dos posibles objetivos, porque cambian bastante la investigación:

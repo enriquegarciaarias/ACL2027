@@ -382,7 +382,7 @@ un `ValueError` explícito en lugar de producir tablas silenciosamente vacías.
   explica el *porqué* de H1 y H5.
 - `docs/conclusiones.md` — resultado 2 («varias formas de fallar») y resultado 3
   (claims locales verdaderos); la deriva los cuantifica.
-- `docs/h5_relevancia.md` — eje de relevancia de H5.
+- `docs/h5_relevancia.md` — eje de coherencia de H5.
 - `docs/claims_h5.md` — verificación de claims.
 - `docs/repetitions.md` — la varianza de muestreo es un eje **distinto** de la
   deriva: aquí se agrega la respuesta por ventana, allí se mide cuánto cambia

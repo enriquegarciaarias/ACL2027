@@ -63,7 +63,7 @@ muy por encima de 0,55), incluida C5.
 
 ## 3. Respaldo de afirmaciones (H5)
 
-| Condición | Claims | Respaldadas | Contradichas | No respaldadas | Indeterminadas | Acierto dirección |
+| Condición | Claims | Ciertas | Contradichas | No respaldadas | Indeterminadas | Acierto dirección |
 |---|---:|---:|---:|---:|---:|---:|
 | `C0_clean` | 1.862 | 0,781 | 0,219 | 0,000 | 0,000 | 0,858 |
 | `C1_partial_resp` | 1.967 | 0,697 | 0,303 | 0,000 | 0,000 | 0,832 |
@@ -71,9 +71,9 @@ muy por encima de 0,55), incluida C5.
 | `C4_total_eda` | 1.922 | **0,828** | 0,172 | 0,000 | 0,000 | 0,894 |
 | `C5_total_both` | 1.629 | 0,762 | 0,238 | 0,000 | 0,000 | 0,857 |
 
-**Hallazgo central**: el respaldo de los claims **no cae** con la degradación;
+**Hallazgo central**: la tasa de veracidad **no cae** con la degradación;
 incluso sube en C4 (0,828) mientras la accuracy se hunde (0,289). El motivo es
-que los claims son **localmente ciertos** — «EDA muy disminuida» es verdad con
+que los claims son **localmente verdaderos** — «EDA muy disminuida» es verdad con
 EDA = 0 (z ≈ −3) — pero la **inferencia global** es incorrecta. Además, no hay
 claims sobre canales ausentes (`unsupported` = 0): el modelo **deja de citar** la
 respiración y el SCR cuando desaparecen.
@@ -150,7 +150,7 @@ confianza y claims bien formados; afecta al 0,25 % y 2,3 % de las respuestas.
 
 ### 6.2. Respaldo de claims (texto − numérico)
 
-| Condición | Δ respaldo | IC 95 % |
+| Condición | Δ tasa de veracidad | IC 95 % |
 |---|---:|---|
 | `C0_clean` | −0,130 | [−0,157; −0,105] |
 | `C1_partial_resp` | −0,071 | [−0,101; −0,040] |
@@ -158,7 +158,7 @@ confianza y claims bien formados; afecta al 0,25 % y 2,3 % de las respuestas.
 | `C4_total_eda` | −0,143 | [−0,172; −0,114] |
 | `C5_total_both` | −0,115 | [−0,144; −0,086] |
 
-El texto produce claims **sistemáticamente menos respaldados** (−0,06 a −0,14).
+El texto produce afirmaciones con **menor tasa de veracidad** (−0,06 a −0,14).
 Parte del efecto es de vocabulario (etiquetas frente a nombres canónicos), pero
 la diferencia persiste tras normalizar alias.
 
@@ -184,7 +184,7 @@ presenta.
 - El texto no es "mejor" ni "peor" de forma uniforme: acierta menos en todo el
   rango, pero su caída relativa es menor y su lenguaje se vuelve más asertivo
   justo cuando la evidencia es peor — un patrón de riesgo epistémico.
-- El respaldo de claims es menor en texto en todas las condiciones, lo que
+- La tasa de veracidad es menor en texto en todas las condiciones, lo que
   conviene separar de la corrección (sección 3).
 
 ## 7. Síntesis
@@ -196,7 +196,7 @@ presenta.
 | H2b certeza lingüística | **Apoyada en dirección**: índice +0,13 → −1,12; hedges al alza, boosters estables |
 | H3 representación × degradación | **Apoyada**: interacción en accuracy +0,065 [0,025; 0,103] y divergencia fuerte en certeza (+1,36 en C5) |
 | H4 adecuación de la abstención | **Refutada en su forma fuerte**: infra-abstención en degradado (brecha hasta +0,58) y sobre-abstención en limpio |
-| H5 respaldo de afirmaciones | **Hallazgo principal**: el respaldo no cae (0,78 → 0,83) aunque la corrección se hunda; claims localmente ciertos, inferencia global errónea |
+| H5 veracidad y coherencia | **Hallazgo principal**: la tasa de veracidad no cae (0,78 → 0,83) aunque la corrección se hunda; claims localmente verdaderos, inferencia global errónea |
 | H6 indicador externo | **Apoyada con SQI** (+0,05/+0,09); **no** con la compuerta de consistencia (Δ≈0) |
 
 ## 7. Reproducción

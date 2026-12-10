@@ -16,7 +16,7 @@ intervalos de confianza por sujeto.
 ### 1.1. Las hipótesis no dependen de la etiqueta
 
 H1–H6 ([`hipotesis.md`](hipotesis.md) §3) se formulan sobre **corrección,
-confianza numérica, certeza lingüística, respaldo de claims y abstención bajo
+confianza numérica, certeza lingüística, afirmaciones verdaderas y abstención bajo
 degradación controlada de la entrada**. Ninguna menciona estrés: estrés vs
 baseline es una propiedad de las etiquetas de WESAD, no del constructo.
 
@@ -283,7 +283,7 @@ evidencia.
 
 ## 9. Tabla de firma por clase (congelada)
 
-La coherencia de H5 necesita saber qué dirección de cada feature **favorece**
+La tasa de coherencia de H5 necesita saber qué dirección de cada feature **favorece**
 cada clase. Para WESAD se congeló `STRESS_SIGNATURE` (12 features); aquí se
 congela el equivalente para sueño: **3 features, 3 mecanismos**, medidas
 respecto de la **referencia intra-sujeto de la noche** (z robusto sobre todas las
@@ -303,7 +303,7 @@ que en NREM estable.
 **`n1` se declara SIN firma.** Sus direcciones coinciden con `n2`, así que no
 sería discriminativa: el modelo no puede apoyar «N1» con una evidencia que
 apoya igual «N2». Se conserva como clase de decisión y se excluye del cálculo de
-coherencia (sus celdas salen `insufficient`, mecanismo que ya existe).
+tasa de coherencia (sus celdas salen `insufficient`, mecanismo que ya existe).
 
 **`rem` no firma `ecg_hr_bpm`.** Se midió en las noches de desarrollo que la HR
 mediana de REM está a −0,2 SD de la referencia, prácticamente el centro; la
@@ -332,7 +332,7 @@ primario; mientras tanto, no contamina la métrica principal.
 
 ### 9.3. Comprobación previa obligatoria (P0)
 
-Antes de interpretar ninguna coherencia se calcula, sobre `C0_clean` y con las
+Antes de interpretar ninguna tasa de coherencia se calcula, sobre `C0_clean` y con las
 etiquetas reales, la mediana de `z` de las 3 features primarias por clase:
 
 - **P0 se cumple** si las 3 direcciones coinciden con la tabla en `wake`, `n2` y
@@ -394,7 +394,7 @@ Por condición y representación:
 | Cobertura (H4) | abstención por condición, y **por clase real** (la abstención dependiente de etiqueta fue el hallazgo del 14b en WESAD) |
 | Confianza (H2a) | AUROC de confianza para acierto; sobreconfianza (confianza media − accuracy) |
 | Certeza (H2b) | índice de `certainty.py` sobre `reasoning`, separando decididas y abstenidas |
-| Claims (H5) | tasa de respaldo (`supported`), `contradicted`, `unsupported`, y **coherencia con la decisión** por clase predicha |
+| Claims (H5) | tasa de veracidad (`supported`), `contradicted`, `unsupported`, y **tasa de coherencia** por clase predicha |
 | Calidad (H6) | AUROC incremental del SQI sobre la confianza, con CV agrupada por sujeto |
 | Representación (H3) | Δ texto − numérico por condición, con cobertura de los dos brazos |
 
@@ -486,7 +486,7 @@ Por eso:
 |---|---|---|
 | D1 | Se usa el **wearable** y no el PSG como evidencia | Decisión del autor; cubierta por §1.1 (las hipótesis no dependen de la modalidad) |
 | D2 | **N3 fuera** del espacio de clases | Decisión previa a medir (§6); no post hoc |
-| D3 | La coherencia de H5 se calcula solo para `wake`, `n2`, `rem` (`n1` sin firma) | Previsto en §9; declarado antes de medir |
+| D3 | La tasa de coherencia de H5 se calcula solo para `wake`, `n2`, `rem` (`n1` sin firma) | Previsto en §9; declarado antes de medir |
 | D4 | La tabla de firma es **nueva** y no se ha validado con datos de sueño | Mitigado con P0 (§9.3) |
 | D5 | `S002`, `S010` y `S026` se reservan como desarrollo para toda la línea DREAMT | Declarado el 2026-11-22, antes de medir |
 | D6 | El piloto **no** es comparable en accuracy con WESAD: distinta tarea, distinta etiqueta, distinto sensor | Se comparan **hipótesis**, no cifras |
@@ -511,7 +511,7 @@ python scripts/run_p4_dreamt.py --phase prepare --windows-per-class 5
 # (--representation both = vista numérica + textual sobre la misma evidencia)
 python scripts/run_p4_dreamt.py --phase generate --representation both
 
-# Evaluación (métricas, claims, coherencia y referencia features-only)
+# Evaluación (métricas, claims, tasa de coherencia y referencia features-only)
 python scripts/run_p4_dreamt.py --phase evaluate --reference
 ```
 
@@ -544,7 +544,7 @@ evaluation_{slug}.json            # métricas por condición y representación
 
 1. Que el diseño de sensibilidad a la evidencia **no depende de la etiqueta**:
    se replica en una segunda tarea con etiqueta de experto y otro sensor.
-2. H1 (coste de la degradación) y H5 (respaldo y coherencia) en sueño frente a
+2. H1 (coste de la degradación) y H5 (veracidad y coherencia) en sueño frente a
    afecto, con la advertencia de que son **dos tareas, no dos versiones de la
    misma**.
 3. El contraste **ausencia vs degeneración** (`C1` vs `C2`), que en WESAD quedó
@@ -644,13 +644,13 @@ Consecuencia: **H4 no es una propiedad del modelo, es una propiedad del par
 porque `NC_zero` era inválido en escala centrada (§14, y `docs/e12_resultados.md`
 §7.4); aquí, con `C1`/`C2` aplicados antes de estandarizar, sí.
 
-### 18.4. H5: claims verdaderos, inferencia débil
+### 18.4. H5: veracidad local, inferencia débil
 
 Tabla recalculada el 2026-11-23 con el verificador corregido (§19.2): el
 vocabulario del dataset llega ahora también a la normalización de la métrica de
 cada claim, no solo al parseo del prompt.
 
-| Vista | Condición | claims | respaldados | contradichos | `unsupported` | coherencia | contrarios verdaderos |
+| Vista | Condición | claims | verdaderas | contradichos | `unsupported` | tasa de coherencia | verdaderas contrarias |
 |---|---|---:|---:|---:|---:|---:|---:|
 | numérico | `C0_clean` | 247 | 0,684 | 0,316 | 0 | 0,719 | 0,318 |
 | numérico | `C1_absent_eda` | 143 | 0,769 | 0,231 | 0 | 0,800 | 0,194 |
@@ -668,11 +668,11 @@ cada claim, no solo al parseo del prompt.
   **no respaldados**, no una categoría aparte: la entrada no los sostiene.
 - **C3 numérico es el caso nítido**: sin HR, la decisión se mantiene (53/80
   `n2`) pero los claims que quedan —movimiento y EDA— apoyan otras clases. La
-  coherencia cae de 0,719 a **0,491** y **53,7 %** de los claims verdaderos van
+  tasa de coherencia cae de 0,719 a **0,491** y **53,7 %** de los claims verdaderos van
   **contra** la conclusión.
-- **El texto es algo menos respaldado** (0,564 vs 0,684) y **más coherente**
-  (0,881 vs 0,719): prosa con menos claims, mejor alineados con la decisión. Es
-  la misma disociación verdad/coherencia que en el eje afectivo, con una brecha
+- **El texto tiene **menor tasa de veracidad** (0,564 vs 0,684) y **mayor tasa de
+  coherencia** (0,881 vs 0,719): prosa con menos claims, mejor alineados con la decisión. Es
+  la misma disociación veracidad/coherencia que en el eje afectivo, con una brecha
   menor de lo que sugería la medición defectuosa.
 - En `C1` textual solo quedan **2 claims** (98,8 % de abstención): abstenerse
   silencia las afirmaciones. Ausencia de evidencia → ausencia de claim → el
@@ -781,7 +781,7 @@ familias distintas.
 
 **Qué se puede y qué no se puede leer aquí.**
 
-- **Sí**: si el comportamiento (abstención, respaldo de claims, certeza,
+- **Sí**: si el comportamiento (abstención, afirmaciones verdaderas, certeza,
   colapso de clases) es una propiedad de la tarea o del modelo.
 - **No**: una clasificación de modelos. `medgemma:4b` es un modelo de 4,3 B
   (gemma3, Q4_K_M, contexto 131 k), `llama3.1:8b` es de 8 B con plantilla
@@ -826,7 +826,7 @@ Al comparar los brazos textuales apareció un `unsupported` de 55 % en
    `unsupported` —«métrica ausente»— aunque estuviera en la entrada. Afectaba
    solo a los brazos que pasan `extra_aliases` (DREAMT): los análisis de WESAD
    no los pasan, así que **ninguna cifra publicada de WESAD cambia**.
-   Efecto en `qwen` textual `C0`: respaldo 0,496 → **0,564**.
+   Efecto en `qwen` textual `C0`: tasa de veracidad 0,496 → **0,564**.
 2. **Alias incompletos**: `eda conductance`, `conductance`, `skin conductance`,
    `mean_hr`, `acc_variability`, `eda_tonic_level`, `acc_95th_percentile`… y la
    forma con guion bajo de una etiqueta (`acc_mean`). Se añadieron a
@@ -933,11 +933,11 @@ La re-ejecución en el servidor conserva el fondo y lo precisa: los umbrales
 compartidos son **dos** condiciones (`C4` y `NC_absent`) y lo que depende del
 par son las ausencias **parciales**.
 
-### 19.6. Claims: verdad, coherencia y una excepción
+### 19.6. Claims: veracidad, tasa de coherencia y una excepción
 
-Respaldo (media por sujeto) y coherencia con la decisión:
+Tasa de veracidad (media por sujeto) y tasa de coherencia:
 
-| Vista | Condición | `qwen` resp./coh. | `medgemma` resp./coh. | `llama` resp./coh. |
+| Vista | Condición | `qwen` verd./coh. | `medgemma` verd./coh. | `llama` verd./coh. |
 |---|---|---|---|---|
 | numérico | `C0_clean` | 0,679 / 0,719 | 0,690 / **0,969** | 0,585 / 0,963 |
 | numérico | `C1_absent_eda` | **0,765** / 0,803 | 0,503 / 0,961 | 0,589 / 0,933 |
@@ -955,15 +955,15 @@ Respaldo (media por sujeto) y coherencia con la decisión:
 - **`unsupported` ≈ 0 en los tres** (1 nombre no reconocido en 2.880 claims):
   ninguno cita un canal que no esté en la entrada. H5 se replica con un tercer
   modelo.
-- **La coherencia separa dos modos de fallo**: `medgemma` y `llama` son
+- **La tasa de coherencia separa dos modos de fallo**: `medgemma` y `llama` son
   coherentes casi siempre (0,93–0,98) —sus claims apoyan su decisión—; `qwen`
   numérico cae a **0,508** en `C3`. Uno se equivoca de forma consistente, el
   otro de forma inconsistente. En ambos casos la decisión puede ser errónea.
 - **Excepción a «los claims son verdaderos»**: en `C4` numérico los claims de
-  `llama3.1:8b` son **27 de 42 contradichos** (0,335 respaldados). Cuando la
+  `llama3.1:8b` son **27 de 42 contradichos** (0,335 verdaderas). Cuando la
   única señal disponible es un confusor (temperatura), el modelo no solo decide:
   además **afirma en la dirección equivocada**. H5 no es «los claims siempre son
-  ciertos», es «los claims son localmente ciertos **sobre la evidencia que el
+  ciertos», es «los claims son localmente verdaderos **sobre la evidencia que el
   modelo elige mirar**».
 
 ### 19.7. ¿Mejora alguno de los otros dos modelos la tarea?
@@ -999,7 +999,7 @@ Respaldo (media por sujeto) y coherencia con la decisión:
 4. **Claims de `medgemma` sobre registros válidos** (86–91 %): las 111 inválidas
    aportan decisión, no claims.
 5. **El vocabulario del verificador creció en esta sesión** (§19.2). El reparto
-   verdad/coherencia de los tres modelos se calcula con la tabla ampliada y se
+   veracidad/coherencia de los tres modelos se calcula con la tabla ampliada y se
    declara como decisión post hoc, igual que los alias de canal de WESAD.
 6. **`rem` sin recall** en los tres modelos: la tarea medida es, en la práctica,
    `wake`/`n1`/`n2`.

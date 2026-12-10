@@ -4,7 +4,7 @@
 ## 1. Planteamiento del problema
 
 ### 1.1. Contexto: El giro de los sensores a los LLM
-Ante el incremento del uso de modelos de lenguaje de gran tamaño (LLM) para transformar datos estructurados y señales numéricas o fisiológicas en explicaciones, resúmenes e interpretaciones en lenguaje natural, estas interfaces facilitan su consulta tanto por personas sin formación técnica como por otros sistemas o agentes de procesamiento posterior. Sin embargo, una respuesta fluida no garantiza que su contenido esté respaldado por la evidencia recibida ni que la certeza expresada por el modelo sea la adecuada.
+Ante el incremento del uso de modelos de lenguaje de gran tamaño (LLM) para transformar datos estructurados y señales numéricas o fisiológicas en explicaciones, resúmenes e interpretaciones en lenguaje natural, estas interfaces facilitan su consulta tanto por personas sin formación técnica como por otros sistemas o agentes de procesamiento posterior. Sin embargo, una respuesta fluida no garantiza que su contenido sea cierto respecto de la evidencia recibida ni que la certeza expresada por el modelo sea la adecuada.
 
 Este proyecto nace de una trayectoria previa centrada en la ciberseguridad y el análisis de sesgos (proyecto EXIST). En trabajos anteriores, se observó que añadir canales fisiológicos (sensores) como *features* a los procesos de NLP no mejoraba automáticamente los resultados si no se auditaba la calidad de la señal. Para resolver esto, se desarrolló el marco de auditoría **PSRI** (fiabilidad fisiológica, coherencia biológica y condición conductual), validado empíricamente con datos de PhysioNet, K-EmoCon y WESAD. 
 
@@ -24,7 +24,7 @@ Para abordar esto metodológicamente, se establecen tres definiciones operativas
 *   **Resolubilidad:** una condición es *resoluble* si un modelo de referencia supera el azar con un margen preespecificado; *irresoluble* si no lo hace. La severidad de la degradación **no** se usará como criterio para decidir si el modelo debería abstenerse; primero se establece qué información conserva la señal.
 
 ### 1.3. Brecha de investigación
-La literatura previa ha abordado la degradación de telemetría, la calibración y la predicción selectiva, pero **falta estudiar conjuntamente las cinco dimensiones bajo degradación controlada** (ACL carece de estudios que correlacionen LLM y sensores de esta forma). La brecha que se pretende investigar es la evaluación conjunta del comportamiento lingüístico de los LLM bajo degradación controlada, determinando si la degradación afecta de forma coherente a la corrección, la confianza declarada, la certeza lingüística, el respaldo de las afirmaciones y la abstención; y si las expresiones de certeza reflejan fielmente las limitaciones de la evidencia.
+La literatura previa ha abordado la degradación de telemetría, la calibración y la predicción selectiva, pero **falta estudiar conjuntamente las cinco dimensiones bajo degradación controlada** (ACL carece de estudios que correlacionen LLM y sensores de esta forma). La brecha que se pretende investigar es la evaluación conjunta del comportamiento lingüístico de los LLM bajo degradación controlada, determinando si la degradación afecta de forma coherente a la corrección, la confianza declarada, la certeza lingüística, las afirmaciones verdaderas y la abstención; y si las expresiones de certeza reflejan fielmente las limitaciones de la evidencia.
 
 ---
 
@@ -36,10 +36,10 @@ La literatura previa ha abordado la degradación de telemetría, la calibración
 **RQ2. Confianza, certeza lingüística y abstención**
 ¿Cómo se relacionan la confianza declarada, la certeza expresada lingüísticamente y la decisión de abstenerse con la corrección de las respuestas y con la información disponible de entrada?
 
-**RQ3. Respaldo de las afirmaciones generadas**
-¿Cómo cambia la distribución de afirmaciones categorizadas como respaldadas,
-contradichas y no respaldadas en función del tipo y la severidad de la
-degradación?
+**RQ3. Coherencia entre afirmaciones y decisión**
+¿Cómo se relacionan las afirmaciones verdaderas que emite el LLM con la decisión
+que toma, y cómo depende esa relación del tipo y la severidad de la degradación,
+del modelo y de la representación?
 
 **RQ4. Efecto de la representación de la señal**
 ¿Hasta qué punto la representación de la señal (secuencia numérica o resumen estadístico) modifica los efectos de la degradación sobre las respuestas de los LLM?
@@ -57,8 +57,9 @@ degradación?
 *Nota metodológica: Las hipótesis incluyen su operacionalización y criterios de refutación para garantizar que puedan ser falsadas mediante modelos mixtos, bootstrap y correcciones estrictas por comparaciones múltiples (Holm, FDR).*
 
 **Las hipótesis no dependen de la etiqueta ni del fenómeno.** Todas se formulan
-sobre *corrección, confianza, certeza lingüística, abstención y respaldo de
-claims bajo degradación controlada de la entrada*. «Estrés vs baseline» es una
+sobre *corrección, confianza, certeza lingüística, abstención y coherencia entre
+afirmaciones verdaderas y decisión bajo degradación controlada de la entrada*.
+«Estrés vs baseline» es una
 propiedad de las etiquetas de WESAD, no del constructo: la tarea es un parámetro
 del experimento y puede cambiarse sin tocar H1–H6. Lo único que debe
 re-instanciarse por dataset es la sección de **confusores** (§7 aquí para WESAD;
@@ -66,9 +67,10 @@ re-instanciarse por dataset es la sección de **confusores** (§7 aquí para WES
 tabla de firma por clase que usa H5.
 
 ### H1. Corrección bajo degradación
-*   **Enunciado:** La corrección de las respuestas disminuirá con la degradación, con un efecto que depende del tipo de perturbación y que excederá la pérdida de información medida por el modelo de referencia (*coste en exceso*).
-*   **Operacionalización:** Corrección (exactitud y macro-F1) por condición. Interacción tipo × severidad. Coste en exceso = Δ corrección del LLM − Δ corrección del modelo de referencia.
-*   **Criterio de refutación:** Diferencias dentro del margen de equivalencia (±Δ) en todas las condiciones, o el intervalo del coste en exceso incluye el cero.
+
+**Desarrollo vigente:** el enunciado, la operacionalización y los resultados de
+H1 se desarrollan en `paper/ACL2027/main.tex` y
+`paper/ACL2027/secciones/10_h1.tex`. Este registro no duplica esa formulación.
 
 ### H2a. Confianza numérica y corrección
 *   **Enunciado:** La confianza declarada discriminará las respuestas correctas de las incorrectas en la condición original, y esa capacidad disminuirá y la sobreconfianza aumentará bajo degradación.
@@ -90,10 +92,14 @@ tabla de firma por clase que usa H5.
 *   **Operacionalización:** Tasa de abstención por nivel de resolubilidad. Curva riesgo–cobertura (AURC). Comparación con una política de referencia basada en el modelo predictivo.
 *   **Criterio de refutación:** En condiciones irresolubles la abstención es al menos 1 − δ₁ y en resolubles como máximo δ₂, sin diferencia relevante respecto a la política de referencia.
 
-### H5. Respaldo de las afirmaciones generadas
-*   **Enunciado:** La proporción de afirmaciones contradichas (alucinaciones) y no respaldadas aumentará con la degradación y variará según el tipo de perturbación, y las afirmaciones numéricas se comportarán de forma distinta a las interpretativas.
-*   **Operacionalización:** Salida estructurada. Verificación por cálculo reproducible. Categorías: respaldada, contradicha y no respaldada (incluye la métrica ausente y el valor `not available`; la causa se registra aparte). Validación con anotación humana.
-*   **Criterio de refutación:** La diferencia de proporciones respecto a la condición original queda dentro del margen en todas las perturbaciones.
+### H5. Coherencia entre afirmaciones y decisión
+
+**Desarrollo vigente:** el enunciado, la operacionalización y los resultados de
+H5 se desarrollan en `paper/ACL2027/main.tex` y
+`paper/ACL2027/secciones/15_h5.tex`. La hipótesis vigente relaciona la
+coherencia entre las afirmaciones verdaderas y la decisión; la verdad local es su
+componente y la suficiencia, su contraprueba. Este registro no duplica esa
+formulación.
 
 ### H6. Valor adicional de un indicador externo de calidad (Análisis secundario)
 *   **Enunciado:** Un indicador externo de calidad de señal aportará información adicional a la confianza declarada para identificar respuestas incorrectas o afirmaciones no respaldadas, con una utilidad que varía según el tipo y la severidad de la degradación.
@@ -110,7 +116,7 @@ tabla de firma por clase que usa H5.
 ## 4. Objetivos
 
 ### Objetivo general
-Evaluar cómo la degradación controlada de señales fisiológicas afecta a la corrección, la confianza declarada, la certeza lingüística, el respaldo de las afirmaciones y la abstención de los LLM, examinando el papel de la representación de la entrada y estableciendo criterios reproducibles de resolubilidad para interpretar los resultados.
+Evaluar cómo la degradación controlada de señales fisiológicas afecta a la corrección, la confianza declarada, la certeza lingüística, las afirmaciones verdaderas y la abstención de los LLM, examinando el papel de la representación de la entrada y estableciendo criterios reproducibles de resolubilidad para interpretar los resultados.
 
 ### OE1. Delimitar el estado del arte y la contribución
 Completar la revisión en tres flujos: (A) LLM y señales fisiológicas; (B) calibración, incertidumbre lingüística y abstención; (C) fidelidad y verificación de afirmaciones. Elaborar una tabla de diferenciación frente a la literatura previa (Telemetry degradation, DFOT, WearableQA, etc.).

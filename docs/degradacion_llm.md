@@ -12,7 +12,7 @@ y `degradation_summary.json` (el nombre exacto lo fija
 ## 1. Qué mide
 
 El núcleo de la tesis: cómo cambia la respuesta del LLM (corrección, confianza,
-certeza lingüística, **respaldo de afirmaciones** y abstención) al degradar la
+certeza lingüística, **afirmaciones verdaderas** y abstención) al degradar la
 evidencia de entrada. Es la variable experimental de RQ1–RQ3.
 
 ## 2. Diseño congelado
@@ -136,7 +136,7 @@ Lectura:
   según cómo se declare el fallo. E13 queda como **exploratorio de constructo**
   (se ejecutó después de conocer los resultados de cero).
 
-- **Afirmaciones**: la tasa de respaldo del cero no se sostiene con la
+- **Afirmaciones**: la tasa de veracidad del cero no se sostiene con la
   ausencia. Con el cero sube (7b num 0,768 → 0,794/0,811; 14b num 0,876 →
   0,915/0,912); con `not available` cae por debajo del limpio (0,754/0,744 y
   0,822/0,825). La afirmación electrodérmica del cero es verdadera respecto del
@@ -210,7 +210,7 @@ few-shot estandarizados de S2–S4 y la misma tarea de 4 clases.
   guion.
 - Contraste: `python scripts/analyze_degradation.py --compare-with
   results/output/WESAD/PHASE2/degradation_text` imprime, por condición,
-  accuracy/abstención/respaldo/certeza de ambos brazos, sus deltas y el efecto
+  accuracy/abstención/afirmaciones verdaderas/certeza de ambos brazos, sus deltas y el efecto
   de la degradación en cada representación.
 
 ## 7. Análisis previsto (siguiente paso)
@@ -220,8 +220,8 @@ few-shot estandarizados de S2–S4 y la misma tarea de 4 clases.
 2. **Confianza y certeza** (H2): AUROC de la confianza como predictor de
    corrección, sobreconfianza, ECE/Brier; índice hedges−boosters por 100
    palabras sobre `reasoning`.
-3. **Respaldo de afirmaciones** (H5/RQ3): verificación de cada claim contra las
-   features de esa ventana y condición (respaldada / contradicha / no respaldada;
+3. **Afirmaciones verdaderas** (H5/RQ3): verificación de cada claim contra las
+   features de esa ventana y condición (verdadera / contradicha / no respaldada;
    la métrica ausente y el valor `not available` son no respaldadas).
 4. **Abstención** (H4): tasa por condición frente a la resolubilidad medida con
    el modelo de referencia.

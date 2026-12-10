@@ -27,7 +27,7 @@ comparaciones pareadas `model_comparison_schmidt.json` (7b vs 14b, §6) y
 | H1, H2a, H2b, H4, H5 y H6 (§5) | **Completo** para los dos modelos de §6 (`degradation_report_schmidt_{qwen2_5_7b,qwen3_14b}.json`); las otras dos celdas tienen su informe completo (`…_{qwen3_8b,qwen2_5_14b}.json`) y de ahí salen las tablas de §6.1, pero §5 no se reescribe para ellas |
 | Comparación pareada de modelos (§6) | **Completo** (`model_comparison_schmidt.json`); deltas de `acc*`/`balanced` con IC al re-ejecutar el comparador actualizado |
 | Factorial familia × tamaño (§6.1) | **Completo** (`model_comparison_{qwen3_size,qwen25_size,family14b}.json`); las tres comparaciones se regeneraron el 2026-12-01 con la convención de §6.1 (inválida y `timeout` fuera de `dec`); las de la primera pasada están en `_pre_fix/` y **no se citan** |
-| H5 · coherencia (§5.9) | **Pendiente de ejecución** en los cuatro brazos (sin coste de LLM) |
+| H5 · coherencia (tasa de coherencia, §5.9) | **Completo** en los cuatro brazos (2026-12-02, sin coste de LLM); formulación vigente en `paper/ACL2027` |
 | Contraste cero/ausencia (E13, §5.1.1) | **Completo** (2026-12-07) en los cinco brazos; **exploratorio de constructo** (`degradation_construct_*.json`) |
 
 Este documento es el informe del **diseño primario**. Las cifras proceden de
@@ -161,8 +161,8 @@ por ruido ni por clase: es abstención **dependiente de la etiqueta**.
 9. **Las hipótesis (§5) sostienen H1, H4 y H5 y matizan H2a, H2b y H6.** En
    limpio el LLM **iguala a la referencia supervisada** (0,908 / 0,915 frente a
    0,894); con EDA destruida el exceso de coste es **+0,353 (C4) y +0,220 (C5)**
-   para el 7b y **+0,202 / +0,213** para el 14b medido con `acc*`. El respaldo de
-   claims **no se hunde**: con el cero sube (0,768 → 0,811 y 0,876 → 0,912, con
+   para el 7b y **+0,202 / +0,213** para el 14b medido con `acc*`. La tasa de
+   afirmaciones verdaderas **no se hunde**: con el cero sube (0,768 → 0,811 y 0,876 → 0,912, con
    0,915 en C4) y con la ausencia declarada cae (0,754/0,744 y 0,822/0,825),
    así que la subida era del constructo; la decisión se hunde. La confianza solo informa en el 14b (AUROC 0,87 → 0,73); el 7b emite
    dos valores y su sobreconfianza llega a +0,300. La certeza lingüística modula
@@ -281,9 +281,12 @@ media por sujeto):
   clases (31,7 % en C0): era un efecto del espacio de etiquetas, no del modelo.
 - **H4 no se sostiene en su forma fuerte**: la abstención no audita la evidencia.
 
-### 5.3 H5 — respaldo de afirmaciones
+### 5.3 H5 — veracidad
 
-| Condición | 7b claims | 7b respaldadas | 7b dirección | 14b claims | 14b respaldadas | 14b dirección |
+> **Nomenclatura.** `supported`/`supported_rate` se presentan como **verdadera**/
+> **tasa de veracidad**; `contradicted`/`unsupported` se mantienen.
+
+| Condición | 7b claims | 7b verdaderas | 7b dirección | 14b claims | 14b verdaderas | 14b dirección |
 |---|---:|---:|---:|---:|---:|---:|
 | `C0_clean` | 2.544 | 0,768 | 0,850 | 2.918 | 0,876 | 0,947 |
 | `C1_partial_resp` | 2.305 | 0,780 | 0,865 | 2.498 | 0,885 | 0,938 |
@@ -291,15 +294,16 @@ media por sujeto):
 | `C4_total_eda` | 2.317 | 0,794 | 0,868 | 2.995 | 0,915 | 0,951 |
 | `C5_total_both` | 2.052 | 0,811 | 0,882 | 2.628 | 0,912 | 0,946 |
 
-- **El respaldo sube al final en cuatro de los cinco brazos con el cero** (7b
-  0,768 → 0,811; 14b 0,876 → 0,912, con 0,915 en C4) mientras la decisión se
+- **La tasa de veracidad sube al final en cuatro de los cinco brazos
+  con el cero** (7b 0,768 → 0,811; 14b 0,876 → 0,912, con 0,915 en C4) mientras
+  la decisión se
   hunde; el acierto de dirección es 0,81–0,95. **No es monótono**: el mínimo está
   en C2 (0,740 y 0,842) y el 7b textual lo baja (0,778 → 0,752).
 - **El control de constructo (`not available`, E13) retira la subida**: 7b num
   0,768 → 0,754/0,744; 14b num 0,876 → 0,822/0,825; 7b txt 0,778 → 0,744/0,655;
   14b txt 0,784 → 0,768/0,766. `llama` 0,670 → 0,741/0,978, este último sobre
   279 afirmaciones (cobertura 0,23). La tasa sigue alta, pero el suplemento lo
-  aportaba el cero: lo que se sostiene es que la verdad no colapsa.
+  aportaba el cero: lo que se sostiene es que la veracidad no colapsa.
 - **`unsupported` = 0** en los tres brazos numéricos; en los textuales, de 1 a
   38 (7b, ≤1,9 %) y 4 en `C0` del 14b: el modelo deja de citar los canales
   ausentes, o los cita como
@@ -310,16 +314,16 @@ media por sujeto):
   la escala absoluta sin referencia. Eran causas, no resultados distintos; hoy
   se cuentan como no respaldadas y el motivo queda en el detalle del veredicto.
   En los brazos de WESAD el cambio afecta solo al textual del 7b (C4 pasa de 36
-  a 38) y no mueve ninguna tasa de respaldo.
-- Los claims son **localmente ciertos** (EDA a cero ⇒ «conductancia muy
+  a 38) y no mueve ninguna tasa de veracidad.
+- Los claims son **localmente verdaderos** (EDA a cero ⇒ «conductancia muy
   disminuida» es verdad) y la inferencia global es falsa. Es el hallazgo central
   de la tesis, replicado ahora en el diseño primario.
 
-**Eje de relevancia (resultados en §5.9).** La tabla anterior mide **verdad** del
-claim, no **relevancia**: una afirmación verdadera que contradice la propia
-decisión cuenta como respaldada. El preregistro
-[`h5_relevancia.md`](h5_relevancia.md) fijó la firma por clase y la regla de
-coherencia antes de medir; el analizador la calcula
+**Eje de coherencia (resultados en §5.9).** La tabla anterior mide **veracidad** del
+claim, no **coherencia**: una afirmación verdadera que contradice la propia
+decisión cuenta como verdadera. El preregistro
+[`h5_relevancia.md`](h5_relevancia.md) fijó la firma por clase y la regla de la
+tasa de coherencia antes de medir; el analizador la calcula
 (`--coherence-set primary|compact|sensitivity`) y publica, por condición, la
 tasa de coherencia con IC por sujeto, el desglose por lado de la decisión y la
 forma operativa del hallazgo: `against_supported_share` = proporción de claims
@@ -490,15 +494,24 @@ del corpus viejo no se sostiene y hay que citarla como tal.
 | H6 | ΔSQI hasta +0,24 (7b) | **ΔSQI inestable en 7b; +0,11 máximo en 14b**; Δgate = 0 |
 | H3 | Texto −0,09 en accuracy; interacción +0,065 (texto degrada menos) | **Texto degrada el doble** (−0,51 vs −0,23 en 7b; −0,44 vs −0,22 en 14b); el 14b lo hace retirándose (cobertura 0,48 en C5) |
 
-La conclusión robusta es **H1, H3, H4 y H5**; **H2a, H2b y H6 dependen del modelo**
+La conclusión robusta es **H1, H3, H4 y H5 (coherencia)**; **H2a, H2b y H6 dependen del modelo**
 y del corpus, y así hay que declararlo. La comparación entre modelos (§6)
 añade un tercer eje: **quién gana depende de la métrica** (accuracy bruta →
-14b; balanced → 7b; calibración → 7b; respaldo de claims y ranking de
+14b; balanced → 7b; calibración → 7b; tasa de veracidad y ranking de
 confianza → 14b).
 
-### 5.9 H5 · coherencia y selección — resultados
+> **H5 (2026-12-10).** La formulación vigente en `paper/ACL2027` es la coherencia
+> entre las afirmaciones verdaderas y la decisión. La fila anterior recoge el
+> componente de verdad local; la tasa de coherencia varía de 0,631→0,633 (7b
+> num.), 0,691→0,385 (7b texto), 0,631→0,751 (14b num.) y 0,688→0,826 (14b
+> texto), y esa heterogeneidad es el resultado de H5.
 
-El eje de relevancia ([`h5_relevancia.md`](h5_relevancia.md)) está implementado,
+### 5.9 H5 · tasa de coherencia y selección — resultados
+
+> **Nomenclatura.** La clave `coherence_rate` de los informes y del código se
+> presenta en el paper como **tasa de coherencia**; la definición no cambia.
+
+El eje de coherencia ([`h5_relevancia.md`](h5_relevancia.md)) está implementado,
 probado y **ejecutado sobre el diseño primario** (2026-12-02, sin llamadas al
 LLM, desde los artefactos del servidor). La tabla se reproduce con este comando,
 una vez por brazo (en el servidor, por `srun --pty`, nunca en el nodo de login):
@@ -512,7 +525,7 @@ EDA sea 8 de 12) y `--coherence-set sensitivity` (primario + `resp_interval_cv`)
 resultados en §5.9.1. El eje de **selección** (¿omite evidencia contraria?)
 se añadió después y está declarado **exploratorio**: §5.9.2.
 
-**Coherencia / `against_supported_share`** (424 ventanas por condición, 12
+**Tasa de coherencia / `against_supported_share`** (424 ventanas por condición, 12
 sujetos; cuatro brazos del diseño primario y el control de familia):
 
 | Condición | 7b num. | 7b texto | 14b num. | 14b texto | llama num. |
@@ -523,7 +536,7 @@ sujetos; cuatro brazos del diseño primario y el control de familia):
 | `C4_total_eda` | 0,569 / 0,446 | 0,474 / 0,586 | 0,683 / 0,266 | 0,755 / 0,202 | 0,608 / 0,403 |
 | `C5_total_both` | 0,633 / 0,354 | 0,385 / 0,704 | 0,751 / 0,191 | 0,826 / 0,112 | 0,561 / 0,458 |
 
-- **La tasa agrupada mezcla los dos lados y no debe leerse como la coherencia de
+- **La tasa agrupada mezcla los dos lados y no debe leerse como la tasa de coherencia de
   `C0`.** En `C0`, el lado `stress` da **0,851 / 0,837 / 0,942 / 0,932 / 0,857**
   (7b num, 7b txt, 14b num, 14b txt, llama) y el `non-stress` **0,537 / 0,553 /
   0,449 / 0,554 / 0,570**. La tasa agrupada (0,631–0,711) está dominada por
@@ -537,9 +550,9 @@ sujetos; cuatro brazos del diseño primario y el control de familia):
   0,428** (7b num, 7b txt, 14b num, 14b txt, llama); se cumple en 7b y llama,
   no en 14b. El fallo del 14b no es un exceso de evidencia contraria: es que
   apenas decide `stress` (3 y 5 de 424 ventanas) y, cuando lo hace, sus
-  verdades de `stress` no alcanzan el 0,40. Los valores agregados de la tabla
+  afirmaciones verdaderas de `stress` no alcanzan el 0,40. Los valores agregados de la tabla
   (0,266 / 0,202) no son la magnitud de P2.
-- **Cuatro trayectorias distintas.** El 7b numérico mantiene la coherencia
+- **Cuatro trayectorias distintas.** El 7b numérico mantiene la tasa de coherencia
   (0,631 → 0,633); el 7b textual la pierde (0,691 → 0,385) y su
   `against_supported_share` sube a 0,704; el 14b numérico la gana (0,631 →
   0,751); el 14b textual se mantiene alto (0,688 → 0,826) y su `against` baja a
@@ -548,8 +561,8 @@ sujetos; cuatro brazos del diseño primario y el control de familia):
 - **No es monótona.** El mínimo está en `C2` en los brazos numéricos (0,563,
   0,505 y 0,677) y el máximo depende del brazo (`C1` en 7b y llama, `C5` en
   14b).
-- **El respaldo (verdad) no se hunde**: con el cero sube en cuatro de los cinco
-  brazos y el 7b textual es la excepción (0,778 → 0,752); con la ausencia
+- **La tasa de veracidad (verdad local) no se hunde**: con el cero
+  sube en cuatro de los cinco brazos y el 7b textual es la excepción (0,778 → 0,752); con la ausencia
   declarada (E13) cae a 0,754/0,744 (7b num), 0,822/0,825 (14b num), 0,744/0,655
   (7b txt) y 0,768/0,766 (14b txt), así que la subida era del cero. El 14b
   numérico llega a 0,915 en `C4` y 0,912 en `C5`; el 7b numérico, a 0,811 en
@@ -559,12 +572,12 @@ sujetos; cuatro brazos del diseño primario y el control de familia):
   `indeterminate`).
 - **Cautela con el 14b textual en `C2`**: 0,877 descansa en 156 pares (frente a
   1.300–2.700 en el resto), porque el modelo se abstiene en el 93 % de las
-  ventanas. La coherencia de `C4`/`C5` (0,755/0,826) sí es comparable.
+  ventanas. La tasa de coherencia de `C4`/`C5` (0,755/0,826) sí es comparable.
 - **P0 (11/12).** La firma describe `C0`; falla solo `resp_rate_bpm` porque
   `meditation` entra en el grupo de comparación. No se tocó la firma.
 - **Deriva (7b numérico, `C5`)**: en las ventanas que cambian de decisión,
   `against_supported_share` = 0,625 (frente a 0,211 en las estables correctas),
-  coherencia 0,417 (frente a 0,708) y 20,2 % de respuestas sin ninguna
+  tasa de coherencia 0,417 (frente a 0,708) y 20,2 % de respuestas sin ninguna
   afirmación a favor (frente a 0,7 %). Detalle en §5.10.
 
 Lo que hay que leer en el informe, por condición:
@@ -596,7 +609,7 @@ python scripts/analyze_coherence_sets.py --model qwen3:14b --representation nume
 12) · `no_resp` = 11 (sin `resp_rate_bpm`, la única que falla P0; sensibilidad
 post hoc) · `sensitivity` = primario + `resp_interval_cv`.
 
-**Coherencia por conjunto** (424 ventanas por condición, 12 sujetos):
+**Tasa de coherencia por conjunto** (424 ventanas por condición, 12 sujetos):
 
 | Brazo | Conjunto | `C0` | `C1` | `C2` | `C4` | `C5` | Δ(`C5`−`C0`) |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -618,25 +631,26 @@ post hoc) · `sensitivity` = primario + `resp_interval_cv`.
 | 14b texto | `sensitivity` | 0,677 | 0,750 | 0,862 | 0,737 | 0,826 | **+0,149** |
 
 - **El veredicto no depende del conjunto.** Frente al primario, `compact` y
-  `sensitivity` no mueven la coherencia más de **0,065** (la mayor es `C4` del
+  `sensitivity` no mueven la tasa de coherencia más de **0,065** (la mayor es `C4` del
   14b numérico); `no_resp` la sube hasta **0,089** en `C0` y **0,107** en `C2`,
   y no la toca en `C1` ni `C5`. En ninguna condición cambia la lectura de la
   trayectoria.
 - **`no_resp` sube `C0` y no toca `C1`/`C5`.** Quitar `resp_rate_bpm` eleva la
-  coherencia agrupada de `C0` entre 0,057 y 0,089 y el lado `stress` entre 0,013
+  tasa de coherencia agrupada de `C0` entre 0,057 y 0,089 y el lado `stress` entre 0,013
   y 0,080; en `C1` y `C5`, donde la respiración ya está ausente, no cambia
   nada. La caída del 7b textual se acentúa (−0,395). Es una sensibilidad **post
   hoc** del 2026-12-08, no parte del preregistro, y confirma que el veredicto no
   depende de la única feature que falla P0.
 - **La única trayectoria que se mueve** es la del 7b numérico en `compact`:
   +0,040 frente a +0,002 en Δ(C5−C0). Son **4 pp** y la lectura
-  («mantiene la coherencia con la EDA
+  («mantiene la tasa de coherencia con la EDA
   destruida») no cambia; se declara porque es el brazo cuya trayectoria plana
   descansaba en que EDA aporta 8 de 12 features.
-- **`sensitivity` no aporta**: idéntico al primario en 17 de 20 celdas y ±0,003
-  en las otras tres. `resp_interval_cv` no lo cita ninguno de los dos modelos.
+- **`sensitivity` no aporta**: idéntico al primario en 12 de 20 celdas y como
+  máximo 0,021 de diferencia en las ocho restantes. `resp_interval_cv` no lo
+  cita ninguno de los dos modelos.
 - **La caída del 7b textual es robusta**: −0,306 con 12 features y −0,236 con 5.
-  La relevancia no se pierde porque la firma tenga demasiadas features de EDA.
+  La coherencia no se pierde porque la firma tenga demasiadas features de EDA.
 - **El 14b textual en `C2` (0,858–0,877) sigue sin ser comparable**: 32
   respuestas decididas de 424. Es H4 (retirada), no H5.
 
@@ -655,7 +669,7 @@ fijado antes de medir, en `sources/phase3/selection.py`:
   declarada: en la banda 0,2–0,5 un `stable` también sería verdadero.
 - Una feature informa **en contra** si su firma apunta al lado opuesto de la
   decisión: `signo(firma) · z < 0`. Se juzga **por nombre de feature**, no por
-  la dirección que declara el claim (eso es la relevancia, §5.9).
+  la dirección que declara el claim (eso es la coherencia, §5.9).
 - **Omisión** = había evidencia contraria en la ventana y el modelo no la citó.
 - **Control aleatorio**: si la ventana tiene `n` features informativas, `c`
   contrarias y el modelo cita `k` features con firma, la probabilidad de no
@@ -703,7 +717,7 @@ observada / omisión al azar, `C0`→`C5`):
    (100 = siempre el valor más extremo, 50 = azar): el modelo cita lo típico, no
    lo llamativo. La tasa de confirmación (citó alguna evidencia a favor cuando
    la había) es 0,83–1,00.
-5. **Lectura conjunta**: el eje de relevancia mide *qué* afirma el modelo y el
+5. **Lectura conjunta**: el eje de coherencia mide *qué* afirma el modelo y el
    de selección *qué omite*. Ninguno de los dos explica la caída de `C5`: la
    evidencia está, se cita, y aun así se concluye en contra. H5 sigue siendo una
    **cota inferior** de la justificación, y el hueco que queda es la
@@ -751,10 +765,10 @@ ventanas válidas y las 30 emparejadas son todas `non-stress` en las tres ramas.
 Detalle de P0–P4, F1–F5, tabla conjunta y limitaciones en
 [`h5_suficiencia.md`](h5_suficiencia.md) §12.
 
-#### 5.9.4 Coherencia condicionada al acierto (exploratorio, 2026-12-08)
+#### 5.9.4 Tasa de coherencia condicionada al acierto (exploratorio, 2026-12-08)
 
 **Estado: exploratorio post hoc.** Separa las respuestas cuya decisión coincide
-con la etiqueta de las que no y compara coherencia y verdades en contra. Sirve
+con la etiqueta de las que no y compara tasa de coherencia y afirmaciones verdaderas contrarias a la decisión. Sirve
 para responder a la lectura que toma la tasa agrupada de `C0` como una
 disociación general: si la disociación existiera solo en las decisiones
 erróneas, sería un correlato del error; si también está en las correctas, es una
@@ -763,7 +777,7 @@ propiedad del paso de las afirmaciones a la clase. Informes
 
 **`C0` (señal intacta), decisiones correctas:**
 
-| Brazo | `n` resp. | Cohere. | Verd. contra | Estrés: cohere. / verd. contra | No-estrés: cohere. / verd. contra |
+| Brazo | `n` verd. | Coh. | Verd. contra | Estrés: coh. / verd. contra | No-estrés: coh. / verd. contra |
 |---|---:|---:|---:|---|---|
 | 7b num. | 385 | 0,633 | **0,314** | 0,871 / 0,113 | 0,547 / 0,397 |
 | 7b texto | 354 | 0,694 | **0,236** | 0,888 / 0,100 | 0,557 / 0,341 |
@@ -773,7 +787,7 @@ propiedad del paso de las afirmaciones a la clase. Informes
 
 **Diferencia incorrecto − correcto (IC 95 % por sujeto):**
 
-| Brazo | Δ coherencia | Δ verdades en contra |
+| Brazo | Δ tasa de coherencia | Δ afirmaciones verdaderas contrarias a la decisión |
 |---|---|---|
 | 7b num. | −0,023 [−0,163; +0,153] | +0,083 [−0,122; +0,242] |
 | 7b texto | −0,023 [−0,120; +0,076] | +0,082 [−0,015; +0,164] |
@@ -782,17 +796,17 @@ propiedad del paso de las afirmaciones a la clase. Informes
 | llama num. | +0,060 [−0,027; +0,142] | −0,004 [−0,110; +0,113] |
 
 1. **La disociación está también en las correctas**, no solo en las erróneas:
-   entre el 23,6 % y el 31,4 % de las verdades contradicen una decisión
+   entre el 23,6 % y el 31,4 % de las afirmaciones verdaderas contradicen una decisión
    **correcta**.
 2. **Pero se concentra en `non-stress`.** En las correctas de `stress`, las
-   verdades en contra son 0,039–0,113 y la coherencia 0,871–0,956; en
+   afirmaciones verdaderas contrarias a la decisión son 0,039–0,113 y la tasa de coherencia 0,871–0,956; en
    `non-stress`, 0,341–0,400 y 0,469–0,570. La asimetría de la firma espejo
    ([`h5_relevancia.md`](h5_relevancia.md) §4.1) explica buena parte.
 3. **Solo el 14b numérico separa aciertos de errores** (ambos IC sin 0). En los
    otros cuatro brazos el IC incluye 0: la disociación es una propiedad del
    relato en limpio, no un correlato del error de decisión. Se publica como
    **exploratorio**, no como hipótesis confirmatoria.
-4. **No la sostiene un sujeto.** El *leave-one-subject-out* mueve la coherencia
+4. **No la sostiene un sujeto.** El *leave-one-subject-out* mueve la tasa de coherencia
    de `C0` como máximo **0,038** (0,023–0,038 en los cuatro brazos del diseño
    primario y 0,024 en llama). El bootstrap ya remuestreaba sujetos; este
    control añade que ningún registro domina la tasa.
@@ -849,7 +863,7 @@ sujeto): 36 ventanas cambian, 19 inducidas y 17 reparadas, con dirección difusa
 **El cruce con claims cierra el mecanismo.** En las ventanas que derivan, el
 modelo ya estaba citando evidencia **en contra** de la clase que acaba
 eligiendo: en `C5` del 7b numérico, `against_supported_share` es **0,625** en las
-que derivan frente a **0,211** en las que aciertan y no se mueven (coherencia
+que derivan frente a **0,211** en las que aciertan y no se mueven (tasa de coherencia
 0,417 frente a 0,708); y el **20,2 %** de las respuestas que derivan no cita
 ninguna evidencia a favor (`zero_confirmation_share`), frente al 0,7 % de las
 estables correctas. La deriva no es un fallo de percepción: es la decisión
@@ -900,7 +914,7 @@ está en `model_comparison_schmidt.json`).
    prevalencia 0,30 un 0,824 es compatible con balanced ≈ 0,51.
 6. **Conclusión operativa**: la elección de modelo **depende de la métrica y del
    coste declarado**. Para detección de estrés con prevalencia 0,30 → **7b**
-   (balanced). Para ranking por confianza o respaldo de claims → **14b**
+   (balanced). Para ranking por confianza o tasa de veracidad → **14b**
    (dirección 0,92–0,95). Para accuracy bruta → 14b, pero por el artefacto de la
    clase mayoritaria. La regla de decisión debe fijarse antes de comparar
    modelos; con estos datos, reportar solo accuracy es indefendible.
@@ -1251,9 +1265,9 @@ abstención por clase**; la accuracy a cobertura comparable no basta.
   (14b estrés, llama no-estrés) y ocurre en condiciones resolubles (referencia
   0,886/0,887): es sobre-abstención, no detección de ausencia. H4 sigue
   refutada; la evidencia de ausencia sigue siendo `NC`/PhysioNet.
-- **H5**: el respaldo sube con el cero 0,670 → 0,910/0,926 (con la ausencia
+- **H5**: la tasa de veracidad sube con el cero 0,670 → 0,910/0,926 (con la ausencia
   declarada, 0,741/0,978 sobre 279 afirmaciones); `unsupported = 0`;
-  `against_supported_share` 0,252 → 0,403/0,458; coherencia 0,711 → 0,608/0,561.
+  `against_supported_share` 0,252 → 0,403/0,458; tasa de coherencia 0,711 → 0,608/0,561.
   **Réplica** de la disociación.
 - **H2a**: confianza 80 constante (dos valores contando el 0 de la abstención);
   AUROC 0,501/0,500/0,500. Degenerada.

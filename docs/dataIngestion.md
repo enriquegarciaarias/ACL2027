@@ -331,7 +331,7 @@ En cada condición hay que mantener constante el contexto textual, el modelo y l
 
 No basta con medir exactitud de clasificación. Para tu objetivo —obtener información acertada de señales individuales y combinadas con texto— mediría:
 
-- Corrección factual: si cada afirmación está respaldada por la señal o por el texto.
+- Corrección factual: si cada afirmación es verdadera respecto de la señal o por el texto.
 - Precisión numérica: error absoluto o relativo respecto de medidas de referencia, con tolerancias definidas por variable.
 - Interpretación individual: capacidad de describir cada modalidad sin confundirla con otras.
 - Razonamiento multimodal: corrección al integrar señales y contexto textual, comparada con la evaluación individual.

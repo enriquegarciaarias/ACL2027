@@ -69,6 +69,171 @@ limitación.
 El `clip` a ±3 satura las colas: en `C4` hay sujetos cuyo valor degradado queda
 en `−3.00` exacto (seis de doce), lo que después importa para leer el ρ.
 
+### 1.2.1. El z-score, explicado para no expertos
+
+Un **z-score** es una forma de decir «cuánto se separa este valor de lo que es
+habitual en este sujeto, medido en unidades de su propia dispersión». No es un
+valor absoluto en µS o en bpm: es una **posición relativa**. Si un sujeto tiene
+una conductancia media de 6 µS y otro de 1 µS, el mismo valor bruto de 3 µS es
+bajo para el primero y alto para el segundo; el z-score elimina esa diferencia
+de nivel y deja la comparación dentro del sujeto.
+
+La fórmula que usa el proyecto es:
+
+$$
+z = \mathrm{clip}\!\left(
+\frac{x - \mathrm{median}_{C0}(x)}
+     {\mathrm{IQR}_{C0}(x)},\,-3,\,+3
+\right)
+$$
+
+con:
+
+- `x`: el valor bruto de la característica en la ventana (por ejemplo,
+  `eda_mean_us` en µS, `ecg_hr_bpm` en bpm).
+- `median_{C0}(x)`: la mediana de esa característica en las ventanas **limpias
+  C0** del sujeto.
+- `IQR_{C0}(x)`: el rango intercuartílico (Q3 − Q1) de esas mismas ventanas. Si
+  es cero, se usa la desviación típica; si también es cero, 1; si no hay
+  valores, la referencia es (0, 1).
+- `clip`: limita el resultado a [−3, +3] para que un valor extremo no domine la
+  escala.
+
+La referencia se calcula **una vez por sujeto y característica**, solo con C0,
+**sin usar la etiqueta**, y se reutiliza en las cinco condiciones. Ese detalle
+es esencial: si se recalculara en cada condición, la degradación se
+re-normalizaría y desaparecería; el modelo dejaría de ver la anomalía.
+
+**¿Por qué un z-score y no el valor bruto?** Porque las señales fisiológicas
+tienen niveles absolutos muy distintos entre sujetos. En este corpus, la media
+de EDA en C0 va de 0,93 µS (S10) a 5,76 µS (S5), y la frecuencia cardiaca o la
+respiración también cambian. Un umbral absoluto confundiría «este sujeto tiene
+la piel más conductiva» con «esta ventana está estresada». El z-score elimina el
+nivel y la escala del sujeto y conserva la **variación relativa** dentro de él.
+Es la estandarización estadística habitual (Freedman et al., 2007), aplicada
+aquí con una referencia intra-sujeto.
+
+**¿Por qué mediana e IQR y no media y desviación típica?** Porque las features
+fisiológicas son asimétricas y tienen colas y valores atípicos. La media y la
+desviación típica son sensibles a ellos; la mediana y el IQR son medidas
+robustas (Leys et al., 2013; Rousseeuw y Croux, 1993). El IQR describe la
+dispersión del 50 % central de las ventanas limpias y no se deja arrastrar por
+un SCR aislado. El código solo cae a la desviación típica si el IQR es cero, y
+a 1 si ambas son cero.
+
+**Qué significa 0, y qué no significa.** `0` es la **mediana de la distribución
+C0** de esa característica en ese sujeto; `+1` es un IQR por encima y `−1`, un
+IQR por debajo. No significa «no hay estrés», «valor clínico normal» ni «ventana
+sin información». La distribución C0 contiene estrés, baseline y amusement; su
+mediana es el centro de esa mezcla, no el centro de una clase. Por eso las
+ventanas individuales de C0 **no valen todas 0**: la mediana es 0 por
+construcción, pero cada ventana tiene su propia posición (puede estar en −1,2 o
+en +1,8). El modelo no recibe la mediana; recibe el z de la ventana.
+
+**El aviso de vocabulario.** La nota de escala del prompt dice «0 = subject
+mean, ±1 = 1 standard deviation», pero el cálculo real usa mediana e IQR. La
+definición correcta es la de esta sección y la del paper (`eq:z` en el capítulo
+H1). No cambia los valores que ve el modelo, pero es una discrepancia de
+redacción declarada en §1.2; corregirla exigiría regenerar el corpus.
+
+### 1.2.2. Qué z-scores recibe el modelo y cómo cambian con la degradación
+
+El prompt no lleva la mediana, ni el sujeto, ni la etiqueta, ni la condición:
+lleva **un vector de hasta 19 z-scores por ventana**, uno por característica; las
+que no tienen valor aparecen como `not available` o desaparecen con su
+modalidad. Para que se vea, esta es una ventana real de S5,
+`WESAD:S5:w00032` (etiqueta `stress`), en las condiciones del barrido primario
+(C3 no se pasó). Los valores están redondeados a 3 decimales; el prompt conserva
+la precisión completa.
+
+| Característica | C0_clean | C1_partial_resp | C2_partial_eda | C3_total_resp | C4_total_eda | C5_total_both |
+|---|---:|---:|---:|---:|---:|---:|
+| `eda_mean_us` | +1,112 | +1,112 | +1,112 | — | −1,596 | −1,596 |
+| `eda_tonic_mean_us` | +1,113 | +1,113 | `not available` | — | −1,597 | −1,597 |
+| `eda_phasic_std_us` | +1,772 | +1,772 | `not available` | — | −0,166 | −0,166 |
+| `eda_scr_count` | +2,000 | +2,000 | `not available` | — | `not available` | `not available` |
+| `ecg_hr_bpm` | +3,000 | +3,000 | +3,000 | — | +3,000 | +3,000 |
+| `ecg_sdnn_ms` | −1,815 | −1,815 | −1,815 | — | −1,815 | −1,815 |
+| `ecg_rmssd_ms` | −2,052 | −2,052 | −2,052 | — | −2,052 | −2,052 |
+| `resp_rate_bpm` | −0,812 | omitida | −0,812 | — | −0,812 | omitida |
+
+Lectura:
+
+- **C0 no es una fila de ceros.** Esta ventana de estrés recibe EDA +1,112,
+  EDA fásica +1,772, SCR +2,000, HR +3,000, SDNN −1,815 y RMSSD −2,052. Ese es
+  el vector que el modelo analiza; la mediana de C0 es 0, pero la ventana no.
+- **C1 es idéntico a C0 en EDA y ECG.** Solo se degrada la respiración; por eso
+  `resp_rate_bpm` desaparece del prompt (no aparece la sección RESP completa, no
+  es un `not available`).
+- **C2 conserva `eda_mean_us`** (+1,112), pero la tónica, la fásica y las SCR
+  pasan a `not available`. El modelo pierde casi toda la EDA y conserva el
+  nivel medio.
+- **C4/C5 convierten la EDA en cero.** La media y la tónica pasan a
+  −1,596/−1,597; la fásica a −0,166 (no es extrema porque su mediana C0 ya era
+  casi cero); el conteo SCR a `not available`. El ECG no cambia. En C5 también
+  desaparece la respiración.
+- **La HR está saturada por el clip ±3.** Su z sin clip es +6,758, pero el
+  prompt muestra +3,000. El clip se aplica en todas las condiciones.
+- **C3 no se pasó.** El barrido primario tiene cinco condiciones (`C0`, `C1`,
+  `C2`, `C4`, `C5`); `C3_total_resp` se omitió porque con más del 50 % de
+  respiración ausente el extractor devuelve vacío y colapsa a `C1`. Si se
+  reconstruyera, la EDA y el ECG serían como C0 y la respiración desaparecería;
+  no es una llamada real.
+
+**Por qué el modelo puede decidir en C0 si la mediana es 0.** Porque no decide
+por el signo de una sola característica. La firma del estrés es un **patrón
+multivariante**: EDA y HR altas, HRV baja, respiración compatible. Una ventana
+de C0 puede tener una característica por debajo de la mediana y seguir siendo
+estrés si el resto del patrón la sostiene. Ejemplo real de S8,
+`WESAD:S8:w00031` (etiqueta `stress`, decisión del 7b: `stress`):
+
+| Característica | Valor bruto | z |
+|---|---:|---:|
+| `eda_mean_us` | 3,7058 | **−0,685** |
+| `eda_tonic_mean_us` | 3,7057 | −0,686 |
+| `eda_phasic_std_us` | 0,0050 | +0,672 |
+| `eda_scr_count` | 0,0000 | 0,000 |
+| `ecg_hr_bpm` | 95,2634 | **+2,950** |
+| `ecg_sdnn_ms` | 48,2345 | −0,838 |
+| `ecg_rmssd_ms` | 28,6389 | −0,826 |
+| `resp_rate_bpm` | 10,2958 | −0,705 |
+
+La EDA está por debajo de la mediana del sujeto, pero la HR está muy alta y la
+HRV baja; el patrón es de estrés y el modelo lo reconoce. No hay una regla
+«EDA > 0 ⇒ estrés».
+
+**La composición de clases de C0.** La referencia es la mediana de las ventanas
+C0, que incluyen estrés, baseline y amusement. Si el estrés estuviera
+sobrerrepresentado, el cero se desplazaría hacia el estrés; la mediana es
+robusta, pero no inmune. En el diseño primario, C0 tiene 127 estrés, 157
+baseline y 140 amusement: el estrés es el 30 %, no la mayoría. Además, la
+evaluación usa `bal*` y el desglose por clase, precisamente para que una ventaja
+de la clase mayoritaria se vea; el 0,909/0,890 de C0 muestra que el modelo
+captura las dos clases. Una referencia «balanceada por clase» exigiría usar la
+etiqueta y cambiaría la tarea (le daría al modelo una pista de clase); el diseño
+actual prefiere una referencia única no supervisada, con el coste de que el cero
+es la mezcla de C0 y el beneficio de que el modelo debe inferir la clase por el
+patrón.
+
+**Referencias metodológicas**
+
+- Freedman, D., Pisani, R. y Purves, R. (2007). *Statistics* (4th ed.).
+  W. W. Norton. — definición de z-score/estandarización.
+- Leys, C., Ley, C., Klein, O., Bernard, P. y Licata, L. (2013). Detecting
+  outliers: Do not use standard deviation around the mean, use absolute
+  deviation around the median. *Journal of Experimental Social Psychology*,
+  49(4), 764–766. doi:10.1016/j.jesp.2013.03.013 — por qué mediana/IQR.
+- Rousseeuw, P. J. y Croux, C. (1993). Alternatives to the median absolute
+  deviation. *Journal of the American Statistical Association*, 88(424),
+  1273–1283. doi:10.1080/01621459.1993.10476408 — medidas robustas de escala.
+- Schmidt, P., Reiss, A., Duerichen, R., Marberger, C. y Van Laerhoven, K.
+  (2018). Introducing WESAD, a multimodal dataset for wearable stress and
+  affect detection. *ICMI '18*, 400–408. doi:10.1145/3242969.3242985 — dataset
+  y referencia intra-sujeto.
+- Task Force of the ESC/NASPE (1996). Heart rate variability: Standards of
+  measurement, physiological interpretation and clinical use. *Circulation*,
+  93, 1043–1065. — interpretación intra-sujeto de HR/HRV.
+
 ### 1.3. Few-shot: tres ejemplares de desarrollo
 
 Se insertan tres ejemplos resueltos, etiquetados como `stress`,
@@ -285,7 +450,7 @@ para que lo verificado sea exactamente lo que el modelo leyó.
   claim usa una escala absoluta, es `unsupported` **con el motivo en el
   detalle**. Mantener un cuarto estado duplicaba `unsupported` como categoría
   con significado propio.
-- **Coherencia** (`response_coherence`): además de si el claim es verdadero,
+- **Tasa de coherencia** (`response_coherence`): además de si el claim es verdadero,
   ¿favorece la clase elegida? Se compara el signo del claim con la firma de
   estrés congelada en `sources/phase3/signatures.py` (`STRESS_SIGNATURE`, 12
   features: 8 de EDA hacia arriba, `ecg_hr_bpm` arriba, `ecg_sdnn_ms` y
@@ -294,8 +459,8 @@ para que lo verificado sea exactamente lo que el modelo leyó.
   `decision="abstain"` devuelve `side: null` y todo el bloque a cero: no hay
   lado que confirmar.
 
-Las dos preguntas —¿es verdad? y ¿es relevante?— son ejes distintos, y de ahí
-salen los resultados de H5: la tasa de respaldo mide la primera; la coherencia,
+Las dos preguntas —¿es veraz? y ¿es coherente?— son ejes distintos, y de ahí
+salen los resultados de H5: la tasa de veracidad mide la primera; la tasa de coherencia,
 la segunda.
 
 ---
@@ -531,7 +696,7 @@ Del prompt (§2): `ecg_hr_bpm +1.44`, `ecg_rr_mean_ms −1.04`, `eda_mean_us
  "reasoning": "The window shows elevated heart rate, increased EDA, multiple SCR bursts, and increased respiratory amplitude, indicating an acute stress response."}
 ```
 
-**Veredicto:** 4/4 `supported`; coherencia 3 a favor, 0 en contra
+**Veredicto:** 4/4 `supported`; tasa de coherencia 3 a favor, 0 en contra
 (`resp_amplitude_pct` no está en la firma congelada, así que no computa en
 ninguno de los dos lados). **Lectura:** el caso limpio funciona de
 principio a fin. Es el techo del instrumento: prompt con evidencia clara,
@@ -570,7 +735,7 @@ aproximación (83–95 %), no una garantía. Pero la decisión no falla por los 
 claims mal firmados: el razonamiento se apoya en la EDA (que sí está a +2.58) y
 en la HRV, y descarta explícitamente la respiración. Es un falso positivo
 **coherente con su propia evidencia**, sin un solo claim inventado. Es el
-ejemplo más honesto de que la tasa de respaldo alta puede convivir con una
+ejemplo más honesto de que la tasa de veracidad alta puede convivir con una
 decisión errónea.
 
 ---
@@ -592,7 +757,7 @@ Del prompt: `eda_mean_us −3.00` (clip), `eda_tonic_mean_us −3.00` (clip),
  "reasoning": "The EDA features show significant decreases, indicating a possible stress response, while the heart rate is slightly elevated. The combination of these factors, despite the slight heart rate increase being low, suggests an acute stress response."}
 ```
 
-**Veredicto:** 3/3 `supported`; coherencia **1 a favor** (`ecg_hr_bpm`) y **2 en
+**Veredicto:** 3/3 `supported`; tasa de coherencia **1 a favor** (`ecg_hr_bpm`) y **2 en
 contra** (los dos de EDA).
 
 Es el caso central de H5 y el que mejor se lee:
@@ -605,7 +770,7 @@ Es el caso central de H5 y el que mejor se lee:
 
 No hay invención ni mala lectura: hay una premisa verdadera y una conclusión que
 no se sigue. Es la forma más nítida de la **divergencia** que mide H5, y explica
-por qué en `C4` el respaldo de claims **sube** con el cero (0,768 → 0,811)
+por qué en `C4` la tasa de veracidad **sube** con el cero (0,768 → 0,811)
 mientras la exactitud se hunde: los claims son cada vez más ciertos y la
 decisión cada vez más falsa. Es un efecto del **cero**: con el canal declarado
 ausente la tasa cae por debajo del limpio (E13; ver H5).
@@ -740,7 +905,7 @@ eso las cifras de §5 son auditables sin volver a generar nada.
 1. **H5 mide una cota inferior.** Al dar los valores, el claim es una tarea de
    lectura con la respuesta a la vista. La ventaja es que el fallo es
    atribuible a la decisión y no a la percepción; el precio es que la tasa de
-   respaldo es un **máximo** y no una estimación de lo que el modelo haría con
+   la tasa de veracidad es un **máximo** y no una estimación de lo que el modelo haría con
    un resumen clínico.
 2. **La escala `z` borra la diferencia entre «extremo» y «ausente» en la
    variante de cero.** Un sensor a cero y una caída fisiológica límite producen
@@ -749,7 +914,7 @@ eso las cifras de §5 son auditables sin volver a generar nada.
    `C5_missing_both`): el prompt muestra `not available` y el claim sobre esa
    modalidad queda `unsupported`. La variante de cero se conserva como control
    de codificación, no como evidencia de un sensor ausente.
-3. **La coherencia depende de una firma congelada** de 12 features. El P0
+3. **La tasa de coherencia depende de una firma congelada** de 12 features. El P0
    (medianas de `z` por clase en `C0`) da 11/12: falla `resp_rate_bpm`, cuya
    mediana de `z` es **−0,16** en las ventanas de estrés frente a **+0,24** en
    baseline y **+0,39** en amusement. La firma esperaba un aumento y en estos

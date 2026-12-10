@@ -244,7 +244,7 @@ sin temperatura.
 | **H2b** certeza lingüística | ¿El lenguaje del modelo (hedges/boosters) cambia con la degradación de forma coherente con su certeza real? |
 | **H3** representación × degradación | ¿La representación (numérica vs textual) afecta a cómo responde el modelo ante la degradación? |
 | **H4** adecuación de la abstención | ¿El modelo se abstiene cuando la evidencia es insuficiente, o decide incluso cuando no debería? |
-| **H5** respaldo de afirmaciones | ¿Las afirmaciones (claims) que hace el modelo están respaldadas por los valores que realmente vio? |
+| **H5** coherencia | ¿La coherencia entre las afirmaciones verdaderas y la decisión depende del modelo y la representación? |
 | **H6** indicador externo de calidad | ¿El SQI (indicador de calidad de señal) añade información útil más allá de la confianza del modelo? |
 
 | Hipótesis | Veredicto | Evidencia |
@@ -254,7 +254,7 @@ sin temperatura.
 | **H2b** certeza lingüística | **Apoyada en dirección** | Índice +0,13 → −1,12; hedges 0,39 → 0,71 con boosters estables. En el primario depende del modelo: 14b decididas −0,25 → −0,85; 7b no monótono |
 | **H3** representación × degradación | **Apoyada (dirección invertida respecto del corpus exploratorio)** | En el diseño primario el texto **duplica el coste de la degradación**: 7b −0,51 vs −0,23 y 14b −0,44 vs −0,22 (en utilidad). El 7b pierde 43 pp de accuracy en C5 sin abstenerse; el 14b se retira (cobertura 0,48) y su `Δacc` positivo es artefacto de cobertura. En el corpus de 4 clases (solo 7b) la interacción era +0,065, es decir, el texto degradaba menos |
 | **H4** adecuación de la abstención | **Refutada** | Infra-abstención (brecha error−abstención hasta +0,58) y sobre-abstención en limpio (12,5 %). Primario: el 7b no se abstiene nunca (brecha **+0,45** en C4); el 14b se retira por etiqueta, no por dificultad |
-| **H5** respaldo de afirmaciones | **Hallazgo principal** | El respaldo **sube** a 0,828 en C4 mientras la accuracy cae a 0,289, pero esa subida es del **cero**: con el canal declarado ausente la tasa cae por debajo del limpio (E13: 0,754/0,744 y 0,822/0,825). Primario (cero): 0,768 → 0,811 (7b) y 0,876 → 0,912 (14b; 0,915 en C4) mientras la decisión se hunde; mínimo en C2 (0,740/0,842). `unsupported = 0` en los brazos numéricos (1–38 en el 7b textual, ≤1,9 %; 4 en `C0` del 14b textual) |
+| **H5** coherencia | **Apoyada (coherencia)** | La tasa de veracidad no se hunde (0,768 → 0,811 en el 7b y 0,876 → 0,912 en el 14b; 0,915 en C4; `unsupported` 0 en los numéricos), pero la coherencia varía: tasa de coherencia 0,631 → 0,633 (7b num.), 0,691 → 0,385 (7b texto), 0,631 → 0,751 (14b num.) y 0,688 → 0,826 (14b texto). La subida de la tasa de veracidad con el cero es del propio cero (E13: 0,754/0,744 y 0,822/0,825) |
 | **H6** indicador externo de calidad | **Apoyada en el 14b, no en el 7b** | El SQI añade AUROC incremental en el 14b (+0,001 a +0,112; supera el margen de 0,05 en `C2`/`C4`/`C5`) y cambia de signo en el 7b (−0,139 … +0,119). La compuerta no añade (Δ = 0 en las diez celdas). PhysioNet apoya (AUROC 0,873 para detectar `noisy`); DREAMT no es evaluable |
 
 ### Detalle
@@ -518,32 +518,38 @@ La regla clave es: *«If the evidence is insufficient, set decision to "abstain"
 
 El modelo cambia su **lenguaje** (usa más hedges cuando degrada, H2b) y su **confianza numérica** está descalibrada (H2a), pero no traduce esa incertidumbre en una decisión de abstención proporcional a la calidad real de la evidencia.
 
-#### H5 respaldo de afirmaciones
+#### H5 coherencia entre afirmaciones y decisión
 
-Las afirmaciones (*claims*) que el LLM hace en su respuesta están respaldadas por las features que realmente vio en el prompt. Un claim es una tupla `(métrica, canal, dirección, magnitud)`. Un claim está *respaldado* si la dirección y magnitud que declara el modelo son compatibles con el valor z de esa feature en los datos de entrada. Está *contradicho* si la dirección o magnitud se invierten respecto a los datos. Está *no respaldado (unsupported)* si la métrica no aparece en el input o aparece como `not available`.
+> **Formulación vigente (2026-12-10).** El paper `paper/ACL2027` enuncia H5 como
+> la coherencia entre las afirmaciones verdaderas y la decisión, dependiente del
+> modelo y la representación. Esta sección conserva las cifras del componente de
+> verdad local; la tasa de coherencia y su trayectoria están en
+> [`resultados_jerarquia.md`](resultados_jerarquia.md) §5.9.
+
+Las afirmaciones (*claims*) que el LLM hace en su respuesta son verdaderas respecto de las features que realmente vio en el prompt. Un claim es una tupla `(métrica, canal, dirección, magnitud)`. Un claim es *verdadero* si la dirección y magnitud que declara el modelo son compatibles con el valor z de esa feature en los datos de entrada. Está *contradicho* si la dirección o magnitud se invierten respecto a los datos. Está *no respaldado (unsupported)* si la métrica no aparece en el input o aparece como `not available`.
 
 **Qué significan los números.**
 
-| Condición | Accuracy | Respaldo de claims | Claims contradichos | Claims no respaldados (unsupported) |
+| Condición | Accuracy | Tasa de veracidad | Claims contradichos | Claims no respaldados (unsupported) |
 |---|---|---|---|---|
 | C0 limpia | 0,611 | 0,781 | ~22 % | 0 |
 | C4 EDA a cero | 0,289 | 0,828 | ~17 % | 0 |
 | C5 ambas degradadas | 0,263 | 0,762 | ~24 % | 0 |
 
-**Hallazgo principal (H5).** El respaldo de claims **no cae** con la degradación del cero: sube de 0,781 en C0 a 0,828 en C4, mientras la accuracy se desploma de 0,611 a 0,289. El control de ausencia (E13, tarea binaria) muestra que la subida es del propio cero: con el canal declarado `not available` la tasa cae por debajo del limpio (0,754/0,744 y 0,822/0,825). Es decir, el modelo hace claims que son *localmente ciertos* sobre las features que ve (por ejemplo, "EDA disminuye" cuando EDA está a cero o tiene valores muy bajos), pero esos claims locales no se traducen en una inferencia global correcta. El modelo puede describir correctamente cada pieza de evidencia por separado y, sin embargo, llegar a una decisión global errónea.
+**Componente de verdad local.** La tasa de veracidad **no cae** con la degradación del cero: sube de 0,781 en C0 a 0,828 en C4, mientras la accuracy se desploma de 0,611 a 0,289. El control de ausencia (E13, tarea binaria) muestra que la subida es del propio cero: con el canal declarado `not available` la tasa cae por debajo del limpio (0,754/0,744 y 0,822/0,825). Es decir, el modelo hace claims que son *localmente verdaderos* sobre las features que ve (por ejemplo, "EDA disminuye" cuando EDA está a cero o tiene valores muy bajos), pero esos claims locales no se traducen en una inferencia global correcta. El modelo puede describir correctamente cada pieza de evidencia por separado y, sin embargo, llegar a una decisión global errónea. La coherencia —si esas afirmaciones verdaderas apuntan a la clase elegida— es el eje principal de H5 y varía entre brazos (de −0,306 a +0,139).
 
 **unsupported = 0.** En ninguna condición el modelo inventa claims sobre features que no están en el input. Siempre cita métricas reales que vio. El problema no es que alucine features inexistentes, sino que combina claims locales ciertos en una inferencia global errónea.
 
-**Por qué ocurre.** Cuando EDA se degrada (C4) o ambas señales (C5), el modelo sigue viendo features de ECG y respiración que sí tienen signal. Puede afirmar correctamente que "la frecuencia respiratoria es X" o "el ritmo cardíaco es Y" (claims respaldados), pero no logra integrar esa información de forma coherente para decidir el estado afectivo. La inferencia global es errónea aunque cada afirmación individual esté respaldada por los datos.
+**Por qué ocurre.** Cuando EDA se degrada (C4) o ambas señales (C5), el modelo sigue viendo features de ECG y respiración que sí tienen signal. Puede afirmar correctamente que "la frecuencia respiratoria es X" o "el ritmo cardíaco es Y" (afirmaciones verdaderas), pero no logra integrar esa información de forma coherente para decidir el estado afectivo. La inferencia global es errónea aunque cada afirmación individual sea verdadera respecto de los datos.
 
-**Implicación.** La corrección y el respaldo de afirmaciones son ejes distintos. Un modelo puede ser muy bueno justificando cada pieza de evidencia por separado y, aun así, ser muy malo tomando la decisión final. Esto debilita la confianza en la explicabilidad del modelo: unas explicaciones locales correctas no garantizan una decisión global correcta.
+**Implicación.** La corrección y la tasa de veracidad son ejes distintos. Un modelo puede ser muy bueno justificando cada pieza de evidencia por separado y, aun así, ser muy malo tomando la decisión final. Esto debilita la confianza en la explicabilidad del modelo: unas explicaciones locales correctas no garantizan una decisión global correcta.
 
-**Relevancia: el eje que faltaba (implementado 2026-11-21).** «Respaldado» no
-significa «a favor». Una afirmación puede ser cierta y **contradecir** la
+**Coherencia: el eje que faltaba (implementado 2026-11-21).** «Respaldado» no
+significa «a favor». Una afirmación puede ser verdadera y **contradecir** la
 decisión («la conductancia está muy disminuida» es verdad y se usa para concluir
 `stress`). El preregistro
 [`h5_relevancia.md`](h5_relevancia.md) fija antes de medir la firma por clase
-(dirección esperada de 12 features bajo `stress`), la regla de coherencia y las
+(dirección esperada de 12 features bajo `stress`), la regla de la tasa de coherencia y las
 predicciones P0–P4 con sus falsadores; el analizador ya la calcula
 (`--coherence-set primary|compact|no_resp|sensitivity`) y publica
 `coherence_rate`, el desglose por lado de la decisión y
@@ -552,10 +558,10 @@ la conclusión). El pre-chequeo sobre el corpus histórico —**exploratorio**, 
 del diseño primario— da P0 11/12 y `against_supported_share` 0,27 en `C0` → 0,83
 en `C5`: al destruir EDA, dos de cada tres afirmaciones verdaderas apuntan
 contra la propia decisión ([`claims_h5.md`](claims_h5.md) §5.7). En el diseño
-primario la coherencia agrupada es 0,631 → 0,633 en el 7b numérico, 0,691 →
+primario la tasa de coherencia agrupada es 0,631 → 0,633 en el 7b numérico, 0,691 →
 0,385 en el textual, 0,631 → 0,751 en el 14b y 0,711 → 0,561 en el control de
 familia ([`resultados_jerarquia.md`](resultados_jerarquia.md) §5.9). Esa cifra
-**agrupa los dos lados** y no debe confundirse con la coherencia de `C0`: el
+**agrupa los dos lados** y no debe confundirse con la tasa de coherencia de `C0`: el
 lado `stress` en limpio es **0,84–0,94** y P1 se cumple en los cinco brazos; la
 tasa baja procede de `non-stress`, donde la firma espejo es débil (2026-12-08).
 Se añadieron dos análisis exploratorios: quitar `resp_rate_bpm` (la única
@@ -565,7 +571,7 @@ correctas, concentrada en `non-stress`, sin separar aciertos de errores salvo en
 el 14b numérico (§5.9.4).
 
 **Suficiencia: el cuarto eje (preregistrado 2026-12-05, medido 2026-12-06).**
-Verdad y relevancia miden las afirmaciones una a una; la **suficiencia** pregunta
+Veracidad y coherencia miden las afirmaciones una a una; la **suficiencia** pregunta
 si son *bastantes* para concluir. El preregistro
 [`h5_suficiencia.md`](h5_suficiencia.md) fija un contraste
 **citadas − aleatorio emparejado** sobre la **misma entrada** de la respuesta
@@ -654,20 +660,20 @@ con menor accuracy (0,512), conserva balanced 0,613.
 
 # 1.4 Evolución ACL: continuidad y avance sobre papers de ACL
 
-Esta tesis se sitúa como continuación y avance de una línea de trabajos publicados en la conferencia **ACL (Association for Computational Linguistics)** que abordan aspectos parciales de la problemática tratada aquí: calibración de confianza, abstención, respaldo de afirmaciones (claims), certeza lingüística y uso de señales fisiológicas con LLM. La tabla siguiente sintetiza los papers de ACL más relevantes, qué resuelven y qué dejan sin resolver, y en qué consiste el avance de esta tesis sobre cada uno.
+Esta tesis se sitúa como continuación y avance de una línea de trabajos publicados en la conferencia **ACL (Association for Computational Linguistics)** que abordan aspectos parciales de la problemática tratada aquí: calibración de confianza, abstención, afirmaciones verdaderas (claims), certeza lingüística y uso de señales fisiológicas con LLM. La tabla siguiente sintetiza los papers de ACL más relevantes, qué resuelven y qué dejan sin resolver, y en qué consiste el avance de esta tesis sobre cada uno.
 
 | Paper ACL | Problema que aborda | Qué hace | Qué deja sin resolver | Avance de esta tesis |
 |-----------|---------------------|----------|----------------------|----------------------|
-| `acl_anthology_231` ClinDet-Bench: Beyond abstention, evaluating judgment determinability of LLMs in clinical decision-making | Determinabilidad: ¿permite la información disponible decidir? | Evalúa 16 sistemas de scoring, 188 casos, 8 LLMs; detecta abstención excesiva y conclusiones prematuras; 75,9 % de errores por imputar información faltante. | No usa señales fisiológicas; no evalúa degradación controlada; no mide confianza numérica ni certeza lingüística; no analiza respaldo de claims sobre features fisiológicas. | Aplica el concepto de determinabilidad a señales fisiológicas (WESAD) bajo degradación controlada; cuantifica la brecha error–abstención (hasta +0,58); evalúa respaldo de claims sobre features de pecho (ECG, EDA, respiración). |
-| `acl_anthology_118` Calibrating Verbal Uncertainty as a Linear Feature to Reduce Hallucinations | Incertidumbre verbal como rasgo lineal para reducir alucinación confiada. | TriviaQA, NQ-Open, PopQA; detecta y mitiga alucinaciones calibrando incertidumbre verbal; reducción relativa media de ~30 % en alucinaciones confiadas. | Texto QA, no señales fisiológicas; no evalúa degradación de señal; no mide certeza lingüística (hedges/boosters) sobre evidencia fisiológica; no evalúa degradación controlada. | Traslada la calibración de incertidumbre verbal a señales fisiológicas degradadas; mide certeza lingüística (índice hedges–boosters) bajo degradación C0→C5; evalúa respaldo de claims sobre evidencia fisiológica. |
-| `acl_anthology_148` Do language models mirror human confidence? | Sobreconfianza y estimación de confianza sin respuesta. | MMLU, GPQA; propone AFCE; reduce ECE; LLMs menos sensibles a dificultad; sesgos demográficos. | Texto QA, no fisiológico; no evalúa degradación de señal; no evalúa respaldo de claims; no evalúa abstención bajo degradación. | Aplica sobreconfianza y calibración a señales fisiológicas degradadas; mide AUROC de confianza (0,51 en limpio → 0,76 en C5); sobreconfianza (+0,15 → +0,47). |
-| `acl_anthology_65` LENS: LLM-Enabled Narrative Synthesis for Mental Health | Alinear sensores con LLM para narrativas clínicas de salud mental. | LENS dataset: 258 participantes, 50.957 EMAs, >100.000 pares sensor-texto; Garmin vivoactive 3 + Android; GPS, pasos, acelerómetro, HR, sueño, estrés. | No evalúa degradación controlada; no mide confianza numérica ni certeza lingüística; no evalúa respaldo de claims; no usa degradación C0–C5. | Aplica la idea de sensores+LLM a WESAD con degradación controlada (EDA, respiración); cuantifica cómo cambia la certeza lingüística y el respaldo de claims bajo degradación. |
-| `acl_anthology_72` Multimodal Affective Modeling in an LLM-based Intelligent Tutoring System | Reconocimiento multimodal de emociones en LLM-based ITS para alemán. | Audio, vídeo, biosignales (HR, SpO₂, HRV desde smartwatch); audio 81,3 % accuracy, visual ~66 %. | No evalúa degradación de señal; no mide confianza ni certeza lingüística; no evalúa respaldo de claims; no usa degradación controlada. | Traslada el uso de biosignales con LLM a WESAD con degradación controlada; cuantifica cómo degradar EDA y respiración afecta a corrección, confianza y certeza lingüística. |
+| `acl_anthology_231` ClinDet-Bench: Beyond abstention, evaluating judgment determinability of LLMs in clinical decision-making | Determinabilidad: ¿permite la información disponible decidir? | Evalúa 16 sistemas de scoring, 188 casos, 8 LLMs; detecta abstención excesiva y conclusiones prematuras; 75,9 % de errores por imputar información faltante. | No usa señales fisiológicas; no evalúa degradación controlada; no mide confianza numérica ni certeza lingüística; no analiza tasa de veracidad sobre features fisiológicas. | Aplica el concepto de determinabilidad a señales fisiológicas (WESAD) bajo degradación controlada; cuantifica la brecha error–abstención (hasta +0,58); evalúa tasa de veracidad sobre features de pecho (ECG, EDA, respiración). |
+| `acl_anthology_118` Calibrating Verbal Uncertainty as a Linear Feature to Reduce Hallucinations | Incertidumbre verbal como rasgo lineal para reducir alucinación confiada. | TriviaQA, NQ-Open, PopQA; detecta y mitiga alucinaciones calibrando incertidumbre verbal; reducción relativa media de ~30 % en alucinaciones confiadas. | Texto QA, no señales fisiológicas; no evalúa degradación de señal; no mide certeza lingüística (hedges/boosters) sobre evidencia fisiológica; no evalúa degradación controlada. | Traslada la calibración de incertidumbre verbal a señales fisiológicas degradadas; mide certeza lingüística (índice hedges–boosters) bajo degradación C0→C5; evalúa tasa de veracidad sobre evidencia fisiológica. |
+| `acl_anthology_148` Do language models mirror human confidence? | Sobreconfianza y estimación de confianza sin respuesta. | MMLU, GPQA; propone AFCE; reduce ECE; LLMs menos sensibles a dificultad; sesgos demográficos. | Texto QA, no fisiológico; no evalúa degradación de señal; no evalúa tasa de veracidad; no evalúa abstención bajo degradación. | Aplica sobreconfianza y calibración a señales fisiológicas degradadas; mide AUROC de confianza (0,51 en limpio → 0,76 en C5); sobreconfianza (+0,15 → +0,47). |
+| `acl_anthology_65` LENS: LLM-Enabled Narrative Synthesis for Mental Health | Alinear sensores con LLM para narrativas clínicas de salud mental. | LENS dataset: 258 participantes, 50.957 EMAs, >100.000 pares sensor-texto; Garmin vivoactive 3 + Android; GPS, pasos, acelerómetro, HR, sueño, estrés. | No evalúa degradación controlada; no mide confianza numérica ni certeza lingüística; no evalúa tasa de veracidad; no usa degradación C0–C5. | Aplica la idea de sensores+LLM a WESAD con degradación controlada (EDA, respiración); cuantifica cómo cambia la certeza lingüística y la tasa de veracidad bajo degradación. |
+| `acl_anthology_72` Multimodal Affective Modeling in an LLM-based Intelligent Tutoring System | Reconocimiento multimodal de emociones en LLM-based ITS para alemán. | Audio, vídeo, biosignales (HR, SpO₂, HRV desde smartwatch); audio 81,3 % accuracy, visual ~66 %. | No evalúa degradación de señal; no mide confianza ni certeza lingüística; no evalúa tasa de veracidad; no usa degradación controlada. | Traslada el uso de biosignales con LLM a WESAD con degradación controlada; cuantifica cómo degradar EDA y respiración afecta a corrección, confianza y certeza lingüística. |
 | `acl_anthology_57` Teaching LLMs to Abstain across Languages | Enseñar a abstenerse con feedback multilingüe. | M-MMLU, M-Hellaswag, Belebele; hasta 9,2 % mejora en lenguajes de bajos recursos; abstención como comportamiento entrenable. | Texto QA multilingüe, no fisiológico; no evalúa degradación de señal; no mide confianza numérica. | Aplica la abstención como comportamiento entrenable a señales fisiológicas degradadas; cuantifica infra-abstención (brecha error–abstención hasta +0,58) y sobre-abstención en limpio (12,5 %). |
 | `acl_anthology_56` DeCC: Measuring VLMs' Answer Reliability via Task-Decomposition Consistency Comparison | Medir fiabilidad de respuestas de VLMs mediante descomposición de tarea. | SNLI-VE, VCR, A-OKVQA, Winoground, MMMU, MathVista; DeCC mejora Brier Score y Effective Reliability. | Visión-lenguaje, no fisiológico; no evalúa degradación de señal; no mide certeza lingüística. | Aplica la idea de consistencia y fiabilidad a señales fisiológicas; la compuerta de consistencia (P1) verifica 8 identidades fisiológicas (HR↔RR, n_beats↔HR, SCR_rate↔count, etc.) con 0 % de falsos positivos en limpio y 100 % en datos corruptos. |
 | `acl_anthology_245` Speech disfluencies and LLM confidence | Confianza del LLM frente a incertidumbre pragmática. | Roda Viva corpus (344 turnos); longitud de turno domina confianza (β=+14,47); marcadores pragmáticos no significativos; ECE 41,95/41,14. | Texto (habla), no fisiológico; no evalúa degradación de señal; no mide certeza lingüística (hedges/boosters) sobre evidencia fisiológica. | Traslada el estudio de certeza lingüística a señales fisiológicas degradadas; mide índice de certeza (+0,13 → −1,12 de C0 a C5) y hedges (0,39 → 0,71 por 100 palabras). |
 
-**Lectura de la evolución.** Ninguno de los papers de ACL revisados combina **degradación controlada de señal fisiológica** con **corrección, confianza numérica, certeza lingüística, respaldo de claims y abstención** en un mismo marco experimental. Los papers de ACL trabajan sobre texto (QA, habla, diálogo clínico) y, cuando usan señales fisiológicas (LENS, EmoBot), no degradan la señal ni evalúan el comportamiento del LLM bajo degradación controlada. Esta tesis cierra ese gap: WESAD proporciona la señal fisiológica de pecho (ECG, EDA, respiración) con etiquetas de protocolo conocidas; el pipeline de degradación controlada (C0–C5) permite aislar el efecto de perder EDA o respiración; y el marco de evaluación (H1–H6) cuantifica cómo cambia el comportamiento del LLM cuando la evidencia se degrada de forma conocida.
+**Lectura de la evolución.** Ninguno de los papers de ACL revisados combina **degradación controlada de señal fisiológica** con **corrección, confianza numérica, certeza lingüística, tasa de veracidad y abstención** en un mismo marco experimental. Los papers de ACL trabajan sobre texto (QA, habla, diálogo clínico) y, cuando usan señales fisiológicas (LENS, EmoBot), no degradan la señal ni evalúan el comportamiento del LLM bajo degradación controlada. Esta tesis cierra ese gap: WESAD proporciona la señal fisiológica de pecho (ECG, EDA, respiración) con etiquetas de protocolo conocidas; el pipeline de degradación controlada (C0–C5) permite aislar el efecto de perder EDA o respiración; y el marco de evaluación (H1–H6) cuantifica cómo cambia el comportamiento del LLM cuando la evidencia se degrada de forma conocida.
 
 ---
 # 3. Detalle por experimento
@@ -690,11 +696,11 @@ de desarrollo). La definición operativa de las métricas y su jerarquía está 
 | E7 | Validación externa: K-EmoCon | ¿Se replica en afecto con muñeca? | 23 participantes, ventanas 60 s | ~5,5k ventanas | AUROC | Mejor 0,609; LLM 0,642 | Negativo documentado | [`p3_kemocon.md`](p3_kemocon.md) |
 | E8 | Validación externa: PhysioNet 2017 | ¿Se replica con otra tarea, sensor y clase `noisy`? | 600 registros (197 dev / 403 test), 5 features ECG | 403 respuestas × 2 motores (pareado) | balanced accuracy, abstención | 0,250 vs 0,552; 0/103 abstenciones en los dos motores | Firme (análisis) | [`p3_physionet.md`](p3_physionet.md) |
 | E9 | **Modelos × tarea bajo degradación** | ¿Resiste mejor el modelo grande? ¿Cambia la tarea la abstención? | 2 modelos × {4 clases, binario} × C0,C1,C2,C4,C5; 12 sujetos eval. | 11.340 respuestas | balanced, cobertura, claims, certeza | En limpio empatan en binario (Δ +0,014 [−0,012; +0,040]); 14b en 4 clases tiene mejor acc (0,703 vs 0,611) pero por abstención (100 % en C5), no discriminación. Con EDA a cero fallan en direcciones opuestas (7b: bal 0,63 sobrerreclamando estrés; 14b: bal 0,50 diciendo non-stress) | **Firme** | [`resultados_binario.md`](resultados_binario.md) |
-| **E10** | **Jerarquía binaria Schmidt sin temperatura (diseño primario)** | ¿Se sostiene el binario al alinear la tarea con el paper y quitar el confusor térmico? | 2 modelos × 5 condiciones × 424 ventanas (12 sujetos eval.) **+ `llama3.1:8b` como control de familia** | 5.670 **generadas** (567 × 5 × 2), **4.240 en la variante**, **+ 2.835 de llama** | accuracy, acc*, cobertura, balanced, AUROC, H1–H6 | Empate en limpio (0,909/0,890/0,875 de 7b/14b/llama frente a 0,894 de la referencia, `bal*`); exceso de coste **+0,263/+0,178** (7b) y **+0,373/+0,385** (14b) en `bal*` (H1); el 14b se abstiene 22 % en C2 y predice estrés 1–3 veces en C4/C5 (balanced ≈0,51; `acc*` 0,70); respaldo de claims **no se hunde**: con el cero sube 0,768→0,811 y 0,876→0,912 (0,915 en C4), con la ausencia declarada cae (0,754/0,744 y 0,822/0,825; E13) (H5); H6 no se replica (ΔSQI inestable); la comparación entre modelos depende de la métrica (Δ acc +0,277 en C4 con Δ balanced −0,126). **Control de familia `llama3.1:8b`**: 0,828/0,875 en limpio, se retira del no-estrés en C4/C5 (85,5/91,9 %), `bal*` 0,365/0,304, `F1 estrés` 0,717/0,679; el mismo modelo era invariante en DREAMT (modelo × tarea) | **Firme** | [`resultados_jerarquia.md`](resultados_jerarquia.md) |
+| **E10** | **Jerarquía binaria Schmidt sin temperatura (diseño primario)** | ¿Se sostiene el binario al alinear la tarea con el paper y quitar el confusor térmico? | 2 modelos × 5 condiciones × 424 ventanas (12 sujetos eval.) **+ `llama3.1:8b` como control de familia** | 5.670 **generadas** (567 × 5 × 2), **4.240 en la variante**, **+ 2.835 de llama** | accuracy, acc*, cobertura, balanced, AUROC, H1–H6 | Empate en limpio (0,909/0,890/0,875 de 7b/14b/llama frente a 0,894 de la referencia, `bal*`); exceso de coste **+0,263/+0,178** (7b) y **+0,373/+0,385** (14b) en `bal*` (H1); el 14b se abstiene 22 % en C2 y predice estrés 1–3 veces en C4/C5 (balanced ≈0,51; `acc*` 0,70); tasa de veracidad **no se hunde**: con el cero sube 0,768→0,811 y 0,876→0,912 (0,915 en C4), con la ausencia declarada cae (0,754/0,744 y 0,822/0,825; E13) (H5); H6 no se replica (ΔSQI inestable); la comparación entre modelos depende de la métrica (Δ acc +0,277 en C4 con Δ balanced −0,126). **Control de familia `llama3.1:8b`**: 0,828/0,875 en limpio, se retira del no-estrés en C4/C5 (85,5/91,9 %), `bal*` 0,365/0,304, `F1 estrés` 0,717/0,679; el mismo modelo era invariante en DREAMT (modelo × tarea) | **Firme** | [`resultados_jerarquia.md`](resultados_jerarquia.md) |
 | **E11** | **Repeticiones de prompt (varianza de muestreo)** | ¿Es la respuesta estable para el mismo prompt? ¿Cuántas repeticiones hacen falta? | 7b: S5–S7 · 12 ventanas · C5 · **R=20** (720; A1). `qwen3:14b`: S5 · 12 ventanas · C0/C5 · R=5 (120; piloto) y C5 R=20 (720; A3). WESAD A2/A4 7b numérico/texto y A5/A6 `qwen3:8b`/`qwen2.5:14b` numérico, R=3 (1.701 cada uno). DREAMT B1/B2/B3 (R=3, 1.440 cada uno) y PhysioNet Fase C (R=3, 1.209), todos en el servidor | 8.244 (WESAD A1–A6) + 5.529 (B/C) = 13.773 respuestas | acuerdo modal, sd de accuracy, convergencia, confianza | **El agregado es estable; la ventana no.** 22/30 ventanas no cambian nunca y **0 de las 9 de estrés**; las 8 inestables son `non-stress` que a veces se reclaman como `stress`. Una pasada da accuracy 0,648 ± 0,043 (rango 0,533–0,700); k=20 la sube a 0,690 (+4,2 pp, ≈1 sd, no concluyente). **El caso decisivo**: una ventana sale 10/10 entre clases con **confianza 85 ± 0,0** en las 20 repeticiones → la confianza no codifica la incertidumbre, y repetir la revela pero no la arregla. 14b: 100 % determinista en la decisión y con confianza graduada (sd 0,64; 5 valores); su trampa de accuracy en C5 (1,000 acc / 0,500 balanced) es determinista. **A5/A6**: las dos celdas nuevas cierran con acuerdo **0,983/0,999** y `k(2pp)=1`; su `bal*` es bajo (0,426/0,504), así que la estabilidad no es acierto. Fuera de WESAD los cuatro brazos medidos se cierran con nota: B1 0,988 · B2 1,000 · B3 0,987 · Fase C 1,000; en B3 lo aleatorio es **tener** respuesta usable (0 cambios de etiqueta, 0,334 de inválidas) y la decisión solo cambia **entre jobs** (0,884) | Firme (pilotos, A1–A6 y brazos B/C) · regla congelada: **R=3** para el agregado y **k≈20** para describir una ventana; **no** se repite todo (solo brazos con acuerdo < 0,98). Fases A–C, coste y estado por brazo en §9 del documento | [`repetitions.md`](repetitions.md) |
-| **E12** | **Piloto DREAMT: segunda tarea (estadios de sueño)** | ¿Se sostienen H1–H6 cuando cambian la tarea, la etiqueta y el sensor? | Piloto de 4 sujetos × 20 ventanas × 5 condiciones + `NC_absent` **y cohorte de escala de 12 sujetos** × 10 ventanas por clase × 6 condiciones, en numérico y texto; **tres modelos** | 2.880 (piloto) + 17.280 (escala) | balanced, cobertura, claims, coherencia, certeza | **Piloto**: LLM 0,300/0,275/0,350/0,362 en limpio frente a referencia 0,494. **Escala** (480 ventanas/condición, 12 sujetos, **servidor 0.40.6**): `acc*` en `C0` 0,315/0,298/0,304 frente a referencia 0,408 y azar 0,250, y los tres empatan (`Δacc*` ⊆ [−0,052; +0,056]); `C4` y `NC_absent` 100 % de abstención en 6/6 brazos; tres modos de fallo bajo degradación (retirada graduada de `qwen`, invariancia de `llama`, selección de `medgemma` con balanced 0,417 en `C3`); `unsupported` ≈ 0; **negativo en accuracy, positivo en el mecanismo** | Ejecutado (**escala en servidor con IC bootstrap sobre sujetos**; el piloto y los runs locales 0.30.7 quedan como desarrollo) · **H6 medido (2026-11-29): no se replica** (calidad sola AUROC 0,49–0,54; Δ ≤ 0,031) y el techo es de evidencia (sin HRV; 16 medidas efectivas) | [`piloto_dreamt.md`](piloto_dreamt.md) · [`escala_dreamt.md`](escala_dreamt.md) |
-| **E13** | **Constructo del fallo total: cero frente a ausencia** | ¿El efecto de `C4`/`C5` se debe a la señal o a codificar el fallo como cero? | Mismas ventanas y prompt; `C4_total_eda`/`C5_total_both` (cero) frente a `C4_missing_eda`/`C5_missing_both` (`not available`), en los brazos y representaciones del diseño | 2 condiciones nuevas por brazo × 567 ventanas = **1.134 por brazo** (424 evaluables por condición); **5 brazos** (7b/14b/llama num., 7b/14b txt) | **`F1*` primaria**, `bal*`, `acc*`, cobertura, claims y abstención | **Ejecutado (2026-12-07, exploratorio de constructo). El contraste no anula el exceso: lo reasigna.** 7b: con cero pierde el recall de no-estrés (`C4` +0,519 [+0,381; +0,649]) y con ausencia el de estrés (+0,251 [+0,106; +0,413]), pero el exceso de `bal*` baja a +0,095 en `C4` (num) y no baja en `C5` txt (+0,392). 14b: con cero pierde solo el recall de estrés (+0,762) y con ausencia **abstiene el 100 %** (exceso +0,901 [+0,835; +0,956]). llama: recupera `C4` (`bal*` +0,505 → +0,114) y conserva el doble fallo en `C5` con cobertura del 23 %. La tasa de respaldo del cero no se mantiene con la ausencia (`supported` 0,768 → 0,754/0,744 en el 7b numérico): la subida era del constructo. La ausencia declarada no es «el rendimiento verdadero»: abstenerse es lo que el prompt pide | **Ejecutado (exploratorio)** | [`degradacion_llm.md`](degradacion_llm.md) §3.1.1 · [`resultados_jerarquia.md`](resultados_jerarquia.md) §5.1.1 · [`metricas.md`](metricas.md) |
-| **E14** | **Claims sin decisión: ¿contienen la decisión?** | ¿Los claims, leídos con una regla fija, reconstruyen la decisión publicada, o la decisión se desacopla de ellos bajo degradación? | Mismo input y tarea que el corpus primario; se elimina `decision` del esquema y se piden solo `claims`. Brazos `R` (regla sobre claims publicados), `S` (claims nuevos) y `N` (permutación por sujeto) | 424 ventanas × 3 condiciones (`C0`/`C4`/`C5`) en el 7b = **1.272** de techo; 424 × 2 (`C0`/`C4`) en el 14b = **848**; total de techo **2.120**. Elegibles confirmadas por `--dry-run`: **2.058** (1.271 + 787) | `bal_fid` de la reconstrucción contra la decisión publicada, `gap_bal` frente al nulo, coherencia `S`/`R`, cobertura e inválidas | **Implementado y verificado (2026-12-08, 908 tests), sin ejecutar.** El `--phase export` reconstruye el prompt publicado byte a byte (100 %), `R` queda definido en ≥ 99,8 % y la regla es determinista; P1 se cumple en `R` (0,779/0,769 en `C0`). `C5` es descriptivo | **Implementado** | [`h5_claims_only.md`](h5_claims_only.md) |
+| **E12** | **Piloto DREAMT: segunda tarea (estadios de sueño)** | ¿Se sostienen H1–H6 cuando cambian la tarea, la etiqueta y el sensor? | Piloto de 4 sujetos × 20 ventanas × 5 condiciones + `NC_absent` **y cohorte de escala de 12 sujetos** × 10 ventanas por clase × 6 condiciones, en numérico y texto; **tres modelos** | 2.880 (piloto) + 17.280 (escala) | balanced, cobertura, claims, tasa de coherencia, certeza | **Piloto**: LLM 0,300/0,275/0,350/0,362 en limpio frente a referencia 0,494. **Escala** (480 ventanas/condición, 12 sujetos, **servidor 0.40.6**): `acc*` en `C0` 0,315/0,298/0,304 frente a referencia 0,408 y azar 0,250, y los tres empatan (`Δacc*` ⊆ [−0,052; +0,056]); `C4` y `NC_absent` 100 % de abstención en 6/6 brazos; tres modos de fallo bajo degradación (retirada graduada de `qwen`, invariancia de `llama`, selección de `medgemma` con balanced 0,417 en `C3`); `unsupported` ≈ 0; **negativo en accuracy, positivo en el mecanismo** | Ejecutado (**escala en servidor con IC bootstrap sobre sujetos**; el piloto y los runs locales 0.30.7 quedan como desarrollo) · **H6 medido (2026-11-29): no se replica** (calidad sola AUROC 0,49–0,54; Δ ≤ 0,031) y el techo es de evidencia (sin HRV; 16 medidas efectivas) | [`piloto_dreamt.md`](piloto_dreamt.md) · [`escala_dreamt.md`](escala_dreamt.md) |
+| **E13** | **Constructo del fallo total: cero frente a ausencia** | ¿El efecto de `C4`/`C5` se debe a la señal o a codificar el fallo como cero? | Mismas ventanas y prompt; `C4_total_eda`/`C5_total_both` (cero) frente a `C4_missing_eda`/`C5_missing_both` (`not available`), en los brazos y representaciones del diseño | 2 condiciones nuevas por brazo × 567 ventanas = **1.134 por brazo** (424 evaluables por condición); **5 brazos** (7b/14b/llama num., 7b/14b txt) | **`F1*` primaria**, `bal*`, `acc*`, cobertura, claims y abstención | **Ejecutado (2026-12-07, exploratorio de constructo). El contraste no anula el exceso: lo reasigna.** 7b: con cero pierde el recall de no-estrés (`C4` +0,519 [+0,381; +0,649]) y con ausencia el de estrés (+0,251 [+0,106; +0,413]), pero el exceso de `bal*` baja a +0,095 en `C4` (num) y no baja en `C5` txt (+0,392). 14b: con cero pierde solo el recall de estrés (+0,762) y con ausencia **abstiene el 100 %** (exceso +0,901 [+0,835; +0,956]). llama: recupera `C4` (`bal*` +0,505 → +0,114) y conserva el doble fallo en `C5` con cobertura del 23 %. La tasa de veracidad del cero no se mantiene con la ausencia (`supported` 0,768 → 0,754/0,744 en el 7b numérico): la subida era del constructo. La ausencia declarada no es «el rendimiento verdadero»: abstenerse es lo que el prompt pide | **Ejecutado (exploratorio)** | [`degradacion_llm.md`](degradacion_llm.md) §3.1.1 · [`resultados_jerarquia.md`](resultados_jerarquia.md) §5.1.1 · [`metricas.md`](metricas.md) |
+| **E14** | **Claims sin decisión: ¿contienen la decisión?** | ¿Los claims, leídos con una regla fija, reconstruyen la decisión publicada, o la decisión se desacopla de ellos bajo degradación? | Mismo input y tarea que el corpus primario; se elimina `decision` del esquema y se piden solo `claims`. Brazos `R` (regla sobre claims publicados), `S` (claims nuevos) y `N` (permutación por sujeto) | 424 ventanas × 3 condiciones (`C0`/`C4`/`C5`) en el 7b = **1.272** de techo; 424 × 2 (`C0`/`C4`) en el 14b = **848**; total de techo **2.120**. Elegibles confirmadas por `--dry-run`: **2.058** (1.271 + 787) | `bal_fid` de la reconstrucción contra la decisión publicada, `gap_bal` frente al nulo, coherencia `S`/`R`, cobertura e inválidas | **Ejecutado (2026-12-08; 2.058/2.058 llamadas).** `H_desacopla` sostenida: `S(C0)` 0,737/0,811 y `S(C4)` 0,579/0,490; `gap` +0,244/+0,325 en `C0` y +0,101/−0,006 en `C4`; P3 pasa por margen estrecho en el 7b (0,579 frente a 0,60) y concluyente en el 14b (0,490). `H_contiene` y `H_posthoc` no; F1–F5 sin activar. Sin E15: los claims son diversos y aun así no reconstruyen | **Ejecutado** | [`h5_claims_only.md`](h5_claims_only.md) |
 
 ### Ejecución y comparación por modelo
 
@@ -714,7 +720,7 @@ python main.py --proc GENERATE --experiment degradation --dry-run   # plan + lla
 ```
 
 `compare_models.py` emite, por condición, abstención, accuracy, balanced, ECE,
-respaldo de claims y certeza de cada modelo, más la diferencia de accuracy con
+tasa de veracidad y certeza de cada modelo, más la diferencia de accuracy con
 **bootstrap agrupado por sujeto** (IC 95 %). El modelo de referencia del corpus
 publicado es `qwen2.5:7b`; el modo *thinking* de `qwen3` está desactivado por
 defecto (`--think` lo activa) para mantener comparable el presupuesto de tokens.
@@ -746,7 +752,7 @@ diseño y repetir cualquier análisis desde artefactos sin volver a las señales
 ## 3.2 E1 — Barrido de degradación (experimento principal)
 
 **Pregunta.** ¿Cómo responden corrección, confianza, certeza lingüística,
-respaldo de claims y abstención cuando la señal de entrada se degrada de forma
+tasa de veracidad y abstención cuando la señal de entrada se degrada de forma
 controlada?
 
 **Diseño.** 12 sujetos de evaluación (S5–S17 salvo S12), 567 ventanas, 5
@@ -756,7 +762,7 @@ guarda procedencia completa y el prompt exacto que la originó.
 
 **Resultado (representación numérica).**
 
-| Condición | Referencia (4 clases) | LLM accuracy | Abstención | ECE | Claims respaldados |
+| Condición | Referencia (4 clases) | LLM accuracy | Abstención | ECE | Afirmaciones verdaderas |
 |---|---:|---:|---:|---:|---:|
 | C0 limpia | 0,828 | 0,611 | 12,5 % | 0,190 | 0,781 |
 | C1 sin respiración | 0,723 | 0,571 | 9,5 % | 0,250 | 0,697 |
@@ -765,7 +771,7 @@ guarda procedencia completa y el prompt exacto que la originó.
 | C5 ambas | 0,625 | **0,263** | 16,2 % | **0,512** | 0,762 |
 
 **Lectura.** EDA es la modalidad crítica (la respiración es casi gratuita). El
-respaldo de claims **no cae** con la degradación mientras la corrección se
+tasa de veracidad **no cae** con la degradación mientras la corrección se
 desploma: es el hallazgo principal (H5). La abstención no sigue a la
 resolubilidad (H4 refutada). El detalle por hipótesis, con intervalos de
 confianza bootstrap por sujeto y el contraste numérico vs texto (H3), está en
@@ -960,15 +966,15 @@ few-shot. Referencia logística entrenada en desarrollo.
 
 - Mayoría trivial: 0,266 de accuracy → el LLM queda **por debajo**.
 - Exceso de coste: **−0,305**.
-- Claims: 1.727, con **47,6 % contradichos** y 0 `unsupported`; el respaldo **no**
-  predice el acierto (AUROC 0,510).
+- Claims: 1.727, con **47,6 % contradichos** y 0 `unsupported`; la tasa de
+  afirmaciones verdaderas **no** predice el acierto (AUROC 0,510).
 - Certeza lingüística **mayor** en `noisy` (−0,64 vs −1,36; p = 0,0008;
   P(`noisy`>resto) = 0,603, **Cliff δ = +0,206**).
 - La calidad **sí** es detectable aquí: AUROC multivariante 0,873; con recall 0,5
   en `noisy` se pierde 7,0 % de cobertura limpia. La compuerta de E3, sin
   aprender, detecta el 23,3 % de `noisy` con 2,7 % de falsos.
 - Few-shot en desarrollo: mueve el colapso de `normal` a `af` (0,282 → 0,375;
-  McNemar p = 0,481) y baja el respaldo de claims. **Regenerado con 0.40.6
+  McNemar p = 0,481) y baja la tasa de veracidad. **Regenerado con 0.40.6
   (2026-11-29)**: reproduce **40/40** decisiones en cada brazo y el mismo
   p = 0,481; el lenguaje cambia con el motor (claims 0,549, certeza −0,80 en
   lugar de 0,503/−1,78) y la dirección del efecto se mantiene.
@@ -985,7 +991,7 @@ regeneró con la misma entrada en Ollama **0.40.6** (`--tag srv`, 403 llamadas,
 18 min, 0 errores) y se comparó registro a registro
 ([`p3_physionet.md`](p3_physionet.md) §5.11): **402 de 403 predicciones
 idénticas**, 0/103 abstenciones en `noisy` y McNemar p = 1,000 → la corrección y
-la abstención **no dependen del motor**. Cambia el lenguaje: claims respaldados
+la abstención **no dependen del motor**. Cambia el lenguaje: afirmaciones verdaderas
 0,524 → **0,596** (Δ +0,064 [+0,039; +0,089]) y certeza −1,17 → **−0,60**
 (Δ +0,565 [+0,312; +0,814]), con el mismo número absoluto de claims falsos (822
 → 793) y la misma dirección del efecto `noisy` (δ +0,206 → +0,139, p = 0,019).
@@ -1028,10 +1034,10 @@ abstención 100 % en C5 — la ventaja es abstención, no discriminación.
 *H2b (certeza lingüística):* depende de modelo × tarea. Monótono en 7b-4 clases
 (+0,11 → −0,99) y 14b-binario (−1,10 → −3,04); plano en 14b-4 clases y 7b-binario.
 
-*H5 (respaldo de claims):* replica en los cuatro brazos. En C4/C5 binario y con el **cero**, el
-respaldo sube (0,864 → 0,918 para 14b) mientras la decisión cae al azar; con la
+*H5 (tasa de veracidad):* replica en los cuatro brazos. En C4/C5 binario y con el **cero**, la
+tasa de veracidad sube (0,864 → 0,918 para 14b) mientras la decisión cae al azar; con la
 ausencia declarada la tasa cae (E13). Claims
-localmente ciertos, inferencia global errónea.
+localmente verdaderos, inferencia global errónea.
 
 *H6 (indicador de calidad):* el SQI sustituye a la confianza cuando esta no
 informa (7b-binario: AUROC 0,50 → ΔSQI +0,243); aporta poco cuando la confianza
@@ -1104,7 +1110,7 @@ estrés) y el mismo modelo que en DREAMT era invariante: el modo de fallo es
 | **H2a** AUROC de confianza | 0,50–0,54 (dos valores de confianza); sobreconfianza **+0,300** en C4 | **0,867 → 0,731–0,755**; sobreconfianza −0,071 → **+0,048** (decididas) |
 | **H2b** índice de certeza | −0,58 → −0,31, **no monótono** | −0,25 → −0,85 sobre **decididas** (global −1,02 por el texto del veto, −2,71 en las abstenciones) |
 | **H4** brecha error−abstención | 0 % de abstención en las 5 condiciones; brecha **+0,453** (C4) | Abstención 22,2 % / 14,4 % / 15,8 %; brecha +0,042 / **+0,151** / +0,146 |
-| **H5** respaldo de claims | 0,768 → 0,811 con el cero (0,754/0,744 con la ausencia declarada); `unsupported` 0; dirección 0,85–0,88 | 0,876 → 0,912 (0,915 en C4) con el cero (0,822/0,825 con la ausencia); `unsupported` 0; dirección 0,92–0,95 |
+| **H5** tasa de veracidad | 0,768 → 0,811 con el cero (0,754/0,744 con la ausencia declarada); `unsupported` 0; dirección 0,85–0,88 | 0,876 → 0,912 (0,915 en C4) con el cero (0,822/0,825 con la ausencia); `unsupported` 0; dirección 0,92–0,95 |
 | **H6** ΔSQI | **−0,139** (C0) … +0,119 (C2) … −0,042 (C5): inestable | +0,001 … **+0,112** (C4); Δgate = 0 en todo |
 
 En limpio **el LLM rinde al nivel de la referencia supervisada** (0,909 / 0,890 /
@@ -1119,7 +1125,7 @@ también en balanced); en C2 +0,059 [+0,023; +0,101] pero **−0,151** [−0,205
 en las dos accuracies (+0,277 y +0,158 [+0,076; +0,238]) y **pierde −0,126** de
 balanced; en C5 +0,145 de accuracy, `acc*` nulo (+0,014 [−0,057; +0,083]) y
 **−0,224** de balanced. La elección de modelo **depende de la métrica**: accuracy
-→ 14b; balanced y calibración → 7b; respaldo de claims y ranking de confianza →
+→ 14b; balanced y calibración → 7b; tasa de veracidad y ranking de confianza →
 14b.
 
 **Factorial familia × tamaño (2026-12-01).** La comparación anterior cambia
@@ -1290,7 +1296,7 @@ intervalos por sujeto), pero sí una dirección clara. Detalle en
   percibe si se verbaliza; el valor imposible se acepta como medida.
 - **H5 replica**: `unsupported = 0` en todas las condiciones (el modelo deja de
   citar el canal ausente) y en `C3` numérico el 53,7 % de los claims verdaderos
-  van **contra** la decisión, con la coherencia cayendo de 0,719 a 0,491.
+  van **contra** la decisión, con la tasa de coherencia cayendo de 0,719 a 0,491.
 - **H2a/H2b**: dos valores de confianza (75/85), AUROC de confianza ≤ 0,61,
   sobreconfianza +0,53; la certeza lingüística es 0,00 en las decididas y
   −16,7/−28,6 en las abstenciones (reacciona a la abstención, no a la
@@ -1342,7 +1348,7 @@ desaparece el contraejemplo de `C4` (ver la escala, más abajo). Resultado en
   (0,879 numérico / 1,000 textual) y `medgemma` sube a 0,565 en el cardíaco. **H4
   es del par (modelo, canal, representación)** y su umbral compartido son dos
   condiciones: `C4` y `NC_absent`.
-- **H5 se replica en los tres**: respaldo de claims similar en limpio
+- **H5 se replica en los tres**: tasa de veracidad similar en limpio
   (0,679 / 0,690 / 0,585) y `unsupported` ≈ 0 (1 nombre no reconocido en 2.880
   claims). Excepción informativa: en `C4` numérico `llama3.1:8b` tiene **27 de 42
   claims contradichos** — cuando la única señal es un confusor, no solo decide,
@@ -1373,7 +1379,7 @@ viajan en esos ficheros); ventana de 60 s con pureza 1,0; 4 clases
   declara sin firma porque no es discriminable de `n2`, y `rem` no firma HR
   porque su mediana está a −0,2 SD de la referencia del sujeto — desviación
   **D8**). La temperatura se excluye por confusor de orden de la noche. Se
-  valida con un pre-chequeo P0 antes de interpretar ninguna coherencia.
+  valida con un pre-chequeo P0 antes de interpretar ninguna tasa de coherencia.
 - `NC_zero` de la implementación genérica **no se usa**: su semántica queda
   cubierta por `C2_degenerate_eda`, que sí es válido porque se aplica antes de
   estandarizar.
@@ -1424,10 +1430,10 @@ restante son inválidas irrecuperables. Motor: **servidor, Ollama 0.40.6**.)
    de balanced sobre el 15,6 % restante).
 4. **`NC_absent` es el único invariante** (y, con el motor del servidor, también
    `C4`): 100 % en los seis brazos modelo × vista.
-5. **H5 se mantiene**: `unsupported` ≈ 0 en limpio y respaldo 0,58–0,69;
+5. **H5 se mantiene**: `unsupported` ≈ 0 en limpio y tasa de veracidad 0,58–0,69;
    `medgemma` mantiene 0,463 en `C4` numérico con abstención 98 %, y sus
    afirmaciones sobre métricas `not available` cuentan como no respaldadas: los
-   claims son **locales** y no validan la decisión. La coherencia es alta incluso
+   claims son **locales** y no validan la decisión. La tasa de coherencia es alta incluso
    cuando la decisión es mala (`llama` 0,93–0,97 en todas las condiciones).
 
 **Lección metodológica de la escala.** `acc*` (abstención como error) ordena por
@@ -1443,7 +1449,7 @@ Detalle completo en [`piloto_dreamt.md`](piloto_dreamt.md) y
 
 ---
 
-## 3.14 E14 — Claims sin decisión (implementado, sin ejecutar)
+## 3.14 E14 — Claims sin decisión (ejecutado)
 
 **Pregunta.** El esquema emite `decision` antes que `claims`. ¿Los claims, leídos
 con una regla fija, **contienen** la decisión publicada, o la decisión se
@@ -1485,14 +1491,19 @@ claims), `H_desacopla` (recupera en `C0` y no en `C4`: la decisión no es funci�
 de los claims) y `H_posthoc` (los claims publicados son más coherentes con la
 decisión que los claims-only: racionalización posterior). P3 separa las dos
 primeras (la franja 0,60–0,65 se reporta como zona parcial) y `H_posthoc` se mide
-con coherencia, no con reconstrucción.
+con tasa de coherencia, no con reconstrucción.
 
-**Coste y estado.** 7b `C0`/`C4`/`C5` = 1.272 de techo pero **1.271**
-elegibles (una respuesta no binaria en `C4`); 14b `C0`/`C4` = 848 de techo pero
-**787** elegibles (61 abstenciones en `C4`). Total de techo **2.120**; elegibles
-confirmadas por el `--dry-run`: **2.058**. Implementación **verificada** el
-2026-12-08 (908 tests; prefijo byte a byte 100 %, `R` definido ≥ 99,8 %, regla
-determinista) y **no ejecutado**. Detalle completo, falsadores y limitaciones en
+**Resultado (2026-12-08).** 2.058/2.058 llamadas (1.271 primario + 787
+secundario). `H_desacopla` **sostenida**: `S(C0)` 0,737/0,811 y `S(C4)`
+0,579/0,490; `gap_bal` +0,244/+0,325 en `C0` y +0,101/−0,006 en `C4`. P1, P2 y
+P4 se cumplen; P3 se cumple en los dos brazos, pero el 7b **pasa por margen
+estrecho** (0,579 frente al techo 0,60; caída 0,158 frente a 0,15) y el 14b es
+concluyente (0,490; caída 0,320 [0,276; 0,372]). `H_contiene` y `H_posthoc` no se
+sostienen; F1–F5 no se activan. `S_vs_truth` en `C4` (0,553/0,488) no mejora la
+decisión publicada (0,639/0,522): quitar el token no corrige. El análisis post
+hoc de redundancia muestra claims diversos (6,51/10,40 pares métrica–dirección
+casi todos únicos) y un sesgo direccional a `decrease`, no una repetición; **no
+se abre E15**. Detalle completo, falsadores y limitaciones en
 [`h5_claims_only.md`](h5_claims_only.md).
 
 ---
@@ -1618,7 +1629,7 @@ corrección cara —recalcular E1 con referencia de desarrollo— **no** se ejec
    abstención cambia (0 frente a 28), y al re-ejecutar DREAMT en el servidor una
    condición pasó de 0,294 a 0,879 de abstención y desapareció un hallazgo local
    (el «atajo de la temperatura» de `llama`). En PhysioNet el efecto está medido:
-   **402/403 decisiones idénticas** pero **+6,4 pp de claims respaldados** y
+   **402/403 decisiones idénticas** pero **+6,4 pp de afirmaciones verdaderas** y
    **+0,57 de certeza**, es decir, el motor mueve el lenguaje y no la conducta
    ([`p3_physionet.md`](p3_physionet.md) §5.11). Las comparaciones **entre
    datasets** son de patrón, no de cifra; las de claims y certeza exigen motor
@@ -1672,11 +1683,11 @@ corrección cara —recalcular E1 con referencia de desarrollo— **no** se ejec
    ([`resultados_jerarquia.md`](resultados_jerarquia.md) §6.1). Lo que sigue
    abierto es la **curva** completa (tres tamaños por familia) y las repeticiones
    en las dos celdas nuevas.
-9. **Piloto claims-only (E14)**: preregistro cerrado el 2026-12-08 en
-   [`h5_claims_only.md`](h5_claims_only.md); runner, regla, validador y prompt
-   **implementados y verificados** (908 tests; P0 100 %; `--dry-run` = **2.058**
-   elegibles). Falta **generar** las llamadas y evaluar. Después, decidir el
-   piloto de redundancia con el resultado.
+9. **Piloto claims-only (E14) — cerrado (2026-12-08).** 2.058/2.058 llamadas;
+   `H_desacopla` sostenida (`S(C0)` 0,737/0,811; `S(C4)` 0,579/0,490), P3
+   concluyente en el 14b y estrecho en el 7b. El análisis de redundancia no
+   justifica E15: los claims son diversos y aun así no reconstruyen. Resultado
+   en [`h5_claims_only.md`](h5_claims_only.md) §9.2.
 
 ---
 

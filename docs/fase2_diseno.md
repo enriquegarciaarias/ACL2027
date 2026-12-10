@@ -207,7 +207,7 @@ cascada (`cascade_enabled=False`).
 - **Comparación**: `python main.py --proc EVALUATE --experiment
   degradation --compare-models qwen2.5:7b,qwen3:14b` (o el script
   `scripts/compare_models.py` directamente) produce una tabla por condición (abstención, accuracy,
-  balanced, ECE, respaldo de claims, certeza) y la **diferencia de accuracy con
+  balanced, ECE, afirmaciones verdaderas, certeza) y la **diferencia de accuracy con
   bootstrap agrupado por sujeto** (IC 95 %). El primer modelo es la referencia.
 
 ---

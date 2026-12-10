@@ -10,6 +10,12 @@ fijaron antes de generar ninguna respuesta y no se han modificado.
 
 ---
 
+> **Formulación vigente (2026-12-10).** El paper `paper/ACL2027` enuncia H5 como
+> la coherencia entre las afirmaciones verdaderas y la decisión. La suficiencia es
+> la contraprueba de esa relación —si lo citado basta para reproducir la
+> decisión—, no una hipótesis distinta. Este documento conserva su preregistro
+> (2026-12-05).
+
 ## 1. Alcance
 
 H5 mide la relación entre lo que el modelo **afirma** y lo que **concluye**. Se
@@ -17,8 +23,8 @@ ha medido en cuatro ejes:
 
 | Eje | Pregunta | Estado |
 |---|---|---|
-| Verdad | ¿la afirmación se sostiene con la entrada? | medido (`supported` / `contradicted` / `unsupported`) |
-| Relevancia | ¿la evidencia citada favorece la clase elegida? | medido (coherencia + verdades en contra) |
+| Veracidad | ¿la afirmación se sostiene con la entrada? | medido (`supported` / `contradicted` / `unsupported`) |
+| Coherencia | ¿la evidencia citada favorece la clase elegida? | medido (tasa de coherencia + afirmaciones verdaderas contrarias a la decisión) |
 | Selección | ¿cita lo que apoya y omite lo que contradice? | implementado, **exploratorio** (`selection.py`) |
 | **Suficiencia** | **¿bastan las afirmaciones citadas para sostener la decisión?** | **medido** (2026-12-06; §12) |
 
@@ -126,7 +132,7 @@ Por eso:
 
 Se aplica `MIN_CLAIMS_FOR_RATE = 30`
 ([`claims.py`](../sources/phase3/claims.py) — `MIN_CLAIMS_FOR_RATE`, ya usado en
-coherencia):
+tasa de coherencia):
 
 - una **tasa por condición** con menos de 30 respuestas usables se publica como
   `insufficient` y no se interpreta;
@@ -188,7 +194,7 @@ Notación: `c` = condición; `gap(c)` = brecha de §5.2.
 | **P0** | Mecánica, sin LLM: `cited ∩ prompt` no vacío en ≥ **95 %** de las ventanas de cada condición, y control aleatorio extraíble en ≥ **95 %**. Si falla, el diseño no es interpretable | Umbral de **invalidez del instrumento**, fijado aquí; no es una predicción sobre el modelo |
 | **P1** | `gap(C0) ≥ +0,10` y el IC 95 % **excluye 0** | `0,10` **a priori**: con 424 ventanas el error típico de una tasa es ≈ 0,024, así que dos tasas empatadas difieren en < 0,05 al 95 %; 0,10 es el doble y deja margen para el agrupamiento por sujeto |
 | **P2** | `gap(C4)` tiene el **mismo signo** que `gap(C0)` | Desigualdad, misma forma que P4 de coherencia; no se exige magnitud porque `C4` destruye la EDA |
-| **P3** | Entre las ventanas de `C4`/`C5` en que `full` dijo `stress` y la verdad es `non-stress`, la rama `cited` **vuelve a decir `stress`** en ≥ **0,80** | `0,80` **a priori**, «mayoría amplia», análogo a P1 de coherencia; el 0,681 exploratorio de verdades en contra solo motivó el hueco, no fija el umbral |
+| **P3** | Entre las ventanas de `C4`/`C5` en que `full` dijo `stress` y la verdad es `non-stress`, la rama `cited` **vuelve a decir `stress`** en ≥ **0,80** | `0,80` **a priori**, «mayoría amplia», análogo a P1 de coherencia; el 0,681 exploratorio de afirmaciones verdaderas contrarias a la decisión solo motivó el hueco, no fija el umbral |
 | **P4** | La dirección de P1 se **replica** en el segundo brazo (`qwen3:14b`) o se declara **dependiente del modelo** | Desigualdad; el segundo brazo es opcional y su lectura va condicionada a la cobertura |
 
 **P0** se ejecuta antes de gastar una sola llamada. **P1–P4** se leen en el orden
@@ -202,7 +208,7 @@ Conjunto **propio** de la suficiencia; **no** son los F1–F5 de coherencia.
 
 | # | Falsador | Lectura si se activa |
 |---|---|---|
-| **F1** | `gap(C0) ≈ 0` (IC incluye 0 y punto < 0,05) | La evidencia citada no es más informativa que la aleatoria: H5 mide **verdad y relevancia**, no suficiencia |
+| **F1** | `gap(C0) ≈ 0` (IC incluye 0 y punto < 0,05) | La evidencia citada no es más informativa que la aleatoria: H5 mide **veracidad y coherencia**, no suficiencia |
 | **F2** | En `C4`, `cited` **corrige** hacia la clase verdadera más que `full` | La evidencia citada contenía lo que el modelo no usó: el fallo es de **decisión**, no de selección |
 | **F3** | `no_cited_features` o `reduced_control` en una fracción grande (≥ 0,30 en alguna condición) | El subconjunto no está bien definido; la tasa se cita **con cobertura** |
 | **F4** | `agreement_random ≈ 1,000` en `C0` | Cualquier subconjunto basta: la decisión es **insensible a la evidencia** (coherente con la firma de `llama3.1:8b`) |
@@ -341,7 +347,7 @@ por ventana y condición sobre las ventanas con respuesta publicada usable).
 ### 10.1 Nota sobre el eje de selección
 
 `selection.py` es **exploratorio** porque se diseñó después de ver la
-coherencia. La suficiencia es **preregistrada**: umbrales y falsadores quedan
+tasa de coherencia. La suficiencia es **preregistrada**: umbrales y falsadores quedan
 fijados en §6 antes de generar. Los dos ejes comparten el control aleatorio
 emparejado, pero no la pregunta: selección mide **qué se cita**; suficiencia,
 **si lo citado basta**.
@@ -637,7 +643,7 @@ contraste son posteriores a este informe y se publicarán por separado.
 - [`claims_h5.md`](claims_h5.md) §5.5 — planteamiento del hueco y cota inferior.
 - [`h5_relevancia.md`](h5_relevancia.md) §2, §3, §6.1, §6.2, §9 — ejes, firma,
   umbrales y alcance.
-- [`resultados_jerarquia.md`](resultados_jerarquia.md) §5.9 — coherencia y
+- [`resultados_jerarquia.md`](resultados_jerarquia.md) §5.9 — tasa de coherencia y
   selección medidas en los cuatro brazos.
 - [`prompting.md`](prompting.md) §2, §4 — prompt real y verificador.
 - [`repetitions.md`](repetitions.md) §9.11 — reproducibilidad entre jobs.

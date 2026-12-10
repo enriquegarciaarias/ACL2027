@@ -38,7 +38,7 @@ numéricas completas ni pies de página.
 
 **Hipótesis de referencia:** H1 corrección bajo degradación · H2a confianza
 numérica frente a acierto · H2b certeza lingüística (hedges/boosters) · H3 efecto
-de la representación · H4 adecuación de la abstención · H5 respaldo de las
+de la representación · H4 adecuación de la abstención · H5 veracidad y coherencia de las
 afirmaciones · H6 valor de un indicador externo de calidad.
 
 ---
@@ -502,7 +502,7 @@ los datasets de referencia. Su taxonomía nos sirve para justificar que nuestra
 tarea es de **decisión semántica** (salida de texto) y no de generación de señal.
 Lo que **no** cubre es el eje de esta tesis: no hay degradación controlada de la
 evidencia, ni medición de la adecuación de la incertidumbre, ni verificación del
-respaldo de cada afirmación.
+veracidad de cada afirmación.
 ---
 
 ## 6. `arxiv_288` = `manual_2` — Cuando las mediciones derivadas engañan (DFOT)
@@ -581,7 +581,7 @@ investigación sobre *pipelines* medición→LLM más fiables.
 **degradamos físicamente la señal** y observamos qué hace el modelo sin ayuda
 externa. Ellos miden la confianza del decisor sobre medidas derivadas; nosotros
 medimos cinco dimensiones (corrección, confianza declarada, certeza lingüística,
-respaldo de claims y abstención) y separamos degradación de resolubilidad. Su
+afirmaciones verdaderas y abstención) y separamos degradación de resolubilidad. Su
 contraste emparejado/barajado es, aun así, el antecedente directo de nuestros
 controles negativos (`NC_shuffled`) y su idea de «evidencia sobre la evidencia»
 inspira nuestra H6.
@@ -666,7 +666,7 @@ régimen.
 
 **Diferencias con esta tesis.** Es el competidor metodológico más cercano, pero su
 variable es la **estabilidad decisional**, no la corrección. No mide confianza
-declarada, ni hedges/boosters, ni respaldo de afirmaciones, ni abstención. Su
+declarada, ni hedges/boosters, ni afirmaciones verdaderas, ni abstención. Su
 hallazgo de que el **submuestreo perturba más que el dropout** anticipa nuestro
 contraste entre `C2` (features `null`) y `C4` (canal a cero), donde el modelo
 reacciona de forma distinta; y su **FlipRate** es el antecedente directo de una
@@ -749,7 +749,7 @@ más extensa del corpus). Relevancia SLIP: 0,74.
 **Por qué es relevante.** Es el marco de referencia para la introducción y para
 la taxonomía de *prompting*. Su propio planteamiento deja fuera lo que esta tesis
 mide: evalúa arquitecturas, datos y aplicaciones, pero **no la sensibilidad del
-modelo a la degradación de la evidencia** ni el respaldo de sus afirmaciones.
+modelo a la degradación de la evidencia** ni el veracidad de sus afirmaciones.
 Sirve también para justificar por qué las métricas de NLP no equivalen a
 corrección clínica.
 
@@ -861,7 +861,7 @@ a dominios sin registro.
 **Relación con esta tesis.** Es una **motivación conceptual**, no un competidor:
 sostiene que la evidencia humana (fisiológica o cognitiva) debe informar al
 lenguaje y que el lenguaje puede desviarse de ella. No evalúa degradación, ni
-abstención, ni respaldo de afirmaciones; su interés para nosotros está en la
+abstención, ni afirmaciones verdaderas; su interés para nosotros está en la
 introducción y en el argumento de que la fidelidad del lenguaje a la evidencia es
 un problema abierto.
 ---

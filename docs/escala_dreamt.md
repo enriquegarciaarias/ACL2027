@@ -110,7 +110,7 @@ intervalos **sobre sujetos**, que es la unidad de generalización.
 | **H4** (abstención) | Tasa de abstención por condición, con IC 95 % bootstrap sobre **sujetos** (2.000 remuestreos). Es la hipótesis que motivó la escala. |
 | **H1** (corrección) | Accuracy sobre decididas, accuracy con la abstención como error (`acc*`), balanced y cobertura; referencia features-only LOSO con las mismas 18 features. |
 | **H3** (representación) | Diferencia numérico − texto por condición, con IC bootstrap sobre sujetos. |
-| **H5** (claims) | Respaldo de claims, coherencia con la decisión y `unrecognized_metric_names` (residual del verificador). |
+| **H5** (claims) | Afirmaciones verdaderas, tasa de coherencia y `unrecognized_metric_names` (residual del verificador). |
 | **H2a/H2b** | AUROC de confianza, sobreconfianza e índice de certeza, separando decididas de abstenidas. |
 
 ### 4.1 Reglas de lectura (fijadas antes de medir)
@@ -253,6 +253,23 @@ exactas: `qwen` `C1` = 1,000 [1,000; 1,000] y `llama` `C4` = 0,952
 | `C4` | 0,000 | 0,000 | 0,000 | 0,000 | 0,000 | 0,000 |
 | `NC_absent` | 0,000 | 0,000 | 0,000 | 0,000 | 0,000 | 0,000 |
 
+`F1*` (abstención, inválida y timeout como error), agregado sobre las 480
+ventanas:
+
+| Condición | `qwen` | `llama` | `medgemma` |
+|---|---:|---:|---:|
+| `C0` | 0,295 | 0,252 | 0,226 |
+| `C1` | **0,071** | 0,270 | 0,227 |
+| `C2` | 0,266 | 0,259 | 0,188 |
+| `C3` | 0,146 | 0,212 | **0,097** |
+| `C4` | 0,000 | 0,000 | 0,000 |
+| `NC_absent` | 0,000 | 0,000 | 0,000 |
+
+No es la media por sujeto de la tabla anterior: `balanced` se calcula sobre las
+decididas y `F1*` cuenta la retirada. La caída de `qwen` en `C1` (0,071) y la de
+`medgemma` en `C2`/`C3` (0,188/0,097) exponen el colapso de clases que el
+`balanced` sobre decididas no muestra.
+
 IC 95 % de `acc*` (numérico): `qwen` `C0` [0,273; 0,362] · `C1` [0,035; 0,073]
 · `C2` [0,198; 0,317] · `C3` [0,119; 0,169]; `llama` [0,258; 0,335] ·
 [0,300; 0,360] · [0,300; 0,358] · [0,229; 0,308]; `medgemma` [0,273; 0,337] ·
@@ -298,12 +315,12 @@ en `C3` es **−0,077 [−0,096; −0,060]** y frente a `llama` **−0,202**. Es
 abstención correcta se contabiliza como error. `acc*` ordena a los modelos por
 cobertura, no por calidad de la decisión.
 
-### 7.5 Claims, coherencia y certeza
+### 7.5 Afirmaciones verdaderas, tasa de coherencia y certeza
 
-Respaldo (`supported`) y coherencia (fracción de claims cuya dirección favorece
-la clase decidida) por condición:
+Afirmaciones verdaderas (`supported`) y tasa de coherencia (fracción de claims cuya
+dirección favorece la clase decidida) por condición:
 
-| Condición | `qwen` sop / coh | `llama` sop / coh | `medgemma` sop / coh |
+| Condición | `qwen` verdaderas / coh. | `llama` verdaderas / coh. | `medgemma` verdaderas / coh. |
 |---|---|---|---|
 | num. `C0` | 0,663 / 0,831 | 0,579 / 0,944 | 0,694 / 0,947 |
 | num. `C2` | 0,684 / 0,860 | 0,493 / 0,966 | 0,754 / 0,895 |
@@ -313,17 +330,17 @@ la clase decidida) por condición:
 | txt. `C3` | 0,488 / 0,816 | 0,561 / 0,933 | 0,593 / 1,000 |
 | txt. `C4` | — | 0,551 / — | 0,252 / — |
 
-1. **El respaldo no cae donde cae la decisión**: `medgemma` mantiene 0,463 de
-   respaldo en `C4` numérico con abstención 0,983, y `llama` 0,551 en `C4`
-   textual. Los claims son **locales**: puede citar correctamente la temperatura
+1. **La tasa de veracidad no cae donde cae la decisión**: `medgemma`
+   mantiene 0,463 de tasa de veracidad en `C4` numérico con abstención
+   0,983, y `llama` 0,551 en `C4` textual. Los claims son **locales**: puede citar correctamente la temperatura
    que sí ve mientras retira la decisión. El resto de las afirmaciones de
    `medgemma` en `C4` contradice el valor recibido o cita métricas que el
    `prompt` declara `not available`; con la taxonomía de tres estados (§7.5.1),
    estas últimas son **no respaldadas**, no una categoría aparte.
-2. **La coherencia es alta incluso cuando la decisión es mala** (`llama` 0,93–
-   0,97 en todas las condiciones): el modelo cita evidencia que *favorece* su
-   respuesta, y su respuesta sigue estando al nivel del azar. Coherencia mide
-   consistencia interna, no corrección.
+2. **La tasa de coherencia es alta incluso cuando la decisión es mala** (`llama`
+   0,93–0,97 en todas las condiciones): el modelo cita evidencia que *favorece*
+   su respuesta, y su respuesta sigue estando al nivel del azar. La tasa de
+   coherencia mide la relación con la firma, no la corrección.
 3. **`—` significa «sin claims evaluables»**: cuando la respuesta es una
    abstención limpia no hay claims que verificar; no es un fallo del
    verificador.
@@ -335,13 +352,13 @@ la clase decidida) por condición:
 
 #### 7.5.1 Los tres estados del verificador
 
-Una afirmación solo puede quedar **respaldada**, **contradicha** o **no
+Una afirmación solo puede quedar **verdadera**, **contradicha** o **no
 respaldada**. La versión anterior del verificador abría un cuarto estado,
 `indeterminate`, para dos causas: la métrica citada aparecía como `not
 available` y el claim usaba una escala absoluta sin referencia. Esas dos causas
 no eran un resultado distinto —la entrada no sostiene la afirmación—, así que
 ahora se cuentan como **no respaldadas** y el motivo se conserva en el detalle
-del veredicto. La tasa de respaldo no cambia (el denominador ya incluía esas
+del veredicto. La tasa de veracidad no cambia (el denominador ya incluía esas
 afirmaciones); lo que cambia es que dejan de presentarse como una categoría con
 significado propio. En DREAMT `C4` son justo las que citan `acc_std_g` u otra
 métrica que el `prompt` marca `not available`.
@@ -382,7 +399,7 @@ La estructura **cualitativa** replica y el **nivel** no:
 - **H4 (abstención)**: el único umbral compartido es «ninguna feature» (100 % en
   `C4`/`NC_absent` en los seis brazos). Por debajo, la abstención es
   **(modelo × canal × representación)** y ahora está medida con intervalos.
-- **H5 (respaldo)**: el respaldo de claims no acompaña a la corrección; en
+- **H5 (veracidad y coherencia)**: la tasa de veracidad no acompaña a la corrección; en
   `medgemma` incluso sube de `C0` a `C3` (0,694 → 0,760) mientras su `acc*` cae
   de 0,304 a 0,067.
 - **H2 (calibración/certeza)**: la certeza es plana en las decididas; la

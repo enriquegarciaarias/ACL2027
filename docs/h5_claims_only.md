@@ -3,7 +3,8 @@
 **Fecha de fijación:** 2026-12-08 (antes de generar ninguna respuesta de
 claims-only).
 **Estado:** especificación **cerrada**; implementación **verificada** (908 tests
-y `--dry-run` confirmado) y ejecución **pendiente**.
+y `--dry-run` confirmado) y **ejecutada** el 2026-12-08 (2.058/2.058 llamadas).
+Resultados en §9.2; el veredicto de H5 no cambia.
 Las predicciones y falsadores de §7–§8 se fijan aquí y no se modifican después
 de ver los datos.
 **Complementa a:** [`claims_h5.md`](claims_h5.md) §5.5 (el orden de emisión y el
@@ -40,7 +41,7 @@ tarea, few-shot y features— se mantiene **byte a byte** (§5.1).
   estrato de error de `C4`/`C5` la rama citada repite `stress` el **96,9 %** de
   las veces. Esa contraprueba reutiliza la respuesta publicada, donde la
   decisión ya estaba emitida.
-- La **coherencia** mostró que en `C4`/`C5` el modelo decide `stress` y cita,
+- La **tasa de coherencia** mostró que en `C4`/`C5` el modelo decide `stress` y cita,
   correctamente, EDA disminuida (z ≈ −3), que es evidencia **en contra** de
   `stress` según la firma.
 - Falta separar dos lecturas que hoy comparten los mismos datos: (i) los claims
@@ -124,7 +125,7 @@ como parte de la predicción.
   (`valid_response`/`invalid_output`/`timeout`).
 - `extra_keys_S`: claves del JSON distintas de `claims`; en particular
   `decision_leaked` si el modelo emite una decisión aunque no se le pida.
-- `coherence_S`, `coherence_R`: coherencia de cada lista con `side_pub`,
+- `coherence_S`, `coherence_R`: tasa de coherencia de cada lista con `side_pub`,
   calculada con las funciones ya publicadas (`claim_coherence`,
   `response_coherence`).
 
@@ -238,7 +239,7 @@ contra la decisión publicada en la condición `c`.
 | **P0** | Mecánica (§5.2): prefijo byte a byte **100 %**, regla determinista, `R` definido en ≥ **0,85** de las ventanas de cada condición | Invalidez del instrumento, fijada aquí |
 | **P1** | En `C0`, `bal_fid(R, C0) ≥ 0,65`. La regla invierte los claims publicados y recupera las dos clases | `0,65` es 15 pp sobre el azar (0,50); no se exige más porque la regla ignora magnitud y features sin firma. Sin llamadas |
 | **P2** | En `C0`, `bal_fid(S, C0) ≥ 0,65` y `gap_bal(C0) ≥ +0,10` con el IC 95 % **excluyendo 0** | `+0,10` a priori: el nulo por permutación no conserva el vínculo ventana–claims; una ventaja menor sería indistinguible de la distribución marginal del sujeto |
-| **P3** | En `C4`, `bal_fid(S, C4) ≤ 0,60` y `bal_fid(S, C0) − bal_fid(S, C4) ≥ 0,15` con el IC de la diferencia **excluyendo 0** | `0,60` separa «no recupera» de «recupera»; `0,15` es el doble del error típico del bootstrap por sujeto observado en la coherencia (≈0,05–0,07) |
+| **P3** | En `C4`, `bal_fid(S, C4) ≤ 0,60` y `bal_fid(S, C0) − bal_fid(S, C4) ≥ 0,15` con el IC de la diferencia **excluyendo 0** | `0,60` separa «no recupera» de «recupera»; `0,15` es el doble del error típico del bootstrap por sujeto observado en la tasa de coherencia (≈0,05–0,07) |
 | **P4** | La dirección de P2 y P3 se **replica** en el brazo secundario (`qwen3:14b`, `C0`+`C4`) o se declara **dependiente del modelo** | Desigualdad; el segundo brazo es opcional y su lectura va condicionada a la cobertura (el 14b se abstiene en el 14 % de `C4`) |
 
 P1 se ejecuta **antes** de gastar una llamada. P2–P4 se leen en ese orden; P3
@@ -268,12 +269,12 @@ El piloto distingue tres hipótesis, no una:
 | Lectura | Patrón esperado | Qué significa |
 |---|---|---|
 | **H_contiene** | `bal_fid(S)` alto en `C0` **y** en `C4` | Los claims contienen la decisión también cuando es errónea: el fallo está en los claims, no en el paso claims → clase |
-| **H_desacopla** | `bal_fid(S)` alto en `C0` y **≤ 0,60** en `C4` | Los claims describen la evidencia y la decisión se desacopla de ellos bajo degradación. Es la lectura que hoy sostienen coherencia y suficiencia |
+| **H_desacopla** | `bal_fid(S)` alto en `C0` y **≤ 0,60** en `C4` | Los claims describen la evidencia y la decisión se desacopla de ellos bajo degradación. Es la lectura que hoy sostienen la tasa de coherencia y la suficiencia |
 | **H_posthoc** | `coherence(S, side_pub)` **menor** que `coherence(R, side_pub)` en `C4` (Δ ≥ 0,10, IC excluyendo 0) | Los claims publicados se generaron para justificar la decisión ya emitida: sin el token, se acercan más a la evidencia. Sería la primera evidencia directa de racionalización posterior |
 
 `H_contiene` y `H_desacopla` se separan por P3 (con la franja 0,60–0,65 como
 zona parcial, que se reporta sin forzar la dicotomía); `H_posthoc` es
-independiente y se mide con la coherencia, no con la reconstrucción.
+independiente y se mide con la tasa de coherencia, no con la reconstrucción.
 
 **No se leerá como causal.** Que `S` cambie o no cambie respecto de `R` no
 prueba el orden interno del modelo: prueba qué información llevan los claims
@@ -333,6 +334,69 @@ secundario (**2.058** en total, por debajo del techo de 2.120). El 14b `C4`
 tiene solo **3** decisiones publicadas `stress`, así que su `bal_fid(R)` = 0,935
 es una referencia de cobertura, no una precisión estable: P4 se leerá con esa
 salvedad.
+
+### 9.2 Resultados de la ejecución (2026-12-08)
+
+El piloto se ejecutó en el servidor con las llamadas previstas: **1.271/1.271**
+en el brazo primario y **787/787** en el secundario (**2.058** en total). No se
+relanzó ninguna respuesta por error de formato. Los dos informes se regeneraron
+en local sin LLM y reproducen el servidor celda a celda (semillas fijas).
+
+**Fidelidad y brecha.** `bal_fid` contra la decisión publicada; `gap_bal` frente
+al nulo por permutación; IC por sujeto.
+
+| Brazo / condición | `n` | `R` | `S` | `gap` [IC 95 %] | `p_perm` | tasa de coherencia `R`/`S` (Δ) | lados `S` (+/−/?) |
+|---|---:|---:|---:|---|---:|---|---|
+| 7b `C0` | 423 | 0,780 | 0,737 | +0,244 [+0,180; +0,310] | 0,000 | 0,632/0,616 (+0,043) | 262/160/1 |
+| 7b `C4` | 416 | 0,668 | 0,579 | +0,101 [+0,038; +0,178] | 0,000 | 0,571/0,528 (+0,045) | 121/295/0 |
+| 7b `C5` | 423 | 0,687 | 0,616 | +0,129 [+0,065; +0,204] | 0,000 | 0,633/0,564 (+0,051) | 75/348/0 |
+| 14b `C0` | 424 | 0,769 | 0,811 | +0,325 [+0,283; +0,366] | 0,000 | 0,631/0,667 (−0,025) | 219/198/7 |
+| 14b `C4` | 363 | 0,935* | 0,490 | −0,006 [−0,019; 0,000] | 1,000 | 0,683/0,733 (−0,042) | 7/356/0 |
+
+\* El `R` del 14b `C4` descansa en **3** decisiones publicadas `stress` (de 363):
+es referencia de cobertura, no precisión estable. El `S` tiene **7** `stress`, así
+que el lado no está vacío.
+
+`C5` es descriptivo y no sostiene ni refuta P1–P4.
+
+**Predicciones.** P1 se cumple en los dos brazos (`R(C0)` 0,780/0,769). P2 se
+cumple (`S(C0)` 0,737/0,811; `gap` +0,244/+0,325, IC sin 0). P3 se cumple en los
+dos, pero el 7b **pasa por margen estrecho**: `S(C4)` 0,579 frente al techo 0,60
+(margen 0,021) y caída 0,158 frente al mínimo 0,15 (margen 0,008), IC pareado
+[0,081; 0,240]; el 14b es concluyente (0,490; caída 0,320 [0,276; 0,372]). P4 se
+cumple: la dirección de `gap(C0)` y de la caída `C0−C4` se replica (0,244/0,325;
+0,158/0,320). Ningún falsador se activa: F3 se queda en 0,823 (7b `C5`) frente a
+0,95; F4 en 1,65 % de inválidas (7b `C4`) frente a 20 %; F5 en 0,000 de decisión
+filtrada.
+
+**Lecturas.** `H_contiene` **no** se sostiene: `S(C4)` 0,579/0,490 no supera
+0,60. `H_desacopla` **sí**: `S(C0)` ≥ 0,65 y `S(C4)` ≤ 0,60; la decisión no es
+una función de los claims. `H_posthoc` **no**: la tasa de coherencia `R−S` en `C4` es
++0,045 (7b) y −0,042 (14b), lejos del Δ ≥ 0,10 exigido; en el 14b los claims
+nuevos son incluso más coherentes que los publicados. La lectura es **post hoc**
+y no cambia el veredicto preregistrado de H5.
+
+**La reconstrucción no corrige.** `S_vs_truth` en `C4` es 0,553 (7b) y 0,488
+(14b), frente a 0,639 y 0,522 de la decisión publicada; en `C0`, 0,741/0,800
+frente a 0,911/0,888. Quitar el token de decisión no mejora la corrección: la
+reconstrucción pierde fidelidad y no recupera la verdad. El desacoplamiento no
+significa «los claims tenían razón y la decisión no»; ambos fallan en `C4`, cada
+uno a su manera.
+
+**Redundancia de los claims (exploratorio, post hoc).** Los claims **no** son un
+conjunto repetitivo: en `C4` el 7b emite 6,51 claims y 6,51 pares
+métrica–dirección distintos; el 14b, 10,40 y 10,40. No hay repeticiones, ni
+pares opuestos, y la cuota dominante es 0,10–0,22. Lo que cambia es la
+**dirección**: `decrease` sube de 0,458 a 0,650 (7b) y de 0,520 a 0,751 (14b),
+la entropía de dirección baja de 0,928 a 0,898 y de 0,848 a 0,687, y el margen
+de voto baja de 0,572 a 0,344 y de 0,624 a 0,488. Los errores **no** son más
+redundantes: en el 7b `C4`, las ventanas incorrectas tienen 6,47 claims y margen
+0,292 frente a 6,56 y 0,395 de las correctas; en el 14b `C4`, las 10 incorrectas
+tienen margen 0,148 y entropía 0,947 frente a 0,497 y 0,679 de las correctas:
+más ambiguas, no más repetitivas. El sesgo direccional es un mecanismo
+descriptivo —sobre todo en el colapso del 14b a `non-stress`—, pero no es la
+redundancia que un conjunto mínimo corregiría. **No se abre E15**: los claims son
+diversos y aun así no reconstruyen la decisión.
 
 ---
 
@@ -414,10 +478,11 @@ igual que en el resto de campañas.
 
 ---
 
-## 13. Reproducción prevista
+## 13. Reproducción
 
-Servidor, desde el despliegue (`~/data`), un comando por línea. **No ejecutados
-todavía**; se incluyen para que el preregistro sea reproducible.
+Servidor, desde el despliegue (`~/data`), un comando por línea. **Ejecutados el
+2026-12-08** (generación 1.271/1.271 y 787/787; evaluación en los jobs
+17491/17493). Se conservan para reproducir el piloto.
 
 Preflight obligatorio (nodo de cálculo, sin LLM): confirma **1.271** llamadas en
 el primario y **787** en el secundario.
@@ -460,7 +525,7 @@ cd ~/data/proyectos/ACL2027 && .venv/bin/python -c "import sources.phase3.claims
 
 - [`claims_h5.md`](claims_h5.md) §5.5 — orden de emisión y hueco declarado.
 - [`h5_relevancia.md`](h5_relevancia.md) §2, §3, §12 — ejes, firma congelada y
-  coherencia medida.
+  tasa de coherencia medida.
 - [`h5_suficiencia.md`](h5_suficiencia.md) §12 — consistencia interna y
   contraprueba `cited`/`random`.
 - [`metricas.md`](metricas.md) §1, §3.1 — `bal*`, `recall_+*`/`recall_-*` y

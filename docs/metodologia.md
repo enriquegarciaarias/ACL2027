@@ -277,7 +277,7 @@ Lo organizaría así:
    Separar las afirmaciones verificables de la respuesta. Registrar qué evidencia respalda cada una.
 4. **4. Verificación de afirmaciones**
 
-   Clasificar cada claim como respaldado, contradicho o no verificable con la evidencia disponible. Establecer tolerancias para las afirmaciones cuantitativas.
+   Clasificar cada claim como verdadero, contradicho o no respaldada con la evidencia disponible. Establecer tolerancias para las afirmaciones cuantitativas.
 5. **5. Análisis de incertidumbre**
 
    Medir confianza numérica y certeza lingüística por separado. Definir categorías y reglas explícitas para hedges, boosters y expresiones de duda.

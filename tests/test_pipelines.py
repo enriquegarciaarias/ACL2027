@@ -24,6 +24,7 @@ def _args(**overrides) -> SimpleNamespace:
         allowDev=False,
         representation=None,
         conditions="",
+        output_dir=None,
         split=None,
         max_windows=None,
         max_records=None,
@@ -694,6 +695,40 @@ def test_dreamt_argv_passes_the_cohort():
     processControl.defaults = {"llm": {"primary_model": "qwen2.5:7b"}}
     ev = pipelines.build_evaluate_argv("dreamt", _args(cohort="scale", model=None))
     assert "--cohort" in ev and "scale" in ev
+
+
+def test_dreamt_forwards_output_dir_for_an_isolated_smoke():
+    """Un humo con ``--windows-per-class 1`` necesita su propia carpeta.
+
+    La carpeta publicada del piloto tiene 5 ventanas/clase: sin ``--output-dir``,
+    ``prepare`` aborta por deriva de muestreo (o habría que imponer ``--force``,
+    que regenera los prompts publicados). Las dos fases deben reenviarlo para
+    que la evaluación lea el mismo corpus.
+    """
+    smoke = "results/output/DREAMT/PHASE2/smoke_medgemma27b"
+
+    gen = pipelines.build_generate_argv(
+        "dreamt",
+        _args(
+            representation="numeric",
+            windows_per_class=1,
+            conditions="C0_clean",
+            subjects="S034",
+            output_dir=smoke,
+        ),
+    )
+    assert "--output-dir" in gen
+    assert gen[gen.index("--output-dir") + 1] == smoke
+    # Sin ``--output-dir`` el argv queda como antes: no se añaden banderas vacías.
+    default = pipelines.build_generate_argv("dreamt", _args())
+    assert "--output-dir" not in default
+
+    processControl.defaults = {"llm": {"primary_model": "qwen2.5:7b"}}
+    ev = pipelines.build_evaluate_argv(
+        "dreamt", _args(model=None, output_dir=smoke)
+    )
+    assert "--output-dir" in ev
+    assert ev[ev.index("--output-dir") + 1] == smoke
 
 
 def test_dreamt_plan_uses_the_requested_cohort():

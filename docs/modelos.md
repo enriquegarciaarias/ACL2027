@@ -73,6 +73,11 @@ un requisito.
    Las cifras citables de DREAMT son las del **servidor** (17.280 respuestas); los
    JSON locales no se citan (§4.5).
 
+**Candidato no ejecutado (2026-12-11).** `medgemma:27b` (17 GB, Q4_K_M, digest
+`58238ae38f99`) está descargado en el servidor y pasa el smoke de encaje a 8192
+(**100% GPU**, carga 76,3 s, ~40,7 tok/s con 4 tokens). No forma parte del diseño
+preregistrado de WESAD; su papel documentado sigue siendo DREAMT.
+
 ---
 
 ## 3. Uso por dataset y brazo

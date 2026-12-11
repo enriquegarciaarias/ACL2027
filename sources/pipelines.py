@@ -211,6 +211,10 @@ def build_generate_argv(
         _append_flag(argv, "--cohort", getattr(args, "cohort", None))
         _append_flag(argv, "--seed", getattr(args, "seed", None))
         _append_flag(argv, "--subjects", getattr(args, "subjects", None))
+        # ``--output-dir`` aísla un humo (p. ej. ``--windows-per-class 1``):
+        # sin él, ``prepare`` aborta por deriva de muestreo contra los prompts
+        # ya publicados de la cohorte, y ``--force`` los regeneraría encima.
+        _append_flag(argv, "--output-dir", getattr(args, "output_dir", None))
         # ``--max-windows`` es el tope de ventanas **por sujeto** y también hay
         # que reenviarlo: sin él, un piloto pensado para 3 ventanas lanzaba las
         # 40 del sujeto (80 llamadas con R=2) y el coste se multiplicaba en
@@ -407,6 +411,9 @@ def build_evaluate_argv(experiment: str, args: Any) -> list[str]:
         _append_flag(argv, "--conditions", getattr(args, "conditions", None))
         _append_flag(argv, "--cohort", getattr(args, "cohort", None))
         _append_flag(argv, "--subjects", getattr(args, "subjects", None))
+        # La evaluación debe leer la misma carpeta que generó el corpus: si el
+        # humo se lanzó con ``--output-dir``, sin esto buscaría en la cohorte.
+        _append_flag(argv, "--output-dir", getattr(args, "output_dir", None))
         if getattr(args, "reference", False):
             argv.append("--reference")
         if getattr(args, "recovery", False):

@@ -227,6 +227,26 @@ El pull no usa la GPU; el `#SBATCH --gres=gpu:1` solo sirve para que el job
 entre en la partición A5000. Los logs quedan en
 `~/data/logs/pull_model-<jobid>.out` y `~/data/logs/ollama_pull_<jobid>.log`.
 
+**Smoke de encaje: `smoke_model.sh`.** Antes de lanzar el pipeline, comprueba
+que el modelo entra en la GPU y a qué velocidad:
+
+```bash
+~/data/launch_lsi.sh --proc smoke_model.sh -- --model medgemma:27b
+sbatch ~/data/smoke_model.sh --model medgemma:27b --num-ctx 8192
+bash ~/data/smoke_model.sh --model medgemma:27b --dry-run
+```
+
+Hace una petición corta a `/api/generate` con el contexto pedido y guarda la
+respuesta, los tiempos y `ollama ps`. Si `ollama ps` no dice `100% GPU`, el
+contexto no cabe: baja `--num-ctx` (4096 o 2048). Parámetros: `--model`
+(obligatorio), `--num-ctx` (8192), `--num-predict` (128), `--store`, `--port`,
+`--dry-run`. Logs: `~/data/logs/smoke_model-<jobid>.out` y
+`~/data/logs/smoke_model_<jobid>.json`.
+
+Resultado del primer smoke (2026-12-11, job 17761): `medgemma:27b` a 8192 →
+**100% GPU**, 17 GB; `load_duration` 76,3 s; 4 tokens a ~40,7 tok/s (muestra
+corta, solo orientativa).
+
 **Receta manual** (para depurar el arranque o el DNS):
 
 En la receta manual, el `pull` va **donde haya red** (los nodos de cálculo y a
@@ -328,6 +348,18 @@ sbatch ~/data/run_ACL.sh --proc GENERATE --experiment dreamt --subject DREAMT --
 
 # PhysioNet 2017 (400 llamadas)
 sbatch ~/data/run_ACL.sh --proc GENERATE --experiment physionet --subject PHYSIONET2017
+```
+
+Un **humo aislado** (probar un modelo nuevo con pocas ventanas) necesita
+`--output-dir`: la carpeta de la cohorte ya tiene sus prompts y `prepare`
+aborta si el muestreo pedido no coincide (`--windows-per-class 1` frente a 5
+del piloto o 10 de escala); `--force` los regeneraría encima. La carpeta nueva
+no toca el manifiesto publicado y la evaluación puede leerla con el mismo
+`--output-dir`.
+
+```bash
+# humo de encaje de medgemma:27b: 4 llamadas (S034, 1 ventana/clase, C0, numérico)
+~/data/launch_lsi.sh --proc run_ACL.sh --time 00:30:00 -- --proc GENERATE --experiment dreamt --subject DREAMT --subjects S034 --windows-per-class 1 --conditions C0_clean --representation numeric --output-dir results/output/DREAMT/PHASE2/smoke_medgemma27b --model medgemma:27b
 ```
 
 Sin `--subject`, el trabajo muere en el preflight con `[ERROR] falta --subject`

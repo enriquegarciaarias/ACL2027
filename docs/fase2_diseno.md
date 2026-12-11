@@ -265,7 +265,7 @@ descargar **otro** modelo biomédico, no otro tag:
 | `medllama2:7b` | 3,8 GB | 4K | Llama 2 ajustado a QA médica |
 | `meditron:7b` | 3,8 GB | **2K** | justo: los prompts miden ~0,93k tokens (máx 0,95k) + salida |
 | `medgemma:4b` | 3,3 GB | 128K | Gemma 3 *instruct* para texto médico; cabe de sobra en 8 GB |
-| `medgemma:27b` | 17 GB | 128K | no cabe en la GPU local |
+| `medgemma:27b` | 17 GB | 128K | no cabe en la GPU local; en la A5000 del servidor entra a 8192 (100% GPU, smoke 2026-12-11) |
 
 ### 9.2 El modelo adicional que **no** requiere descarga
 

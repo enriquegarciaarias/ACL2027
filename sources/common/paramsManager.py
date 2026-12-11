@@ -347,6 +347,14 @@ def manageArgs():
              "scale = 12 sujetos declarados en docs/escala_dreamt.md §2).",
     )
     parser.add_argument(
+        '--output-dir',
+        type=str,
+        default=None,
+        help="GENERATE/EVALUATE dreamt: carpeta de trabajo alternativa. Sirve "
+             "para un humo aislado (p. ej. --windows-per-class 1) sin tocar los "
+             "prompts ni el manifiesto de la cohorte publicada.",
+    )
+    parser.add_argument(
         '--reference',
         action='store_true',
         help="EVALUATE dreamt: añadir la referencia features-only (LOSO).",

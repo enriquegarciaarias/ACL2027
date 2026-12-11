@@ -524,6 +524,12 @@ python main.py --proc GENERATE --experiment dreamt
 python main.py --proc EVALUATE --experiment dreamt --reference
 ```
 
+Un **humo** (`--windows-per-class 1` y una sola condición) exige
+`--output-dir <carpeta nueva>`: con la carpeta de la cohorte, `prepare` aborta
+por deriva de muestreo contra los prompts publicados, y `--force` los
+regeneraría encima. La evaluación lee la misma carpeta si se le pasa el mismo
+`--output-dir`.
+
 Salidas en `results/output/DREAMT/PHASE2/pilot/`:
 
 ```

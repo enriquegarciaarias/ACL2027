@@ -29,12 +29,18 @@ KEMOCON_DIR: Path = EXTERNAL_ROOT / "KEMOCON"
 #: propia estructura y licencia PhysioNet Restricted 1.5.0.
 DREAMT_DIR: Path = REPO_ROOT / "results" / "input" / "dreamt"
 
+#: UBFC-Phys: CSV extraídos de los ZIP de IEEE DataPort. Se guarda una carpeta
+#: por sujeto (``s1``…), con los tres BVP, los tres EDA, ``info_sN.txt`` y el
+#: autoinforme. Los vídeos no se descargan y no forman parte del adaptador.
+UBFC_DIR: Path = REPO_ROOT / "results" / "input" / "UBFC"
+
 #: Fichero o directorio que debe existir para considerar utilizable cada
 #: dataset externo.
 REQUIRED_FILES: dict[str, str] = {
     "physionet": "REFERENCE.csv",
     "kemocon": "kemocon_feature_table.csv",
     "dreamt": "data_64Hz",
+    "ubfc": "s1",
 }
 
 #: Directorio por defecto de cada experimento externo.
@@ -42,4 +48,5 @@ DEFAULT_DIRS: dict[str, Path] = {
     "physionet": PHYSIONET2017_DIR,
     "kemocon": KEMOCON_DIR,
     "dreamt": DREAMT_DIR,
+    "ubfc": UBFC_DIR,
 }

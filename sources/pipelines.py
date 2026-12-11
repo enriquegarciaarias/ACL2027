@@ -37,6 +37,7 @@ EXPERIMENTS: tuple[str, ...] = (
     "physionet",
     "kemocon",
     "dreamt",
+    "ubfc",
     "sufficiency",
     "claims_only",
 )
@@ -227,6 +228,23 @@ def build_generate_argv(
             argv.append("--force")
         if getattr(args, "allow_engine_change", False):
             argv.append("--allow-engine-change")
+    elif experiment == "ubfc":
+        # Brazo externo de estrés (docs/piloto_ubfc.md): runner con fases. La
+        # vista primaria es EDA-only; ``--views`` permite ejecutar solo la
+        # primaria (piloto) sin preparar la sensibilidad.
+        argv.insert(0, "generate")
+        argv.insert(0, "--phase")
+        _append_flag(argv, "--data-dir", external_data_dir("ubfc"))
+        _append_flag(argv, "--subjects", getattr(args, "subjects", None))
+        _append_flag(argv, "--views", getattr(args, "views", None))
+        _append_flag(argv, "--conditions", getattr(args, "conditions", None))
+        _append_flag(argv, "--output-dir", getattr(args, "output_dir", None))
+        if getattr(args, "think", False):
+            argv.append("--think")
+        if getattr(args, "force", False):
+            argv.append("--force")
+        if getattr(args, "allow_engine_change", False):
+            argv.append("--allow-engine-change")
     elif experiment == "sufficiency":
         # Contraprueba de H5 (docs/h5_suficiencia.md §10): el runner tiene
         # fases y la fase la fija el verbo del CLI. El brazo se infiere del
@@ -270,6 +288,7 @@ def _script_for_generate(experiment: str) -> str | None:
         "physionet": "run_p3_physionet",
         "kemocon": "run_p3_kemocon",
         "dreamt": "run_p4_dreamt",
+        "ubfc": "run_p4_ubfc",
         "sufficiency": "run_h5_sufficiency",
         "claims_only": "run_h5_claims_only",
     }.get(experiment)
@@ -418,6 +437,28 @@ def build_evaluate_argv(experiment: str, args: Any) -> list[str]:
             argv.append("--reference")
         if getattr(args, "recovery", False):
             argv.append("--recovery")
+    elif experiment == "ubfc":
+        # El runner calcula las métricas sobre su corpus ya generado.
+        if repetitions > 1:
+            raise SystemExit(
+                "[EVALUATE] UBFC-Phys no tiene un corpus de repeticiones: el "
+                "preregistro es de una pasada por ventana (docs/piloto_ubfc.md §3.5)."
+            )
+        argv.extend(["--phase", "evaluate"])
+        _append_flag(
+            argv,
+            "--model",
+            getattr(args, "model", None)
+            or ((processControl.defaults or {}).get("llm", {}) or {}).get(
+                "primary_model"
+            ),
+        )
+        _append_flag(argv, "--subjects", getattr(args, "subjects", None))
+        _append_flag(argv, "--views", getattr(args, "views", None))
+        _append_flag(argv, "--conditions", getattr(args, "conditions", None))
+        _append_flag(argv, "--output-dir", getattr(args, "output_dir", None))
+        if getattr(args, "reference", False):
+            argv.append("--reference")
     elif experiment == "sufficiency":
         # Una pasada por ventana (preregistro §7): las repeticiones son otra
         # campaña y aquí inflarían el denominador con ventanas repetidas.
@@ -473,6 +514,7 @@ def _script_for_evaluate(experiment: str) -> str:
         "physionet": "analyze_p3_physionet",
         "kemocon": "run_p3_kemocon",
         "dreamt": "run_p4_dreamt",
+        "ubfc": "run_p4_ubfc",
         "sufficiency": "run_h5_sufficiency",
         "claims_only": "run_h5_claims_only",
     }[experiment]
@@ -585,6 +627,13 @@ def _n_windows(subject: str) -> int | None:
 def _subjects_for_plan(args: Any) -> list[str]:
     """Sujetos del plan: ``--subjects`` > ``--subject SX`` > split de evaluación."""
     raw = str(getattr(args, "subjects", None) or "")
+    if experiment_of(args) == "ubfc":
+        # Los sujetos de UBFC-Phys son minúsculas (``s1``); el split de WESAD
+        # (``S1``) no aplica y la cohorte congelada es la del preregistro.
+        from sources.external import ubfc
+
+        names = [s.strip().lower() for s in raw.split(",") if s.strip()]
+        return names or list(ubfc.COHORT_SUBJECTS)
     subjects = [s.strip().upper() for s in raw.split(",") if s.strip()]
     if subjects:
         return subjects
@@ -629,6 +678,30 @@ def _estimate_calls(experiment: str, subjects: Sequence[str], args: Any) -> int 
             windows = min(windows, int(cap) * max(len(subjects), 1))
         n_reps = max(int(getattr(args, "repetitions", None) or 1), 1)
         return windows * n_conditions * n_views * n_reps
+
+    if experiment == "ubfc":
+        # 9 ventanas por sujeto y condiciones por vista (C4 no se ejecuta en la
+        # primaria). El piloto es ``--views primary --conditions C0_clean``.
+        from sources.external import ubfc
+
+        n_windows = sum(len(ubfc.windows_for_subject(s)) for s in subjects)
+        views_arg = str(getattr(args, "views", "") or "")
+        views = (
+            [v.strip().lower() for v in views_arg.split(",") if v.strip()]
+            or list(ubfc.VIEWS)
+        )
+        requested = [
+            c.strip()
+            for c in str(getattr(args, "conditions", "") or "").split(",")
+            if c.strip()
+        ]
+        total = 0
+        for view in views:
+            allowed = ubfc.condition_names(view)
+            total += n_windows * (
+                len([c for c in requested if c in allowed]) if requested else len(allowed)
+            )
+        return total
 
     counts = [n for n in (_n_windows(s) for s in subjects) if n is not None]
     if not counts and experiment != "physionet":
@@ -821,7 +894,7 @@ def _paths_info(experiment: str, args: Any) -> dict[str, Any]:
                 "(estructura esperada: results/input/<dataset>/S*/S*.pkl)"
             )
     # Datos de los experimentos externos: deben estar dentro del proyecto.
-    if experiment in ("physionet", "kemocon", "dreamt"):
+    if experiment in ("physionet", "kemocon", "dreamt", "ubfc"):
         from sources.external.paths import DEFAULT_DIRS, REQUIRED_FILES
 
         configured = external_data_dir(experiment)
@@ -876,6 +949,13 @@ def _plan(phase: str) -> dict[str, Any]:
             getattr(args, "windows_per_class", None) or 5
         )
         plan["phase"] = getattr(args, "phase", None) or phase
+    if experiment == "ubfc":
+        requested_views = [
+            value.strip().lower()
+            for value in str(getattr(args, "views", "") or "").split(",")
+            if value.strip()
+        ]
+        plan["views"] = requested_views or ["primary", "sensitivity"]
     if experiment == "claims_only":
         # El runner fija el brazo por modelo y la temperatura de la evidencia
         # en ``exclude`` (el corpus primario). El plan debe mostrarlo resuelto:
@@ -938,6 +1018,14 @@ def _plan(phase: str) -> dict[str, Any]:
             plan["model"] = None
         plan["output"] = getattr(args, "output", None)
         plan["compare_with"] = getattr(args, "compare_with", None)
+    if experiment == "ubfc":
+        # El plan genérico de evaluación pone ``auto``; UBFC tiene un único
+        # endpoint binario y una sola representación numérica. Se aplica al
+        # final para que las ramas anteriores no lo pisen.
+        plan["decision_mode"] = "stress_binary"
+        plan["temperature"] = None
+        plan["nonstress_variant"] = None
+        plan["representation"] = "numeric"
     return plan
 
 
@@ -995,6 +1083,38 @@ def run_generate() -> None:
         code = _run_script(
             "run_p4_dreamt", ["--phase", "generate", *rest]
         )
+        if isinstance(code, int) and code != 0:
+            raise SystemExit(code)
+        return
+
+    if experiment == "ubfc":
+        # Igual que DREAMT: la generación necesita los prompts de ``prepare``.
+        # A diferencia de DREAMT, el muestreo de UBFC es determinista (9
+        # ventanas por sujeto), así que en una carpeta nueva se prepara una vez
+        # y en las reanudaciones se reutilizan los prompts ya escritos.
+        rest = [
+            value
+            for index, value in enumerate(argv)
+            if not (index < 2 and value in ("--phase", "generate"))
+        ]
+        output_dir = getattr(args, "output_dir", None)
+        if not output_dir:
+            raise SystemExit(
+                "[GENERATE] UBFC-Phys requiere --output-dir para no escribir las "
+                "respuestas dentro del artefacto de la fase 0; usa, por ejemplo, "
+                "--output-dir results/output/UBFC/PHASE2/pilot."
+            )
+        prompts_dir = Path(output_dir) / "prompts"
+        prompts_ready = (
+            prompts_dir.is_dir()
+            and any(prompts_dir.glob("*.prompts.jsonl"))
+            and not getattr(args, "force", False)
+        )
+        if not prompts_ready:
+            code = _run_script("run_p4_ubfc", ["--phase", "prepare", *rest])
+            if isinstance(code, int) and code != 0:
+                raise SystemExit(code)
+        code = _run_script("run_p4_ubfc", ["--phase", "generate", *rest])
         if isinstance(code, int) and code != 0:
             raise SystemExit(code)
         return

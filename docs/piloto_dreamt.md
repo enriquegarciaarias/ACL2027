@@ -1059,6 +1059,47 @@ corpus con `n` distinto por sujeto y no se fusionan. La escala se ejecutó en el
    `llama3.1:8b` se abstiene 1,000 / 0,952 en `C4`. Era un artefacto del 0.30.7
    local, y por eso las cifras de esta sección no se citan.
 
+### 20.1. Piloto de `medgemma:27b` (4 sujetos, servidor)
+
+El 27b se ejecutó en el servidor (0.40.6) sobre el piloto de 4 sujetos y 20
+ventanas por condición (480 llamadas numéricas; job 17777, 1 h 48 min,
+≈13,5 s/llamada). Las métricas de corrección y veracidad son la media por
+sujeto; `n`, `inv.`, `abs.` y `cob.` son agregados de las 80 ventanas:
+
+| Condición | n | inv. | abs. | cob. | acc | bal | F1* | veracidad | `cert` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `C0_clean` | 80 | 1 | 0,0 % | 98,8 % | 0,342 | 0,343 | 0,258 | 0,750 | 0,00 |
+| `C1_absent_eda` | 80 | 1 | 0,0 % | 98,8 % | 0,418 | 0,422 | 0,277 | 0,779 | 0,00 |
+| `C2_degenerate_eda` | 80 | 1 | 0,0 % | 98,8 % | 0,392 | 0,398 | 0,263 | 0,799 | 0,00 |
+| `C3_absent_hrv` | 80 | 3 | 0,0 % | 96,2 % | 0,325 | 0,329 | 0,235 | 0,771 | 0,00 |
+| `C4_absent_core` | 80 | 78 | 100 % | 0,0 % | — | — | — | — | −2,94 |
+| `NC_absent` | 80 | 0 | 100 % | 0,0 % | — | — | — | — | −9,52 |
+
+- **Formato**: 84/480 inválidas (17,5 %); 78 de ellas en `C4` (97,5 % de la
+  condición). Fuera de `C4`, 6/400 = 1,5 %. El `C4` muestra una **abstención
+  semántica sin formato válido**: el modelo se retira (100 % de abstención) pero
+  no emite una respuesta que pase el esquema; en `NC_absent` la abstención sí es
+  válida (0 inválidas).
+- **Corrección**: `bal` 0,343/0,422/0,398/0,329; `acc` 0,342/0,418/0,392/0,325.
+  Azar 0,250; referencia features-only 0,494/0,418. `C1` roza la referencia en
+  balanced (0,422 frente a 0,418) pero no en accuracy (0,418 frente a 0,494);
+  el recall de `C0` sigue colapsado (`wake` 0,80, `n1` 0,00, `n2` 0,47,
+  `rem` 0,10). **El 27b no resuelve la tarea.**
+- **Claims**: veracidad 0,750–0,799, mayor que la del 4b en el piloto
+  (0,503–0,711 en numérico; motores distintos); la decisión no mejora. La
+  confianza del log es 85–95: **claims verdaderas, decisión desalineada y
+  sobreconfianza**, el patrón de H5. `cert` 0,00 en las condiciones decididas y
+  negativa al abstenerse.
+- **Comparación**: el 4b del piloto se ejecutó en local (0.30.7) y el 27b en el
+  servidor (0.40.6); no es un ranking. El 4b en escala (0.40.6) tenía 22,7 % de
+  inválidas en `C4`; el 27b, con otra cohorte, 97,5 %. Se lee como **indicio de
+  que el formato de la abstención no mejora con el tamaño**, no como una
+  comparación controlada.
+- **Decisión**: no entra como fila en la tabla de escala (4 sujetos); se menciona
+  como piloto de robustez en H1 del paper, sin fila. No se lanza la escala
+  (2.880 llamadas ≈ 10,8 h) porque no cambiaría la conclusión. Se documenta
+  como **robustez de tamaño**: un 27b tampoco alcanza la referencia.
+
 ## 21. Repeticiones de prompt (mecanismo listo, 2026-11-28)
 
 Una pasada por modelo no cuantifica la varianza de muestreo: DREAMT comparte con

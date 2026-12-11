@@ -1,6 +1,6 @@
 # Datos de entrada — qué debe existir para ejecutar el pipeline
 
-**Actualizado:** 2026-11-11
+**Actualizado:** 2026-12-11
 
 Todo lo necesario para ejecutar el pipeline vive **dentro del proyecto**. No hay
 referencias a otros repositorios (PSRI, SLIP) ni a rutas temporales: los
@@ -24,6 +24,7 @@ rsync -av --exclude .venv --exclude .git --exclude __pycache__ \
 | **PhysioNet/CinC 2017** | `training2017/` con `.mat`, `.hea` y `REFERENCE.csv` | `results/input/EXTERNAL/physionet2017/training2017/` | ~230 MB | `training2017.zip` (95 MB) de PhysioNet |
 | **K-EmoCon** | `kemocon_feature_table.csv` y `kemocon_period_assignments.csv` | `results/input/EXTERNAL/KEMOCON/` | 5,1 MB | tablas derivadas (PSRI) |
 | **DREAMT** | `data_64Hz/S0xx_whole_df.csv` (rama *wearable*; las etiquetas de sueño viajan ahí) | `results/input/dreamt/` | 14 GB | `DREAMT.zip` de PhysioNet (**licencia restringida 1.5.0**) |
+| **UBFC-Phys** | `sN/info_sN.txt`, `bvp_sN_T{1,2,3}.csv`, `eda_sN_T{1,2,3}.csv`, `selfReportedAnx_sN.csv` (sin vídeos) | `results/input/UBFC/` | ~0,4 MB/sujeto (ZIP de 13–17 GB) | ZIP de IEEE DataPort (CC-BY 4.0); descarga selectiva con `scripts/fetch_ubfc_signals.py` |
 
 ## 2. Por qué los externos no pasan por `INGEST`
 
@@ -86,6 +87,51 @@ ls dreamt/data_64Hz/S002_whole_df.csv
 
 Solo se necesita `data_64Hz/` (14 GB). Si no se va a usar la rama PSG, la
 carpeta `data_100Hz/` (101 GB) puede quedarse fuera: el adaptador no la lee.
+
+**UBFC-Phys** (IEEE DataPort, CC-BY 4.0; cada ZIP pesa 13–17 GB y contiene tres
+vídeos por sujeto que el experimento **no** usa):
+
+```bash
+# 1) Copia la URL firmada del botón de descarga de IEEE DataPort.
+#    Caduca y es una credencial: no la commitees.
+python scripts/fetch_ubfc_signals.py --url "<URL firmada>" --subject s1
+python scripts/fetch_ubfc_signals.py --url-file urls.txt --dry-run
+```
+
+**URL de DataPort frente a URL de S3.** El botón de descarga apunta a
+`https://ieee-dataport.org/dataport/s3-download-url/...?key=...&redirect=1`.
+Ese endpoint **exige la cookie de sesión** del navegador; sin ella responde
+`403` aunque la URL esté vigente. La URL realmente firmada es la de S3
+(`https://ieee-dataport.s3.amazonaws.com/...` con parámetros `X-Amz-*`), que
+no necesita cookie. Para obtenerla, en el navegador: DevTools → *Network* →
+pulsar la descarga → abrir la petición `sN.zip` en `ieee-dataport.s3...` →
+*Copy link address*. También se puede pasar la cookie:
+
+```bash
+python scripts/fetch_ubfc_signals.py --url "<DataPort>" --subject s2 --cookie "<Cookie>" --dry-run
+python scripts/fetch_ubfc_signals.py --url "<DataPort>" --cookie-file cookies.txt --resolve
+```
+
+`--resolve` sigue la redirección e imprime la URL final de S3 sin descargar el
+cuerpo; `--cookie-file` acepta un `cookies.txt` Netscape exportado por una
+extensión o un fichero con una línea `Cookie: ...`. Tras `--resolve`, usa la
+URL impresa con `--url` (caduca en minutos).
+
+**Cada URL firmada vale para un único objeto.** Cambiar `sN.zip` por otro
+sujeto en una URL ya firmada invalida la firma (`SignatureDoesNotMatch`): hay
+que generar una URL nueva para cada ZIP. El script compara el sujeto inferido
+de la URL con `--subject` y aborta antes de la red si no coinciden. Para varios
+sujetos, usa `--url-file` con una URL por línea; el sujeto se infiere de cada
+una y la sesión (cookie incluida) se reutiliza. Si copias los enlaces de
+DataPort de cada ZIP (clic derecho → *Copiar dirección*) en un fichero, basta
+una ejecución con `--cookie-file`; el script resuelve cada redirección.
+
+El script lee el directorio central del ZIP con peticiones HTTP `Range` y
+extrae **solo** `info_sN.txt`, los tres BVP, los tres EDA y el autoinforme. Si
+el servidor ignora `Range` (responde `200`), aborta antes de leer el cuerpo:
+nunca descarga los 14 GB. El ZIP remoto sigue siendo la fuente oficial y los
+CSV extraídos son idénticos. Alternativa manual: descargar el ZIP completo,
+descomprimirlo y borrar los `.avi`; el pipeline ignora los vídeos.
 
 ## 4. Reubicar sin tocar código
 

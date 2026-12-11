@@ -23,6 +23,7 @@ def _args(**overrides) -> SimpleNamespace:
         dry_run=False,
         allowDev=False,
         representation=None,
+        views=None,
         conditions="",
         output_dir=None,
         split=None,
@@ -754,6 +755,92 @@ def test_generate_argv_forwards_engine_change_opt_in():
         "degradation", _args(allow_engine_change=True)
     )
     assert "--allow-engine-change" in argv
+
+
+# ---------------------------------------------------------------------------
+# Brazo externo UBFC-Phys
+# ---------------------------------------------------------------------------
+
+
+def test_ubfc_generate_argv_routes_to_the_runner():
+    """El piloto se prepara y genera con la vista primaria y C0."""
+    argv = pipelines.build_generate_argv(
+        "ubfc",
+        _args(
+            experiment="ubfc",
+            subjects="s1,s2,s3,s4,s5,s6",
+            views="primary",
+            conditions="C0_clean",
+            output_dir="results/output/UBFC/PHASE2/pilot",
+        ),
+    )
+    assert argv[:2] == ["--phase", "generate"]
+    assert argv[argv.index("--views") + 1] == "primary"
+    assert argv[argv.index("--conditions") + 1] == "C0_clean"
+    assert (
+        argv[argv.index("--output-dir") + 1]
+        == "results/output/UBFC/PHASE2/pilot"
+    )
+    assert pipelines._script_for_generate("ubfc") == "run_p4_ubfc"
+
+
+def test_ubfc_evaluate_argv_forwards_model_and_view():
+    argv = pipelines.build_evaluate_argv(
+        "ubfc",
+        _args(
+            experiment="ubfc",
+            model="qwen2.5:7b",
+            views="primary",
+            output_dir="results/output/UBFC/PHASE2/pilot",
+            reference=True,
+        ),
+    )
+    assert argv[:2] == ["--phase", "evaluate"]
+    assert argv[argv.index("--model") + 1] == "qwen2.5:7b"
+    assert argv[argv.index("--views") + 1] == "primary"
+    assert "--reference" in argv
+    assert pipelines._script_for_evaluate("ubfc") == "run_p4_ubfc"
+
+
+def test_ubfc_evaluate_rejects_repetitions():
+    with pytest.raises(SystemExit, match="repeticiones"):
+        pipelines.build_evaluate_argv(
+            "ubfc", _args(experiment="ubfc", repetitions=2)
+        )
+
+
+def test_ubfc_plan_uses_lowercase_cohort_and_membership():
+    from sources.external import ubfc
+
+    assert pipelines._subjects_for_plan(_args(experiment="ubfc")) == list(
+        ubfc.COHORT_SUBJECTS
+    )
+    assert pipelines._subjects_for_plan(
+        _args(experiment="ubfc", subjects="s1,s4")
+    ) == ["s1", "s4"]
+
+
+def test_ubfc_estimate_calls_counts_views_and_conditions():
+    """Piloto 6×9×C0 = 54; cohorte completa EDA-only = 324 y EDA+BVP = 432."""
+    pilot = pipelines._estimate_calls(
+        "ubfc",
+        ["s1", "s2", "s3", "s4", "s5", "s6"],
+        _args(experiment="ubfc", views="primary", conditions="C0_clean"),
+    )
+    assert pilot == 54
+
+    primary = pipelines._estimate_calls(
+        "ubfc", ["s1"], _args(experiment="ubfc", views="primary")
+    )
+    assert primary == 9 * 3
+
+    sensitivity = pipelines._estimate_calls(
+        "ubfc", ["s1"], _args(experiment="ubfc", views="sensitivity")
+    )
+    assert sensitivity == 9 * 4
+
+    both = pipelines._estimate_calls("ubfc", ["s1"], _args(experiment="ubfc"))
+    assert both == 9 * (3 + 4)
 
 
 # ---------------------------------------------------------------------------

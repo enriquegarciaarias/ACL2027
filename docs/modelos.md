@@ -73,10 +73,27 @@ un requisito.
    Las cifras citables de DREAMT son las del **servidor** (17.280 respuestas); los
    JSON locales no se citan (§4.5).
 
-**Candidato no ejecutado (2026-12-11).** `medgemma:27b` (17 GB, Q4_K_M, digest
-`58238ae38f99`) está descargado en el servidor y pasa el smoke de encaje a 8192
-(**100% GPU**, carga 76,3 s, ~40,7 tok/s con 4 tokens). No forma parte del diseño
-preregistrado de WESAD; su papel documentado sigue siendo DREAMT.
+**Piloto del 27b (2026-12-11).** `medgemma:27b` (17 GB, Q4_K_M, digest
+`58238ae38f99`) se ejecutó en el servidor (0.40.6) sobre el piloto de DREAMT
+—4 sujetos, 20 ventanas por condición, 480 llamadas numéricas— en **1 h 48 min**
+(job 17777, ≈13,5 s/llamada). Deja **84 inválidas (17,5 %)**, casi todas en
+`C4` (**78/80 = 97,5 %**; solo **1,5 %** fuera de `C4`). `bal`: `C0` **0,343**,
+`C1` **0,422**, `C2` **0,398**, `C3` **0,329** (azar 0,250; referencia
+features-only 0,418). En `C0` el recall sigue colapsado (`wake` 0,80, `n1` 0,00,
+`n2` 0,47, `rem` 0,10); `C1` roza la referencia en balanced (0,422 frente a
+0,418) pero no en accuracy (0,418 frente a 0,494), y `C2`/`C3` quedan también
+por debajo. `C4` y `NC_absent`: **100 % de abstención**; en `C4` la abstención es
+semántica pero **78/80 inválidas** (el modelo se retira sin formato válido),
+frente a la abstención válida del 4b en el piloto (local, 0.30.7) y al 22,7 % de
+inválidas del 4b en escala —motores y cohortes distintos: indicio, no
+comparación—. Tasa de veracidad **0,750–0,799**; `cert` 0,00 en las condiciones
+decididas y negativa al abstenerse (−2,94 en `C4`, −9,52 en `NC`); confianza
+85–95 en el log, es decir, sobreconfianza. **No es un cuarto modo de fallo**:
+es el mismo patrón —colapso a `wake`/`n2`, azar en balanced y volatilidad de
+formato— con otra mezcla; el 27b **no rescata la tarea** y su `C4` es el extremo
+del modo de formato. No entra en la tabla de escala (4 sujetos) ni en el paper;
+se documenta como robustez de tamaño: el fallo no es solo de escala. Tabla
+completa en [`piloto_dreamt.md`](piloto_dreamt.md) §20.1.
 
 ---
 
@@ -116,6 +133,37 @@ Referencia LOSO: `C0` 0,894 · `C2` 0,914 · `C4` 0,886 · `C5` 0,887.
 
 La referencia se mueve **0,8 pp** entre `C0` y `C5` (0,894 → 0,887); el LLM,
 **9,6 a 51,2 pp**. La información está; la política falla.
+
+**Piloto de `medgemma:27b` en `C0` (2026-12-11).** Comprobación con un
+**modelo de dominio médico** (MedGemma), pedida como control y no como
+experimento: 4 sujetos (S5–S8), 20 ventanas por sujeto (80 llamadas) y solo
+`C0_clean` numérico; la variante Schmidt deja fuera las 18 ventanas de
+meditación y quedan **62 evaluables** (17 estrés, 45 no-estrés), **0 inválidas y
+0 abstenciones**. `acc` **0,661**, `bal` **0,767** (`F1*` 0,657); predice estrés
+en **38/62** (precisión 0,447, recall 1,00, especificidad 0,533) y queda **por
+debajo de la mayoritaria** de esas 62 ventanas (0,726). La referencia binaria de
+esos cuatro sujetos es **0,976** (140 ventanas). No es comparable a las 424
+ventanas de la tabla —otra muestra y otro tamaño—, pero el 27b **no rescata la
+tarea** en limpio: sobre-predice estrés. El tamaño (27b) es secundario aquí: lo
+que se comprueba es si la **especialización** cambia la conducta.
+
+Confianza: media **88,5** con solo **4 valores distintos**, sobreconfianza
+**+0,223**, ECE 0,265, pero **AUROC de confianza frente a acierto 0,811**
+(0,537 el 7b y 0,867 el 14b en escala): en esta muestra la confianza sí ordena
+aciertos, aunque esté mal calibrada. **H2a se limita a los modelos probados**;
+el 27b no es el caso degenerado del 7b.
+
+H5 (exploratorio): **460 claims** (7,4 por respuesta), tasa de veracidad
+**0,841**, tasa de coherencia **0,783** [0,721; 0,845] (lado estrés 0,837,
+no-estrés 0,681); aciertos 0,767 frente a errores 0,819 (Δ +0,052 [−0,035;
++0,097]). Cita alguna firma en el 100 % de las respuestas y confirma el 95,1 %,
+pero **omite la evidencia contraria por encima del azar** (+0,209 [0,132;
+0,282] de exceso), más que el 7b/14b en `C0` (−0,029 a +0,083). La comprobación
+de firma **P0 no pasa en esta muestra** (9/12; HRV con signo opuesto), así que
+las cifras de H5 son **indicio**, no comparación. No se ejecutan `C4`/`C5` ni la
+escala; en el paper se declara como **límite de especialización** en la
+conclusión de H1 (sin tabla ni fila) y H5 lo **excluye** como evidencia (solo
+cubre `C0`).
 
 ### 3.2 WESAD — brazo textual
 
@@ -159,6 +207,16 @@ una abstención bien formada.
 
 `acc*` en `C0`: 0,315 / 0,298 / 0,304; `bal`: 0,323 / 0,298 / 0,356. Referencia
 LOSO **0,408 / 0,362**; azar 0,250. **Ningún brazo alcanza la referencia.**
+
+**Piloto de `medgemma:27b` (2026-12-11; 4 sujetos, 480 llamadas).** No
+sustituye a la escala ni entra como fila en la tabla: con 20 ventanas por
+condición y vista numérica, `bal` 0,343/0,422/0,398/0,329 y `acc`
+0,342/0,418/0,392/0,325 en `C0`–`C3`; `C4`/`NC_absent` 100 % de abstención, con
+78/80 inválidas en `C4`; veracidad 0,750–0,799. El patrón es el de la tabla
+—colapso, azar y volatilidad de formato—, no una mejora por tamaño; el detalle
+está en [`piloto_dreamt.md`](piloto_dreamt.md) §20.1. Se menciona como piloto de
+robustez en H1 del paper. En WESAD el mismo modelo tampoco supera la mayoritaria
+en `C0` (§3.1).
 
 ### 3.5 Datasets externos
 
@@ -244,12 +302,15 @@ accuracy bruta es descriptiva.
 | `qwen2.5:7b` | **0 / 2.835** numérico · 0 / 720 repeticiones · 0,2 % PhysioNet | Formato estable |
 | `qwen2.5:7b` textual | 85 / 2.120 (4,0 %; 81 en `C4` = **19,1 %**) | Copia `not available` en `direction` |
 | `medgemma:4b` | **1.144 / 5.760 (19,9 %)** servidor · **51,6 %** en `C3` de B3 | Formato volátil |
+| `medgemma:27b` (piloto, 4 sujetos) | **84 / 480 (17,5 %)** · **78 en `C4` (97,5 %)** · 1,5 % fuera de `C4` | Abstención semántica sin formato válido |
 | `qwen3:14b` | 0 inválidas; 227 abstenciones en numérico | Abstención, no formato |
 
 Con cinco condiciones y un esquema JSON, **la robustez de formato es una
 propiedad del modelo** y condiciona la comparación: donde `medgemma` falla la
 mitad de las veces, el denominador cambia y la abstención deja de ser comparable
-si no se fija `cov` sobre todas las ventanas.
+si no se fija `cov` sobre todas las ventanas. El 27b (17,5 % total, 97,5 % en
+`C4`) confirma que la volatilidad no decrece con el tamaño y que puede
+concentrarse en la abstención.
 
 ### 4.5 El motor forma parte del experimento
 

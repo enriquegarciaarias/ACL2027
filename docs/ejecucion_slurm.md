@@ -247,6 +247,12 @@ Resultado del primer smoke (2026-12-11, job 17761): `medgemma:27b` a 8192 →
 **100% GPU**, 17 GB; `load_duration` 76,3 s; 4 tokens a ~40,7 tok/s (muestra
 corta, solo orientativa).
 
+Humo del **pipeline** DREAMT (2026-12-11, job 17769; la receta de abajo):
+`prepare` con P0 **8/8**, `num_ctx=8192` confirmado en `llm_config`, **4/4
+respuestas válidas** en ~50 s (≈ 12 s por llamada), `evaluate` sin errores y
+`bal` 0,250 (= azar). La carpeta queda en `PHASE2/smoke_medgemma27b/`
+(`generate_summary.json`, `evaluation_medgemma_27b.json`).
+
 **Receta manual** (para depurar el arranque o el DNS):
 
 En la receta manual, el `pull` va **donde haya red** (los nodos de cálculo y a

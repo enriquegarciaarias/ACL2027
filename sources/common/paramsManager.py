@@ -131,13 +131,14 @@ def manageArgs():
         default=None,
         choices=[
             'controls', 'degradation', 'centering', 'physionet', 'kemocon',
-            'dreamt', 'sufficiency', 'claims_only',
+            'dreamt', 'ubfc', 'sufficiency', 'claims_only',
         ],
         help="Experimento para GENERATE/EVALUATE: controls (C0 + controles "
              "negativos), degradation (C0–C5), centering (E12), physionet, "
-             "kemocon, dreamt (estadios de sueño), sufficiency (contraprueba "
-             "de H5) o claims_only (piloto de claims sin decisión, E14). Por "
-             "defecto: controls.",
+             "kemocon, dreamt (estadios de sueño), ubfc (brazo externo de "
+             "estrés con EDA/BVP), sufficiency (contraprueba de H5) o "
+             "claims_only (piloto de claims sin decisión, E14). Por defecto: "
+             "controls.",
     )
     parser.add_argument(
         '--compare-models',
@@ -350,14 +351,24 @@ def manageArgs():
         '--output-dir',
         type=str,
         default=None,
-        help="GENERATE/EVALUATE dreamt: carpeta de trabajo alternativa. Sirve "
-             "para un humo aislado (p. ej. --windows-per-class 1) sin tocar los "
-             "prompts ni el manifiesto de la cohorte publicada.",
+        help="GENERATE/EVALUATE dreamt y ubfc: carpeta de trabajo alternativa. "
+             "En DREAMT sirve para un humo aislado; en UBFC-Phys separa el "
+             "piloto del artefacto de la fase 0 (results/output/UBFC/PHASE2/...).",
+    )
+    parser.add_argument(
+        '--views',
+        type=str,
+        default=None,
+        choices=['primary', 'sensitivity'],
+        help="UBFC-Phys: vista a ejecutar. primary = EDA-only (C0/C1/C2, "
+             "primaria); sensitivity = EDA+BVP (C0/C1/C2/C4). Sin esta bandera "
+             "se preparan las dos.",
     )
     parser.add_argument(
         '--reference',
         action='store_true',
-        help="EVALUATE dreamt: añadir la referencia features-only (LOSO).",
+        help="EVALUATE dreamt/ubfc: añadir la referencia features-only (LOSO en "
+             "DREAMT; C0 y transferencias sin reentrenar en UBFC-Phys).",
     )
     parser.add_argument(
         '--recovery',

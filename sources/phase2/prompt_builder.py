@@ -780,6 +780,10 @@ def build_numeric_prompt(
     dataset_note: str | None = None,
     nonstress_classes: tuple[str, ...] | None = None,
     extra_examples: str | None = None,
+    allowed_modalities: Iterable[str] | None = None,
+    feature_allowlist: Iterable[str] | None = None,
+    feature_header: str | None = None,
+    modality_titles: Mapping[str, str] | None = None,
 ) -> str:
     """Construye un prompt en inglés a partir de una representación ``numeric_llm``.
 
@@ -816,6 +820,19 @@ def build_numeric_prompt(
             ejemplos afectivos o binarios. Lo usa la tarea de sueño, cuyos
             ejemplares se calculan en tiempo de ejecución desde los sujetos de
             desarrollo.
+        allowed_modalities: modalidades que se muestran al modelo. Sin este
+            argumento se aplica el filtro EDA+HR de WESAD; con él se sustituye
+            por la lista blanca del dataset externo (p. ej. ``eda`` + ``bvp``
+            en UBFC-Phys).
+        feature_allowlist: features que se conservan del payload. Se usa junto
+            con ``allowed_modalities`` para que la vista del LLM y la lista de
+            features del dataset no puedan divergir.
+        feature_header: encabezado de la tabla de features. Permite describir
+            la evidencia real de un dataset externo (p. ej. «wrist EDA») sin
+            cambiar el resto del prompt.
+        modality_titles: títulos legibles por modalidad. Sirve para presentar
+            ``bvp`` como «PULSE (BVP/PPG)» en lugar de «BVP», sin renombrar la
+            clave del payload ni el canal de los claims.
 
     Returns:
         string del prompt listo para enviar al LLM.
@@ -830,6 +847,15 @@ def build_numeric_prompt(
             payload.get("modalities", {}),
             allowed_modalities=SLEEP_MODALITIES,
             feature_allowlist=SLEEP_FEATURES,
+        )
+    elif feature_allowlist is not None or allowed_modalities is not None:
+        # Dataset externo con su propia lista de canales (UBFC-Phys). Se
+        # sustituye el filtro de pecho de WESAD, que descartaría la EDA y el
+        # BVP de muñeca.
+        modalities = filter_eda_hr_modalities(
+            payload.get("modalities", {}),
+            allowed_modalities=allowed_modalities,
+            feature_allowlist=feature_allowlist,
         )
     else:
         modalities = filter_eda_hr_modalities(
@@ -894,6 +920,8 @@ def build_numeric_prompt(
             "electrodermal activity (EDA) and heart rate (HR) features."
         )
         features_header = "Input features (EDA + HR only):"
+    if feature_header is not None:
+        features_header = feature_header
     lines.append("")
     if dataset_note:
         lines.append(dataset_note)
@@ -931,7 +959,12 @@ def build_numeric_prompt(
     lines.append("")
 
     for modality, feature_block in modalities.items():
-        lines.append(f"Modality: {modality.upper()}")
+        title = (
+            modality_titles.get(modality, modality.upper())
+            if modality_titles is not None
+            else modality.upper()
+        )
+        lines.append(f"Modality: {title}")
         for name, meta in feature_block.items():
             lines.append(f"  - {_format_numeric_feature(name, meta)}")
         lines.append("")

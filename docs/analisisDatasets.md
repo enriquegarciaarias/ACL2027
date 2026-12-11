@@ -605,11 +605,14 @@ la generalidad de los mecanismos.
   puede afirmar con datos de muñeca, (ii) muestra el confusor de orden del
   protocolo y (iii) justifica no repetir la ingesta.
 
-**Qué falta para una validación externa del endpoint.** Un dataset con
-**inducción de estrés** y canales de pecho o EDA fiables. Candidatos no
-incorporados aún (pendientes de verificar acceso y canales): **UBFC-Phys** y
-**SWELL-KW**. Sin uno de ellos, la validez externa del endpoint de estrés queda
-como limitación declarada.
+**Validación externa del endpoint en fase 0.** **UBFC-Phys** ya está descargado
+y verificado en `s1`–`s16` (BVP 64 Hz + EDA 4 Hz, **sin ECG**); el preregistro del
+brazo externo está en [`piloto_ubfc.md`](piloto_ubfc.md). La fase 0
+(2026-12-11) reprodujo 12 sujetos, 108 ventanas y 756 prompts sin LLM, con
+referencia EDA-only C0 balanced **0,938** (EDA+BVP 0,944; BVP-only 0,757);
+falta el piloto `C0` de 54 llamadas. **SWELL-KW** sigue sin incorporar. Hasta
+que se ejecute el LLM, la validez externa del endpoint de estrés queda como
+limitación declarada.
 
 ---
 
@@ -685,7 +688,7 @@ distinta.
 | **PMData** (16 sujetos, 5 meses) | Longitud y multimodalidad (Fitbit + encuestas) | Etiquetas escasas; sin EDA de pecho | Complemento para personalización y deriva temporal |
 | **PPG-DaLiA** (15 sujetos; muñeca + pecho) | PPG/EDA/temp/ACC con referencia de pecho y actividad | Tarea de actividad, no afecto | Control para representación de PPG y calidad |
 | **HHAR** (actividad, teléfono/reloj) | Muy usado; útil para degradación de IMU | Sin fisiología afectiva | Solo para el eje de representación/ruido |
-| **UBFC-Phys**, **SWELL-KW** | Inducción de estrés con EDA/ECG (candidatos) | No incorporados; hay que verificar canales, licencia y calidad | **Validación externa del endpoint** (pendiente) |
+| **UBFC-Phys**, **SWELL-KW** | Inducción de estrés con EDA (UBFC-Phys: BVP 64 Hz + EDA 4 Hz, **sin ECG**; SWELL-KW: HRV + EDA) | UBFC-Phys: `s1`–`s16` verificados (6 `test` + 10 `ctrl`; cohorte 6+6 congelada), preregistro, **fase 0** y runner de LLM en [`piloto_ubfc.md`](piloto_ubfc.md) (12 sujetos, 108 ventanas, 756 prompts, referencia EDA-only C0 0,938; transferencia C2 0,500; sin LLM); SWELL-KW sin incorporar | **Validación externa del endpoint de estrés** (fase 0 y runner listos; pendiente piloto LLM) |
 | **WearableQA**, **PhysioBench** | Benchmarks listos para comparar | No son datos crudos; tareas ya definidas | Comparabilidad, no experimento propio |
 
 #### 7.4.0 Qué es DREAMT y en qué consiste
@@ -862,7 +865,7 @@ o redes sociales. Ninguno sustituye a DREAMT para el eje de tarea:
 | **DeepBreath** | Respiración; 8 sujetos | Muy pequeño y de una sola modalidad. |
 | **ASCERTAIN** | EEG, ECG y GSR; 58 sujetos; afecto | El estrés se deriva de arousal/valencia, no se induce; no hay etiqueta de estrés limpia. |
 | **Faciales / voz** (CK+, Oulu-CASIA, KDEF, SUSAS) | Imagen o voz | No son la señal fisiológica de la tesis. |
-| **UBFC-Phys** | Inducción tipo TSST, con EDA/ECG | **No está en el survey**; es la validación externa del endpoint de estrés que los docs dejan pendiente. |
+| **UBFC-Phys** | Inducción tipo TSST, con BVP 64 Hz y EDA 4 Hz (**sin ECG**) | **No está en el survey**; es el segundo corpus de estrés. `s1`–`s16` verificados (6 `test` + 10 `ctrl`; cohorte 6+6 congelada), preregistro y **fase 0** en [`piloto_ubfc.md`](piloto_ubfc.md): 12 sujetos, 108 ventanas, 756 prompts, referencia EDA-only C0 0,938; sin LLM. |
 
 **Lo que DREAMT aporta y ningún dataset de estrés de la lista.** (i) La etiqueta
 es **PSG**, independiente de la señal de la muñeca E4; (ii) el dispositivo es la
@@ -881,7 +884,7 @@ una matriz de ejes; cada corpus responde a una pregunta distinta:
 | Eje | Dataset | Qué prueba |
 |---|---|---|
 | Tarea primaria (estrés) | **WESAD** | Corrección, confianza, claims y abstención bajo degradación controlada. |
-| Misma tarea, otro corpus | **UBFC-Phys** (pendiente) | Validez externa del endpoint de estrés; no sustituye a DREAMT. |
+| Misma tarea, otro corpus | **UBFC-Phys** (fase 0 hecha; [`piloto_ubfc.md`](piloto_ubfc.md)) | Validez externa del endpoint de estrés; no sustituye a DREAMT. |
 | Misma tarea, otra etiqueta | **DREAMT** | Eje de tarea; etiqueta PSG independiente de la señal E4. |
 | Otra señal, evidencia inutilizable | **PhysioNet 2017** | Generalidad de H4/H5/H6 con otra señal y la clase `noisy`. |
 | Control negativo | **K-EmoCon** | El afecto no es separable con esas señales; acota el alcance. |
@@ -893,16 +896,20 @@ difícil (referencia en torno a 0,41 en la cohorte de escala y 16 medidas
 efectivas), y por eso H1/H3 no se pueden probar en igualdad. Un brazo binario
 reutiliza datos y etiquetas, se alinea con `ieee_88` y probablemente sube el
 techo; coste: nuevos *prompts* y ~1.440 llamadas (C0/C4/C5, 12 sujetos, un
-modelo). (b) **UBFC-Phys como segundo corpus de estrés**: inducción tipo TSST,
-con EDA/ECG; no está en el survey; añade el eje «misma tarea, otro corpus», no
-sustituye a DREAMT. Los docs ya lo dejan como validación externa pendiente.
+modelo). (b) **UBFC-Phys como segundo corpus de estrés**: inducción tipo TSST, con
+BVP 64 Hz y EDA 4 Hz (**sin ECG**); no está en el survey; añade el eje «misma
+tarea, otro corpus», no sustituye a DREAMT. La cohorte 6+6 está congelada y la
+**fase 0** está hecha (12 sujetos, 108 ventanas, 756 prompts, referencia
+EDA-only C0 0,938; sin LLM), documentada en [`piloto_ubfc.md`](piloto_ubfc.md);
+falta el piloto `C0` de 54 llamadas y, si pasa, las etapas 2–4.
 
 **Lectura metodológica.** El survey de 2025 confirma que WESAD es el benchmark y
 que las alternativas de estrés están limitadas por la etiqueta (encuesta,
 conducción, facial/voz); `ieee_88` confirma que la comparación multi-tarea es una
 línea publicada, no una improvisación. DREAMT no es «el segundo dataset de
-estrés»: es la segunda tarea con etiqueta independiente; UBFC-Phys sería el
-segundo corpus de la misma tarea. Son ejes distintos y se necesitan los dos.
+estrés»: es la segunda tarea con etiqueta independiente; UBFC-Phys es el
+segundo corpus de la misma tarea (en curso). Son ejes distintos y se necesitan
+los dos.
 
 **Referencia de `ieee_88`.** Wang, L., Guo, A. y Ma, J. (2026). *An Empirical
 Study for Effective LLM-Based Human State Prediction from Physiological Data*.
@@ -998,11 +1005,14 @@ otra tarea y otro sensor.
   puede afirmar con datos de muñeca, (ii) muestra el confusor de orden del
   protocolo y (iii) justifica no repetir la ingesta.
 
-**Qué falta para una validación externa del endpoint.** Un dataset con
-**inducción de estrés** y canales de pecho o EDA fiables. Candidatos no
-incorporados aún (pendientes de verificar acceso y canales): **UBFC-Phys** y
-**SWELL-KW**. Sin uno de ellos, la validez externa del endpoint de estrés queda
-como limitación declarada.
+**Validación externa del endpoint en fase 0.** **UBFC-Phys** ya está descargado
+y verificado en `s1`–`s16` (BVP 64 Hz + EDA 4 Hz, **sin ECG**); el preregistro del
+brazo externo está en [`piloto_ubfc.md`](piloto_ubfc.md). La fase 0
+(2026-12-11) reprodujo 12 sujetos, 108 ventanas y 756 prompts sin LLM, con
+referencia EDA-only C0 balanced **0,938** (EDA+BVP 0,944; BVP-only 0,757);
+falta el piloto `C0` de 54 llamadas. **SWELL-KW** sigue sin incorporar. Hasta
+que se ejecute el LLM, la validez externa del endpoint de estrés queda como
+limitación declarada.
 
 **Nota sobre no forzar inclusión:** ni PhysioNet ni K-EmoCon se incluyen como
 alternativas válidas para el endpoint de estrés porque su fenómeno es distinto.
@@ -1065,6 +1075,27 @@ El corpus SLIP contiene 117 papers con ficha. De ellos, **94 papers** tienen sim
 3. La gran mayoría de datasets (203 de 218) aparecen en **solo 1 paper**, lo que indica una fuerte fragmentación: no existe un estándar dominante fuera de WESAD y MIMIC-III para este tipo de investigación.
 4. Muchos papers usan **datasets propios o sintéticos** (AI-tennis coaching case study, WearableQA benchmark, PPG–ECG dataset, etc.), lo que dificulta la comparabilidad entre estudios.
 5. WESAD es el **único dataset** entre los 20 primeros que combina señal fisiológica de pecho (ECG, EDA, respiración), etiquetas de protocolo conocidas (4 clases afectivas), degradación controlada posible y uso por múltiples papers de alta similitud.
+
+6. **Vínculo con el survey de Kyrou et al. (2025).** El survey revisa la detección de
+   estrés con DL y describe seis datasets fisiológicos públicos de estrés: **WESAD**,
+   **SRAD**, **DeepBreath**, **ASCERTAIN**, **CLAS** y **ADARP** (además de datasets de
+   habla, facial y conducción distractiva). De ellos, solo **WESAD** (rank 1, 4 papers)
+   y **TILES-2018** (rank 12, 1 paper) aparecen en el ranking 7.7; los cuatro
+   fisiológicos restantes (**SRAD**, **DeepBreath**, **ASCERTAIN**, **CLAS**) y **ADARP**
+   **no están** en el ranking.
+
+   De los que no están, **CLAS** es el más relevante para esta tesis: recoge PPG, ECG
+   y EDA de 62 sujetos durante tareas que inducen estrés, con etiquetas de estrés,
+   valencia y arousal —es el más cercano a WESAD entre los ausentes— y puede servir
+   como **candidato a validación externa del endpoint de estrés** (misma lógica que
+   TILES-2018, §7.4). **SRAD** (ECG, EMG, GSR y respiración en conducción real) y
+   **ASCERTAIN** (EEG, ECG, GSR + facial, 58 sujetos) tienen relevancia
+   moderada-baja: SRAD confunde estrés con actividad de conducción y ASCERTAIN deriva
+   el estrés de arousal/valencia sin una etiqueta de estrés limpia. **DeepBreath**
+   (solo respiración, 8 sujetos) y **ADARP** (población clínica, 11 sujetos) son de
+   escasa relevancia para nuestro endpoint. Los datasets de habla, facial y
+   conducción del survey no son relevantes para esta tesis, que requiere señal
+   fisiológica de pecho con etiquetas de protocolo conocidas.
 
 ### 7.8 Papers de ACL Anthology con mayor relevancia y sus datasets
 

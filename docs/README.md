@@ -84,6 +84,7 @@ Si solo se lee un documento, que sea [`experimentos.md`](experimentos.md).
 |---|---|---|
 | [`p3_kemocon.md`](p3_kemocon.md) | K-EmoCon: por qué no sirve para estrés; arousal/valencia no predecibles | Negativo documentado |
 | [`p3_physionet.md`](p3_physionet.md) | PhysioNet/CinC 2017: colapso a `normal` (balanced 0,25 vs 0,55 de la referencia), 0 % de abstención con 103 registros `noisy`, claims 47,6 % contradichos, certeza *mayor* en ruido; la calidad sí es detectable (AUROC 0,873). Re-ejecutado en el servidor (0.40.6) y contrastado pareado con el histórico (0.30.7): 402/403 decisiones idénticas, +6,4 pp de afirmaciones verdaderas y +0,57 de certeza (§5.11) | Negativo documentado (con matices de H6) |
+| [`piloto_ubfc.md`](piloto_ubfc.md) | UBFC-Phys: segundo corpus de estrés (BVP 64 Hz + EDA 4 Hz, **sin ECG**); 12 sujetos (6 `test` + 6 `ctrl`), ventanas de 60 s; primaria **EDA-only** (`C0`/`C1`/`C2`), sensibilidad EDA+BVP (`C0`/`C1`/`C2`/`C4`) y diagnóstico BVP-only; H5 fuera de alcance | **Fase 0 y runner de LLM listos (2026-12-11):** 12 sujetos, 108 ventanas, 756 prompts, 0 llamadas; referencia EDA-only C0 balanced **0,938**, EDA+BVP 0,944 y BVP-only 0,757; transferencia sin reentrenar: C2 primaria **0,500** (5/10 features definidas), C1 primaria y C4 no evaluables. Pendiente piloto C0 (54 llamadas) en el servidor |
 
 ### Literatura y material de apoyo
 

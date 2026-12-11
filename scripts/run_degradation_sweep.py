@@ -16,11 +16,12 @@ ventana bajo cada condición de degradación. Diseño congelado:
 - Las etiquetas no se incluyen en las respuestas.
 
 Nota de diseño: ``C3_total_resp`` produce exactamente las mismas features que
-``C1_partial_resp`` (con ≥50 % de datos ausentes, el extractor devuelve ``null``
-para toda la modalidad). Por eso el barrido ejecuta las condiciones
-efectivamente distintas y omite C3 (idéntica a C1). A las cinco históricas se
-añaden ``C4_missing_eda`` y ``C5_missing_both`` (``fill="missing"``), que
-contrastan el cero con la ausencia real; ver ``docs/degradacion_llm.md`` §3.1.
+``C1_partial_resp`` (con ≥50 % de datos ausentes la modalidad respiratoria queda
+vacía y marcada como ``extractor_error``, igual que con el canal plano). Por eso
+el barrido ejecuta las condiciones efectivamente distintas y omite C3 (idéntica
+a C1). A las cinco históricas se añaden ``C4_missing_eda`` y
+``C5_missing_both`` (``fill="missing"``), que contrastan el cero con la ausencia
+real; ver ``docs/degradacion_llm.md`` §3.1.
 
 Repeticiones (varianza de muestreo): ``--repetitions R`` repite el **mismo
 prompt** con R semillas (``--seed + r``) y guarda ``repetition`` y ``seed`` en

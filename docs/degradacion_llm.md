@@ -35,12 +35,24 @@ perdería (las z-scores volverían a estar centradas).
 ## 3. Hallazgo de diseño: C1 ≡ C3
 
 `C3_total_resp` (severidad 1,0) produce **exactamente las mismas features** que
-`C1_partial_resp` (severidad 0,5): con ≥50 % de datos ausentes, el extractor
-devuelve `null` para toda la modalidad respiratoria. Comprobado sobre los
-ficheros degradados (0 valores distintos). Por eso el barrido histórico ejecuta
-5 condiciones efectivamente distintas y omite C3; el diseño preregistrado de 6
-se mantiene documentado, con la equivalencia declarada. El barrido actual añade
-las dos condiciones de constructo (§3.1), hasta 7 condiciones efectivas.
+`C1_partial_resp` (severidad 0,5): con ≥50 % de datos ausentes la modalidad
+respiratoria deja de poder extraerse. La limpieza de la señal falla con ese
+grado de huecos, el registro de modalidades deja `features["resp"]` vacío y lo
+marca con `extractor_error` (SQI 0), igual que con el canal plano en ceros. No
+son valores `null` por característica: la modalidad entera desaparece de la
+vista, que es el estado que el prompt declara como `not available`. Comprobado
+sobre los artefactos degradados: **705 ventanas de los 15 sujetos, 40.890
+comparaciones de característica, 0 diferencias**, con `resp` vacía y el flag
+`resp:extractor_error` en las 705 ventanas de ambas condiciones. Por eso el
+barrido histórico ejecuta 5 condiciones efectivamente distintas y omite C3; el
+diseño preregistrado de 6 se mantiene documentado, con la equivalencia
+declarada. El barrido actual añade las dos condiciones de constructo (§3.1),
+hasta 7 condiciones efectivas.
+
+La equivalencia se apoya en que la extracción falla en ambos casos; si una
+versión futura devolviera características calculadas en vez de vaciar la
+modalidad (por ejemplo, amplitud 0 con el canal plano), `C1` y `C3` dejarían de
+coincidir y habría que reabrirlas.
 
 Consecuencia para el análisis: el eje de **severidad** no está materializado
 para respiración. Sí lo está para EDA (`C2` conserva la media y pierde SCR;

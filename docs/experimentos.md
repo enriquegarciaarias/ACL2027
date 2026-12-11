@@ -64,15 +64,16 @@ WESAD (15 sujetos)
   sirve como señal de referencia estable y las features de HR/HRV derivadas de
   ECG siguen disponibles para el LLM en cada condición.
 
-  **Por qué C3 = C1 en respiración:** el extractor de respiración (`resp.py`) no
-  lanza error ante datos faltantes, pero sus features clave (`rate`, `cv`,
-  `amplitude`) dependen de detectar troughs/picos en la señal limpiada con
-  `nk.rsp_peaks`. Con demasiados gaps (≥50 % de ausencia), la señal limpiada tiene
-  pocos o ningún trough detectado → `n_cycles = 0`, `intervals` vacío →
-  `rate = None`, `cv = None`, `amplitude = None`, `std = None`. En consecuencia,
-  C1 (≥50 % ausencia) y C3 (respiración total) producen las mismas features
-  (`None` para toda la modalidad de respiración), por lo que el LLM recibe una
-  representación idéntica y `C3` se omite del barrido efectivo.
+  **Por qué C3 = C1 en respiración:** con ≥50 % de la respiración ausente, la
+  señal no se puede limpiar y el extractor no devuelve ninguna característica
+  de la modalidad: `features["resp"]` queda vacía y marcada como
+  `extractor_error` (SQI 0), igual que con el canal plano en ceros de `C3`. No
+  son valores `null` por característica, sino la modalidad entera fuera de la
+  vista (el estado que el prompt declara como `not available`). La equivalencia
+  está comprobada sobre los artefactos degradados: **705 ventanas de los 15
+  sujetos, 40.890 comparaciones de característica, 0 diferencias**. En
+  consecuencia, `C1` y `C3` producen la misma representación y `C3` se omite
+  del barrido efectivo. El detalle está en [`degradacion_llm.md`](degradacion_llm.md) §3.
 - **Instrumentos**: verificación de claims, índice de hedges/boosters,
   calibración (ECE/Brier), predicción selectiva (conformal), compuerta
   determinista de consistencia fisiológica y SQI.

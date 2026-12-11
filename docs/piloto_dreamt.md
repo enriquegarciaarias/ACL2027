@@ -253,9 +253,9 @@ antes de invertir en la rama de 100 Hz.
 
 La matriz C0–C5 de WESAD no se puede reutilizar: degrada EDA y **respiración**,
 y en la rama wearable la respiración no existe. Además, un hallazgo operativo de
-WESAD obliga a cambiar el eje: **con ≥50 % de ausencia el extractor devuelve
-`null` para toda la modalidad**, así que «parcial» y «total» colapsan
-(`C3_total_resp` ≡ `C1_partial_resp`).
+WESAD obliga a cambiar el eje: **con ≥50 % de ausencia la modalidad respiratoria
+deja de poder extraerse** (queda vacía y marcada como `extractor_error`), así
+que «parcial» y «total» colapsan (`C3_total_resp` ≡ `C1_partial_resp`).
 
 Por eso el eje del piloto es el que de verdad interesa a la tesis:
 **ausencia honesta** (`not available`) frente a **degeneración adversarial**

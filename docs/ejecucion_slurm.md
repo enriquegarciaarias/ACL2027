@@ -196,10 +196,44 @@ DNS (`dial tcp: lookup registry.ollama.ai: i/o timeout`) aunque el modelo **ya
 esté instalado**; en ese caso el fallo no significa nada. Solo hay que descargar
 lo que no aparezca en la lista de arriba.
 
-Para añadir uno, el `pull` va **donde haya red** (los nodos de cálculo y a veces
-el propio login dan `no resuelve DNS`). En `sirius` el binario no está en el
-`PATH` del shell: lo añade el propio trabajo (`run_ACL.sh`), así que la receta
-incluye los tres `export` para que el pull escriba en el store compartido.
+**Forma recomendada: `pull_model.sh`.** El repo incluye
+`scripts/pull_model.sh` (desplegado en `~/data/pull_model.sh`), que hace los
+tres `export`, arranca Ollama, descarga, verifica y limpia. Es idempotente: si
+el manifiesto ya está en el store, no contacta el registro (evita el fallo de
+DNS con el modelo ya instalado).
+
+```bash
+# con el lanzador habitual (envía, monitoriza y deja los logs)
+~/data/launch_lsi.sh --proc pull_model.sh -- --model medgemma:27b
+
+# o directamente con sbatch, con el tiempo que haga falta
+sbatch --time=04:00:00 ~/data/pull_model.sh --model medgemma:27b
+
+# revalidar aunque el manifiesto ya exista, y modo seco
+sbatch ~/data/pull_model.sh --model qwen2.5:7b --force
+bash ~/data/pull_model.sh --model medgemma:27b --dry-run
+```
+
+| Parámetro | Efecto |
+|---|---|
+| `--model TAG` | Tag exacto de Ollama (obligatorio). |
+| `--force` | Descarga aunque el manifiesto ya exista. |
+| `--store DIR` | Store de Ollama (por defecto `~/data/.ollama/models`). |
+| `--port N` | Puerto local de Ollama (por defecto, uno derivado del job). |
+| `--dry-run` | Resuelve y muestra lo que haría, sin arrancar Ollama. |
+| `-h`, `--help` | Ayuda. |
+
+El pull no usa la GPU; el `#SBATCH --gres=gpu:1` solo sirve para que el job
+entre en la partición A5000. Los logs quedan en
+`~/data/logs/pull_model-<jobid>.out` y `~/data/logs/ollama_pull_<jobid>.log`.
+
+**Receta manual** (para depurar el arranque o el DNS):
+
+En la receta manual, el `pull` va **donde haya red** (los nodos de cálculo y a
+veces el propio login dan `no resuelve DNS`). En `sirius` el binario no está en
+el `PATH` del shell: lo añade el propio trabajo (`run_ACL.sh`), así que la
+receta incluye los tres `export` para que el pull escriba en el store
+compartido.
 
 ```bash
 export PATH="$HOME/data/.local/bin:$PATH"
@@ -223,11 +257,13 @@ el shell no sirve: requiere administrador y crearía una instalación distinta.
 Si el modelo no está, `GENERATE` aborta al empezar con el `ollama pull` en el
 mensaje; no se escriben `timeout` que luego se reutilizarían al reanudar.
 
-**Inventario del store (2026-11-26)**: `qwen2.5:7b` (4,7 GB), `qwen3:8b`
-(5,2 GB), `qwen3:14b` (9,3 GB), `llama3.1:8b` (4,9 GB), `llama3.2:3b` (2,0 GB),
-`medgemma:4b` (3,3 GB) y `mxbai-embed-large` (0,7 GB). Es decir, los cuatro
-brazos de WESAD y los tres de DREAMT se pueden ejecutar sin descargar nada; el
-cliente de Ollama del servidor es **0.40.6** (motor de los resultados citables).
+**Inventario del store (2026-12-11)**: `qwen2.5:7b`, `qwen3:8b`, `qwen3:14b`,
+`qwen2.5:14b`, `llama3.1:8b`, `llama3.2:3b`, `medgemma:4b` y
+`mxbai-embed-large`; el store ocupa **37 GB** y `medgemma:27b` **no** está
+descargado. Los cuatro brazos de WESAD y los tres de DREAMT se pueden ejecutar
+sin descargar nada; el cliente de Ollama del servidor es **0.40.6** (motor de
+los resultados citables). El comando de inventario de arriba es la fuente de
+verdad.
 
 ### Ollama: cuándo es obligatorio
 

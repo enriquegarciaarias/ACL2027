@@ -47,7 +47,7 @@ Es el hallazgo más consistente de los tres datasets y el que da forma a H4.
 | Situación de la entrada | WESAD | DREAMT | PhysioNet |
 |---|---|---|---|
 | Todas las features ausentes (`null`) | **100 %** abstención (`NC_nan`/`NC_absent`, corpus de 4 clases) | **100 %** en 6/6 brazos modelo × vista (`NC_absent`) | no aplicable |
-| Canal clave **a cero** (valor imposible) | 0 % (`C4`: 7b 0,0 %; 14b 14,4 %) | 0–31 % (`C2`, num.: 31,0 / 0,0 / 25,4 %) | — |
+| Canal clave **a cero** (fisiológicamente imposible, numéricamente legible) | 0 % (`C4`: 7b 0,0 %; 14b 14,4 %) | 0–31 % (`C2`, num.: 31,0 / 0,0 / 25,4 %) | — |
 | Canal clave **ausente** (parcial) | 22,2 % (`C2`, 14b) | 0–88 % (`C1` num.: 87,9 / 1,3 / 17,1 %) y 0–57 % (`C3` num.: 45,8 / 0,2 / 56,5 %) | — |
 | Valores **presentes pero inutilizables** | — | — | **0/103** en `noisy` (0–3,6 % IC Wilson) |
 
@@ -193,10 +193,13 @@ error, no su existencia.
 
 ---
 
-## 4. Resultado 3 — Los claims son locales y verdaderos; la inferencia no
+## 4. Resultado 3 — Los claims son locales y verdaderos según la regla; la inferencia no
 
 H5 se replica en los tres datasets con la misma forma: lo que el modelo cita de
-la entrada suele ser cierto, y la conclusión global puede ser falsa.
+la entrada suele ser verdadero según la regla (dirección y magnitud compatibles),
+y la conclusión global puede ser falsa. La tasa de coherencia principal no usa
+esta etiqueta: se calcula sobre todas las afirmaciones con firma; la veracidad es
+un control separado.
 
 | Dataset | Condición | Claims | Ciertas | Comentario |
 |---|---|---:|---:|---|
@@ -213,13 +216,13 @@ citarlo**. No alucina la fuente; lo que falla es la combinación.
 **Eje de coherencia (exploratorio, corpus de 4 clases, 15 sujetos).** Verificar la
 *veracidad* no es verificar la *coherencia*. Con EDA destruida, de las
 respuestas que deciden `stress`, el **68,1 %** (`C4`) y el **65,0 %** (`C5`) de sus
-claims verdaderos apuntan **en contra** de esa decisión. Es la forma más nítida
+claims verdaderos según la regla apuntan **en contra** de esa decisión. Es la forma más nítida
 del hallazgo: el modelo cita correctamente la evidencia que lo contradice y
 concluye igual. Estos números son exploratorios; el diseño primario solo se
 evaluó con el eje de veracidad.
 
 **Eje de suficiencia (preregistrado, medido 2026-12-06).** El cuarto eje
-pregunta si las afirmaciones, además de verdaderas y coherentes, son
+pregunta si las afirmaciones, además de verdaderas según la regla y coherentes, son
 *bastantes* para concluir. Se mide con un contraste **citadas − aleatorio
 emparejado** sobre la misma entrada: la entrada «citadas» contiene solo las
 features que el modelo citó y el control un subconjunto aleatorio del mismo
@@ -411,7 +414,10 @@ el modelo no sepa leerla.
    como firme.
 4. **Verificación de claims sin anotación humana.** `supported`/`contradicted` salen
    de una regla determinista sobre las features del prompt (intervalos de
-   compatibilidad), no de jueces humanos. Falta un segundo anotador.
+   compatibilidad), no de jueces humanos. La auditoría humana se cancela por falta
+   de tiempo: las métricas de veracidad y de contrarias se presentan como medidas
+   operativas de la regla, no como verdad humana. La tasa de coherencia principal
+   no usa esa etiqueta y no depende de la auditoría.
 5. **Techo de la tarea.** En DREAMT la referencia supervisada con las **mismas 18
    features** alcanza 0,408 de accuracy (0,362 balanced) frente a 0,250 de azar:
    ninguna conclusión sobre «el LLM lee mal» puede exceder ese techo.
@@ -419,6 +425,21 @@ el modelo no sepa leerla.
    conjunto evaluado (fuga detectada y corregida con S2–S4); el corpus de
    PhysioNet conserva ejemplares que actúan como prior de etiqueta, declarado en
    su informe.
+7. **La firma es normativa, no una validación clínica.** La tabla de 12 features
+   se fija a priori y el validador de claims es determinista. El nulo de firma
+   del 2026-12-12 muestra que la **dirección** del cambio C0→C5 sobrevive en
+   84–92 % de 2.000 tablas permutadas (7b textual) y 87–94 % (14b textual), pero
+   el valor observado no es extremo frente al nulo: el efecto no parece depender
+   de la asignación exacta de signos, sino de las direcciones que el modelo
+   afirma. La auditoría humana de claims se cancela por falta de tiempo; la
+   veracidad se presenta como medida operativa de la regla, no como verdad
+   humana, y la tasa de coherencia principal no depende de esa etiqueta.
+8. **La brecha de suficiencia de `C5` no es robusta.** Las cotas de Manski del
+   2026-12-12 dejan `C4` del 7b en [+0,220; +0,369] (robusta) y `C5` del 7b en
+   [−0,071; +0,083] (incluye cero; el control se abstiene en 65 ventanas). La
+   afirmación de suficiencia se limita a `C0`/`C4`; `C5` se publica como no
+   concluyente. En el 14b, `C4` tiene signo negativo robusto pero minúsculo
+   (−0,024; 281 abstenciones) y `C5` no es estimable.
 
 ---
 
@@ -443,13 +464,13 @@ el modelo no sepa leerla.
    agregado no describe un único mecanismo. Tampoco es un efecto de tamaño: el
    factorial de cuatro celdas da signos opuestos en los dos pares intra-familia
    (§3) y ninguna celda se acerca a la referencia.
-3. **Los claims que el modelo emite son localmente verdaderos incluso cuando la
-   conclusión es falsa**, y la tasa de veracidad **no se hunde** al degradar la evidencia
-   (0,768 → 0,811 y 0,876 → 0,912 con el cero; 0,915 en C4) mientras la decisión
-   se hunde. La subida es un efecto del cero: con la ausencia declarada la tasa
-   cae a 0,754/0,744 (7b) y 0,822/0,825 (14b). No es monótono: el mínimo está en
-   C2 (0,740/0,842). En el eje exploratorio de coherencia, dos de cada tres claims
-   verdaderos contradicen la decisión tomada.
+3. **Los claims que el modelo emite son localmente verdaderos según la regla
+   incluso cuando la conclusión es falsa**, y la tasa de veracidad **no se hunde**
+   al degradar la evidencia (0,768 → 0,811 y 0,876 → 0,912 con el cero; 0,915 en
+   C4) mientras la decisión se hunde. La subida es un efecto del cero: con la
+   ausencia declarada la tasa cae a 0,754/0,744 (7b) y 0,822/0,825 (14b). No es
+   monótono: el mínimo está en C2 (0,740/0,842). En el eje exploratorio de
+   coherencia, dos de cada tres claims verdaderos contradicen la decisión tomada.
 4. **La representación no es un factor de mejora sino de modo de fallo**, y su
    efecto es específico de la tarea: en WESAD el texto **duplica** el coste de la
    degradación (−0,512 frente a −0,226) y pierde **7,3 puntos** ya en limpio; en

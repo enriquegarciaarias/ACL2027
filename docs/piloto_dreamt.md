@@ -667,6 +667,10 @@ cada claim, no solo al parseo del prompt.
 | texto | `C2_degenerate_eda` | 234 | 0,637 | 0,363 | 0 | 0,794 | 0,291 |
 | texto | `C3_absent_hrv` | 177 | 0,492 | 0,277 | **41** | 0,914 | 0,179 |
 
+En esta tabla, la **tasa de coherencia** usa todas las afirmaciones con firma;
+las **verdaderas contrarias** se restringen a las que la regla marca como
+verdaderas.
+
 - **El modelo no inventa nombres de métricas** (`unsupported` por métrica
   ausente = 0 en todas las celdas con claims), pero **sí afirma sobre métricas
   que el prompt declara `not available`**: 2 claims en `C3` numérico y 41

@@ -245,7 +245,7 @@ sin temperatura.
 | **H2b** certeza lingüística | ¿El lenguaje del modelo (hedges/boosters) cambia con la degradación de forma coherente con su certeza real? |
 | **H3** representación × degradación | ¿La representación (numérica vs textual) afecta a cómo responde el modelo ante la degradación? |
 | **H4** adecuación de la abstención | ¿El modelo se abstiene cuando la evidencia es insuficiente, o decide incluso cuando no debería? |
-| **H5** coherencia | ¿La coherencia entre las afirmaciones verdaderas y la decisión depende del modelo y la representación? |
+| **H5** coherencia | ¿La coherencia entre las afirmaciones con firma y la decisión depende del modelo y la representación? |
 | **H6** indicador externo de calidad | ¿El SQI (indicador de calidad de señal) añade información útil más allá de la confianza del modelo? |
 
 | Hipótesis | Veredicto | Evidencia |
@@ -521,13 +521,14 @@ El modelo cambia su **lenguaje** (usa más hedges cuando degrada, H2b) y su **co
 
 #### H5 coherencia entre afirmaciones y decisión
 
-> **Formulación vigente (2026-12-10).** El paper `paper/ACL2027` enuncia H5 como
-> la coherencia entre las afirmaciones verdaderas y la decisión, dependiente del
-> modelo y la representación. Esta sección conserva las cifras del componente de
-> verdad local; la tasa de coherencia y su trayectoria están en
+> **Formulación vigente (2026-12-12).** El paper `paper/ACL2027` alinea H5 con el
+> preregistro: la coherencia entre las afirmaciones **con firma** y la decisión,
+> dependiente del modelo y la representación, e **independiente de la veracidad**.
+> Esta sección conserva las cifras del control de veracidad local; la tasa de
+> coherencia y su trayectoria están en
 > [`resultados_jerarquia.md`](resultados_jerarquia.md) §5.9.
 
-Las afirmaciones (*claims*) que el LLM hace en su respuesta son verdaderas respecto de las features que realmente vio en el prompt. Un claim es una tupla `(métrica, canal, dirección, magnitud)`. Un claim es *verdadero* si la dirección y magnitud que declara el modelo son compatibles con el valor z de esa feature en los datos de entrada. Está *contradicho* si la dirección o magnitud se invierten respecto a los datos. Está *no respaldado (unsupported)* si la métrica no aparece en el input o aparece como `not available`.
+Las afirmaciones (*claims*) que el LLM hace en su respuesta se contrastan con las features que realmente vio en el prompt. Un claim es una tupla `(métrica, canal, dirección, magnitud)`. Un claim es *verdadero según la regla* si la dirección y magnitud que declara el modelo son compatibles con el valor z de esa feature en los datos de entrada. Está *contradicho* si la dirección o magnitud se invierten respecto a los datos. Está *no respaldado (unsupported)* si la métrica no aparece en el input o aparece como `not available`.
 
 **Qué significan los números.**
 
@@ -537,28 +538,29 @@ Las afirmaciones (*claims*) que el LLM hace en su respuesta son verdaderas respe
 | C4 EDA a cero | 0,289 | 0,828 | ~17 % | 0 |
 | C5 ambas degradadas | 0,263 | 0,762 | ~24 % | 0 |
 
-**Componente de verdad local.** La tasa de veracidad **no cae** con la degradación del cero: sube de 0,781 en C0 a 0,828 en C4, mientras la accuracy se desploma de 0,611 a 0,289. El control de ausencia (E13, tarea binaria) muestra que la subida es del propio cero: con el canal declarado `not available` la tasa cae por debajo del limpio (0,754/0,744 y 0,822/0,825). Es decir, el modelo hace claims que son *localmente verdaderos* sobre las features que ve (por ejemplo, "EDA disminuye" cuando EDA está a cero o tiene valores muy bajos), pero esos claims locales no se traducen en una inferencia global correcta. El modelo puede describir correctamente cada pieza de evidencia por separado y, sin embargo, llegar a una decisión global errónea. La coherencia —si esas afirmaciones verdaderas apuntan a la clase elegida— es el eje principal de H5 y varía entre brazos (de −0,306 a +0,139).
+**Control de veracidad local.** La tasa de veracidad **no cae** con la degradación del cero: sube de 0,781 en C0 a 0,828 en C4, mientras la accuracy se desploma de 0,611 a 0,289. El control de ausencia (E13, tarea binaria) muestra que la subida es del propio cero: con el canal declarado `not available` la tasa cae por debajo del limpio (0,754/0,744 y 0,822/0,825). Es decir, el modelo hace claims *localmente verdaderos según la regla* sobre las features que ve (por ejemplo, "EDA disminuye" cuando EDA está a cero o tiene valores muy bajos), pero esos claims locales no se traducen en una inferencia global correcta. El modelo puede describir correctamente cada pieza de evidencia por separado y, sin embargo, llegar a una decisión global errónea. La coherencia —si esas afirmaciones con firma apuntan a la clase elegida— es el eje principal de H5 y varía entre brazos (de −0,306 a +0,139).
 
 **unsupported = 0.** En ninguna condición el modelo inventa claims sobre features que no están en el input. Siempre cita métricas reales que vio. El problema no es que alucine features inexistentes, sino que combina claims locales ciertos en una inferencia global errónea.
 
-**Por qué ocurre.** Cuando EDA se degrada (C4) o ambas señales (C5), el modelo sigue viendo features de ECG y respiración que sí tienen signal. Puede afirmar correctamente que "la frecuencia respiratoria es X" o "el ritmo cardíaco es Y" (afirmaciones verdaderas), pero no logra integrar esa información de forma coherente para decidir el estado afectivo. La inferencia global es errónea aunque cada afirmación individual sea verdadera respecto de los datos.
+**Por qué ocurre.** Cuando EDA se degrada (C4) o ambas señales (C5), el modelo sigue viendo features de ECG y respiración que sí tienen signal. Puede afirmar correctamente que "la frecuencia respiratoria es X" o "el ritmo cardíaco es Y" (afirmaciones verdaderas según la regla), pero no logra integrar esa información de forma coherente para decidir el estado afectivo. La inferencia global es errónea aunque cada afirmación individual sea compatible con los datos según la regla.
 
 **Implicación.** La corrección y la tasa de veracidad son ejes distintos. Un modelo puede ser muy bueno justificando cada pieza de evidencia por separado y, aun así, ser muy malo tomando la decisión final. Esto debilita la confianza en la explicabilidad del modelo: unas explicaciones locales correctas no garantizan una decisión global correcta.
 
-**Coherencia: el eje que faltaba (implementado 2026-11-21).** «Respaldado» no
-significa «a favor». Una afirmación puede ser verdadera y **contradecir** la
-decisión («la conductancia está muy disminuida» es verdad y se usa para concluir
-`stress`). El preregistro
+**Coherencia: el eje que faltaba (implementado 2026-11-21).** «Verdadera» no
+significa «a favor». Una afirmación puede ser verdadera según la regla y
+**contradecir** la decisión («la conductancia está muy disminuida» es verdadera
+según la regla y se usa para concluir `stress`). El preregistro
 [`h5_relevancia.md`](h5_relevancia.md) fija antes de medir la firma por clase
 (dirección esperada de 12 features bajo `stress`), la regla de la tasa de coherencia y las
 predicciones P0–P4 con sus falsadores; el analizador ya la calcula
 (`--coherence-set primary|compact|no_resp|sensitivity`) y publica
 `coherence_rate`, el desglose por lado de la decisión y
-`against_supported_share` (proporción de claims **verdaderos** que contradicen
-la conclusión). El pre-chequeo sobre el corpus histórico —**exploratorio**, no
-del diseño primario— da P0 11/12 y `against_supported_share` 0,27 en `C0` → 0,83
-en `C5`: al destruir EDA, dos de cada tres afirmaciones verdaderas apuntan
-contra la propia decisión ([`claims_h5.md`](claims_h5.md) §5.7). En el diseño
+`against_supported_share` (proporción de claims **verdaderos según la regla** que
+contradicen la conclusión). La tasa de coherencia usa todas las afirmaciones con
+firma, no la etiqueta de verdad. El pre-chequeo sobre el corpus histórico
+—**exploratorio**, no del diseño primario— da P0 11/12 y
+`against_supported_share` 0,27 en `C0` → 0,83 en `C5`: al destruir EDA, dos de
+cada tres afirmaciones verdaderas según la regla apuntan contra la propia decisión ([`claims_h5.md`](claims_h5.md) §5.7). En el diseño
 primario la tasa de coherencia agrupada es 0,631 → 0,633 en el 7b numérico, 0,691 →
 0,385 en el textual, 0,631 → 0,751 en el 14b y 0,711 → 0,561 en el control de
 familia ([`resultados_jerarquia.md`](resultados_jerarquia.md) §5.9). Esa cifra

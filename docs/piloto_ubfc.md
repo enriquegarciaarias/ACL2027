@@ -1,8 +1,9 @@
 # Brazo externo UBFC-Phys: validación del endpoint de estrés con EDA (primaria) y BVP (sensibilidad)
 
-**Estado:** preregistro con **cohorte congelada** y **fase 0 ejecutada**
-(2026-12-11): el adaptador reproduce los datos, las 108 ventanas y los 756
-prompts, sin llamadas al LLM. Cualquier cambio posterior se registra en §9.
+**Estado:** **cerrado (2026-12-12)**. Cohorte congelada, fase 0, piloto,
+primaria y sensibilidad ejecutados; 756 llamadas por modelo y 0 inválidas. El
+brazo se cierra con `qwen2.5:7b` (sin 27b) y se integra en `paper/ACL2027`
+(§2.1.3 y Tabla 3.7). Cualquier cambio posterior se registra en §9.
 
 **Naturaleza:** validación externa del **endpoint de estrés** en otro corpus con
 la misma tarea (T1 reposo frente a T2 habla + T3 aritmética). No es un
@@ -17,8 +18,8 @@ se ejecuta. El motivo es empírico: en `s1` la EDA separa las tareas y el BVP de
 T2/T3 está corrompido por movimiento; sin ACC no se puede residualizar (§2.3).
 
 **Datos disponibles ahora:** `s1`–`s16`, verificados (6 `test` + 10 `ctrl`);
-la cohorte 6+6 está **congelada** (§2.2/§3.2). La fase 0 ya está ejecutada
-sobre los 12 sujetos (§5.1) y **no se ha generado ninguna llamada al LLM**.
+la cohorte 6+6 está **congelada** (§2.2/§3.2). La fase 0, el piloto, la primaria
+y la sensibilidad están ejecutados sobre los 12 sujetos (§5.1–§5.5).
 
 ---
 
@@ -343,9 +344,9 @@ veracidad local como descriptivo, pero **no** se usa como evidencia de H5.
 | Etapa | Qué se hace | Coste | Regla de parada |
 |---|---|---|---|
 | **0. Integración** | Adaptador, ventanas, features, condiciones y prompt sobre la cohorte; sin LLM. **Hecha (2026-12-11)**: 12 sujetos, 108 ventanas y 756 prompts | 0 llamadas | Si el adaptador no reproduce 11 520/720 muestras y 9 ventanas, no se sigue |
-| **1. Piloto** | 6 sujetos (3+3), **C0 solo**, `qwen2.5:7b`, numérico **EDA-only**. **Runner listo (2026-12-11)** | **54 llamadas** | Referencia EDA-only C0 balanced < 0,65 → parar; válidas < 0,90 o abstención en C0 > 0,20 → parar y reportar formato |
-| **2. Primaria** | 12 sujetos (6+6), **C0/C1/C2**, `qwen2.5:7b`, EDA-only | **324 llamadas** | Si la referencia EDA-only C0 sigue < 0,65, o `C0 ≈ C1` (el modelo no usa la EDA), no se escala |
-| **3. Sensibilidad** | 12 sujetos (6+6), **C0/C1/C2/C4**, `qwen2.5:7b`, EDA+BVP; solo si la etapa 2 pasa | **432 llamadas** | Si `C4 ≈ C1` o el patrón se invierte, se reporta el artefacto de BVP; no se cambia la primaria |
+| **1. Piloto** | 6 sujetos (3+3), **C0 solo**, `qwen2.5:7b`, numérico **EDA-only**. **Hecha (2026-12-12): 54 llamadas, 0 inválidas, 0 abstenciones, balanced 0,653; gate pass** | **54 llamadas** | Referencia EDA-only C0 balanced < 0,65 → parar; válidas < 0,90 o abstención en C0 > 0,20 → parar y reportar formato |
+| **2. Primaria** | 12 sujetos (6+6), **C0/C1/C2**, `qwen2.5:7b`, EDA-only. **Hecha (2026-12-12): 324 llamadas, 0 inválidas; C0 balanced 0,625, C1 100 % abstención, C2 0,500; gate pass** | **324 llamadas** | Si la referencia EDA-only C0 sigue < 0,65, o `C0 ≈ C1` (el modelo no usa la EDA), no se escala |
+| **3. Sensibilidad** | 12 sujetos (6+6), **C0/C1/C2/C4**, `qwen2.5:7b`, EDA+BVP. **Hecha (2026-12-12): 432 llamadas, 0 inválidas; C0 0,618, C1 (BVP-only) 0,500, C2 0,514, C4 100 % abstención; el BVP no rescata** | **432 llamadas** | Si `C4 ≈ C1` o el patrón se invierte, se reporta el artefacto de BVP; no se cambia la primaria |
 | **4. Réplica de modelos** | `qwen3:14b` (el par de H1) y, opcional, `medgemma:4b` (especialista), primaria + sensibilidad, solo si las etapas 2–3 pasan | **756 cada uno** | Se reporta lo que se pueda costear; no se sustituye el brazo primario |
 
 ### 5.1. Fase 0 ejecutada (2026-12-11)
@@ -373,7 +374,8 @@ Resultado:
 
 La fase 0 no es un resultado del LLM: solo demuestra que el corpus, las
 ventanas y las features son reproducibles y que la tarea es resoluble. El
-siguiente paso es el piloto `C0` (54 llamadas) en la vista primaria.
+piloto `C0` (54 llamadas) se ejecutó el 2026-12-12 y pasó la regla de formato
+(§5.3); el siguiente paso es la primaria `C0`/`C1`/`C2` (324 llamadas).
 
 **Coste realista:** 756 llamadas por modelo (324 primaria + 432 sensibilidad) a
 2–4 s/llamada son 25–50 min por modelo; el `qwen3:14b` puede tardar algo más.
@@ -432,7 +434,90 @@ primaria no se contamine con la sensibilidad:
 
 La evaluación es análoga, cambiando `--proc EVALUATE` y `--views`; por defecto
 toma los sujetos preparados en la carpeta y el único modelo presente. No se
-lanza el 27b ni la escala de WESAD.
+lanza el 27b ni la escala de WESAD. En una carpeta que solo contiene la vista
+de sensibilidad **no pases `--reference`**: la compuerta de referencia está
+anclada a la vista primaria y marcaría un fallo artificial; la referencia
+EDA+BVP ya está en la fase 0 (0,944).
+
+### 5.3. Piloto `C0` ejecutado (2026-12-12)
+
+Jobs **17783** (`GENERATE`) y **17784** (`EVALUATE`) en `inf-004-gpu-3`,
+`qwen2.5:7b`, `num_ctx=8192`; salida en
+`results/output/UBFC/PHASE2/pilot/`. 6 sujetos del piloto (3 `test` + 3
+`ctrl`), 9 ventanas cada uno.
+
+| Comprobación | Valor |
+|---|---:|
+| Llamadas / inválidas / abstenciones | **54 / 0 / 0** |
+| Cobertura | 100 % |
+| Accuracy / balanced / F1* | 0,556 / **0,653** / 0,553 |
+| Afirmaciones verdaderas (descriptivo H5) | 0,738 |
+| Referencia EDA-only del subconjunto (6 sujetos) | **0,903** |
+| Referencia BVP-only del subconjunto | 0,625 |
+| Regla de parada | **pass** (válidas 1,000; abstención 0,000; referencia 0,903 ≥ 0,65) |
+
+Lectura: el formato es limpio y la tarea es resoluble en el subconjunto
+(0,903), pero el LLM queda en **0,653 balanced**: por encima del azar (0,500) y
+muy por debajo de la referencia; su accuracy (0,556) es incluso menor que la de
+la clase mayoritaria (0,667). El piloto **no decide H1**: con 54 ventanas el
+intervalo es ancho y la regla de parada del preregistro es de formato, no de
+rendimiento. Al pasar, el siguiente paso es la primaria `C0`/`C1`/`C2` sobre los
+12 sujetos (324 llamadas), que estima con 108 ventanas por condición.
+
+### 5.4. Primaria ejecutada (2026-12-12)
+
+Jobs **17785** (`GENERATE`) y **17786** (`EVALUATE --reference`) en
+`inf-004-gpu-3`, `qwen2.5:7b`, `num_ctx=8192`; salida en
+`results/output/UBFC/PHASE2/primary/`. 12 sujetos, 9 ventanas por sujeto y
+108 ventanas por condición.
+
+| Condición | n | inv | abs % | cov % | acc | bal | F1* | sop |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `C0_clean` | 108 | 0 | 0,0 | 100,0 | 0,509 | **0,625** | 0,500 | 0,763 |
+| `C1_absent_eda` | 108 | 0 | 100,0 | 0,0 | 0,000 | 0,000 | 0,000 | — |
+| `C2_degenerate_eda` | 108 | 0 | 0,0 | 100,0 | 0,333 | 0,500 | 0,250 | 0,828 |
+
+Referencia EDA-only C0: **0,938**; BVP-only: 0,757. Regla de parada: **pass**
+(válidas 1,000; abstención 0,000; referencia ≥ 0,65).
+
+Lectura: `C1` se abstiene en las 108 ventanas (detecta la ausencia de EDA) y
+`C2` colapsa al clasificador trivial «todo non-stress» (acc 0,333, bal 0,500,
+F1* 0,250). `C0` sube a **0,625 balanced**, pero con **acc 0,509** y **F1*
+0,500**: por los agregados, acierta 20 de 72 ventanas de estrés (recall 0,278)
+y 35 de 36 de no-estrés (especificidad 0,972). El modelo es conservador,
+detecta poco estrés y su ganancia sobre `C2` es de solo +0,125 balanced, lejos
+de la referencia 0,938. La primaria no reproduce la separación supervisada:
+hay una señal débil por encima del azar, pero no un cribado útil. La matriz
+exacta de FP/FN está en `evaluation_qwen2_5_7b.json`.
+
+La primaria pasa la compuerta de formato, pero el resultado científico es
+débil. La sensibilidad EDA+BVP se ejecutó después (§5.5): sirve para el
+diagnóstico del canal BVP (corrupto en T2/T3), no para rescatar la primaria.
+
+### 5.5. Sensibilidad ejecutada (2026-12-12)
+
+Jobs **17787** (`GENERATE`) y **17788** (`EVALUATE`), en
+`results/output/UBFC/PHASE2/sensitivity/`; 12 sujetos, 9 ventanas y 108
+ventanas por condición. La evaluación se lanzó sin `--reference`: la compuerta
+está anclada a la vista primaria y la referencia EDA+BVP ya está en la fase 0
+(**0,944**; BVP-only 0,757).
+
+| Condición | n | abs % | cov % | acc | bal | F1* | sop |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `C0_clean` (EDA+BVP) | 108 | 0,0 | 100,0 | 0,500 | **0,618** | 0,489 | 0,476 |
+| `C1_absent_eda` (BVP-only) | 108 | 9,3 | 90,7 | 0,367 | **0,500** | 0,269 | 0,000 |
+| `C2_degenerate_eda` | 108 | 0,0 | 100,0 | 0,352 | 0,514 | 0,281 | 0,428 |
+| `C4_absent_core` | 108 | 100,0 | 0,0 | 0,000 | 0,000 | 0,000 | — |
+
+Lectura: añadir BVP **no mejora** la EDA-only (0,618 frente a 0,625; una
+ventana menos de estrés acertada). El BVP-only se queda en **0,500 exacto**,
+aunque la referencia supervisada BVP-only es **0,757**: el LLM no extrae la
+señal del pulso. `C2` (EDA a ceros + BVP) da 0,514, también azar; `C4` (ambos
+canales ausentes) se abstiene en las 108. Con BVP presente y EDA ausente, el
+modelo solo se abstiene en el 9,3 % y responde a nivel de azar: trata el BVP
+como evidencia sin usarlo. El BVP no rescata la primaria; la señal débil de
+`C0` es de la EDA y sigue siendo pequeña. El brazo externo queda cerrado con
+`qwen2.5:7b`; no se lanza el 27b.
 
 ---
 
@@ -565,8 +650,44 @@ ventana—, `C1` primaria y `C4` sensibilidad no son evaluables (0 features
 definidas), y en la sensibilidad `C1` da **0,542** y `C2` **0,500**; BVP-only
 reproduce **0,757** en `C0`/`C1`/`C2`. Se añaden las fases `generate` y
 `evaluate` al runner y el despacho `--experiment ubfc`, con 5 pruebas nuevas de
-pipeline. Total de la suite: **967 pruebas**. El piloto sigue pendiente de
-ejecutarse en el servidor; no se ha hecho ninguna llamada al LLM.
+pipeline. Total de la suite: **967 pruebas**. El piloto quedaba pendiente de
+ejecutarse en el servidor; no se había hecho ninguna llamada al LLM.
+
+**Piloto `C0` ejecutado (2026-12-12).** Jobs 17783 (`GENERATE`) y 17784
+(`EVALUATE`): **54 llamadas, 0 inválidas, 0 abstenciones**; accuracy 0,556,
+balanced **0,653**, F1* 0,553; referencia del subconjunto **0,903** y BVP-only
+0,625. La regla de parada pasa (válidas 1,000; abstención 0,000; referencia
+≥ 0,65). El balanced supera el azar pero queda lejos de la referencia y la
+accuracy no supera la clase mayoritaria; el piloto no decide H1. Sin cambios de
+código ni de diseño; siguiente etapa: primaria `C0`/`C1`/`C2` (324 llamadas).
+
+**Primaria ejecutada (2026-12-12).** Jobs 17785 (`GENERATE`) y 17786
+(`EVALUATE --reference`): **324 llamadas, 0 inválidas**. `C0` 108 ventanas, 0
+abstenciones, acc 0,509, balanced **0,625**, F1* 0,500 (recall de estrés 0,278;
+especificidad 0,972); `C1` 100 % de abstención (0,000); `C2` 0,500 balanced con
+acc 0,333 y F1* 0,250 (clasificador trivial de no-estrés). Referencia EDA-only
+0,938 y BVP-only 0,757; la regla de parada pasa. El resultado externo es débil:
+detecta la ausencia de EDA y distingue los ceros, pero apenas separa el estrés
+real; la sensibilidad EDA+BVP queda pendiente de decisión como diagnóstico del
+BVP. Sin cambios de código ni de `config.json`.
+
+**Sensibilidad ejecutada (2026-12-12).** Jobs 17787 (`GENERATE`) y 17788
+(`EVALUATE`): **432 llamadas, 0 inválidas**. `C0` EDA+BVP: 0,618 balanced (acc
+0,500, F1* 0,489); `C1` BVP-only: **0,500** (abs 9,3 %, F1* 0,269); `C2`:
+0,514; `C4`: 100 % de abstención. La referencia EDA+BVP es 0,944 y BVP-only
+0,757. Añadir BVP no mejora la EDA-only (0,618 frente a 0,625) y el LLM no
+extrae el pulso; con BVP presente y EDA ausente responde a nivel de azar en vez
+de abstenerse. El BVP no rescata la primaria y el brazo externo queda cerrado
+con `qwen2.5:7b`. Sin cambios de código ni de `config.json`.
+
+**Integración en el paper (2026-12-12).** Se añade `§2.1.3 UBFC-Phys:
+validación externa del mismo endpoint` en la metodología, `§3.1.1 Validación
+externa en UBFC-Phys` con la Tabla 3.7 y un párrafo en la conclusión de H1. El
+paper queda en **33 páginas, 0 *Overfull*/0 *Underfull*, 0 referencias sin
+resolver**. La lectura es explícita: el brazo **no permite estimar el exceso de
+H1** porque en limpio el LLM ya está por debajo de la referencia; se reporta
+como límite de validez externa y validación de dirección, no como confirmación.
+H5 sigue fuera de alcance.
 
 Cualquier cambio después de la primera llamada se anota aquí como desviación,
 con fecha y motivo.

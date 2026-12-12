@@ -148,6 +148,12 @@ Lectura:
   según cómo se declare el fallo. E13 queda como **exploratorio de constructo**
   (se ejecutó después de conocer los resultados de cero).
 
+  El paper recoge esta lectura en H1 §3.1 (párrafo «El cero no es una ausencia»)
+  y en el apéndice A. La formulación «el modelo se creyó una entrada falsa»
+  queda descartada: el cero es un valor plano real que el modelo puede describir
+  correctamente; lo que falla es la articulación entre esa lectura local y la
+  decisión.
+
 - **Afirmaciones**: la tasa de veracidad del cero no se sostiene con la
   ausencia. Con el cero sube (7b num 0,768 → 0,794/0,811; 14b num 0,876 →
   0,915/0,912); con `not available` cae por debajo del limpio (0,754/0,744 y

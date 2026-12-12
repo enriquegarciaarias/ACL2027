@@ -162,7 +162,7 @@ por ruido ni por clase: es abstención **dependiente de la etiqueta**.
    limpio el LLM **iguala a la referencia supervisada** (0,908 / 0,915 frente a
    0,894); con EDA destruida el exceso de coste es **+0,353 (C4) y +0,220 (C5)**
    para el 7b y **+0,202 / +0,213** para el 14b medido con `acc*`. La tasa de
-   afirmaciones verdaderas **no se hunde**: con el cero sube (0,768 → 0,811 y 0,876 → 0,912, con
+   veracidad **no se hunde**: con el cero sube (0,768 → 0,811 y 0,876 → 0,912, con
    0,915 en C4) y con la ausencia declarada cae (0,754/0,744 y 0,822/0,825),
    así que la subida era del constructo; la decisión se hunde. La confianza solo informa en el 14b (AUROC 0,87 → 0,73); el 7b emite
    dos valores y su sobreconfianza llega a +0,300. La certeza lingüística modula
@@ -260,7 +260,9 @@ media por sujeto):
   único de la estandarización: cambia de forma y de clase. E13 queda como
   **exploratorio de constructo**. Detalle en
   [`degradacion_llm.md`](degradacion_llm.md) §3.1.1; informes
-  `degradation_construct_*.json`.
+  `degradation_construct_*.json`. El paper lo recoge en H1 §3.1 y en el
+  apéndice A con la formulación corregida: el cero es un valor plano real, no
+  una ausencia, y el contraste reasigna el exceso en vez de anularlo.
 
 ### 5.2 H4 — abstención frente a error
 
@@ -315,19 +317,20 @@ media por sujeto):
   se cuentan como no respaldadas y el motivo queda en el detalle del veredicto.
   En los brazos de WESAD el cambio afecta solo al textual del 7b (C4 pasa de 36
   a 38) y no mueve ninguna tasa de veracidad.
-- Los claims son **localmente verdaderos** (EDA a cero ⇒ «conductancia muy
-  disminuida» es verdad) y la inferencia global es falsa. Es el hallazgo central
-  de la tesis, replicado ahora en el diseño primario.
+- Los claims están **localmente verdaderos según la regla** (EDA a cero ⇒
+  «conductancia muy disminuida» es compatible) y la inferencia global es falsa.
+  Es el hallazgo central de la tesis, replicado ahora en el diseño primario.
 
 **Eje de coherencia (resultados en §5.9).** La tabla anterior mide **veracidad** del
-claim, no **coherencia**: una afirmación verdadera que contradice la propia
-decisión cuenta como verdadera. El preregistro
+claim, no **coherencia**: una afirmación verdadera según la regla que contradice la
+propia decisión cuenta como verdadera. La tasa de coherencia usa todas las
+afirmaciones con firma y no la etiqueta de verdad. El preregistro
 [`h5_relevancia.md`](h5_relevancia.md) fijó la firma por clase y la regla de la
 tasa de coherencia antes de medir; el analizador la calcula
 (`--coherence-set primary|compact|sensitivity`) y publica, por condición, la
 tasa de coherencia con IC por sujeto, el desglose por lado de la decisión y la
 forma operativa del hallazgo: `against_supported_share` = proporción de claims
-**verdaderos** que contradicen la decisión. La tabla del diseño primario está en
+**verdaderos según la regla** que contradicen la decisión. La tabla del diseño primario está en
 §5.9; el pre-chequeo P0 (11/12; falla solo `resp_rate_bpm` porque `meditation`
 entra en el grupo de comparación) pasa sin tocar la firma. El detalle del
 pre-chequeo sobre el corpus histórico está en
@@ -500,9 +503,10 @@ añade un tercer eje: **quién gana depende de la métrica** (accuracy bruta →
 14b; balanced → 7b; calibración → 7b; tasa de veracidad y ranking de
 confianza → 14b).
 
-> **H5 (2026-12-10).** La formulación vigente en `paper/ACL2027` es la coherencia
-> entre las afirmaciones verdaderas y la decisión. La fila anterior recoge el
-> componente de verdad local; la tasa de coherencia varía de 0,631→0,633 (7b
+> **H5 (2026-12-12).** La formulación vigente en `paper/ACL2027` es la coherencia
+> entre las afirmaciones **con firma** y la decisión, **independiente de la
+> veracidad**; la tasa de veracidad es un control separado y rule-based. La fila
+> anterior recoge ese control; la tasa de coherencia varía de 0,631→0,633 (7b
 > num.), 0,691→0,385 (7b texto), 0,631→0,751 (14b num.) y 0,688→0,826 (14b
 > texto), y esa heterogeneidad es el resultado de H5.
 
@@ -550,7 +554,7 @@ sujetos; cuatro brazos del diseño primario y el control de familia):
   0,428** (7b num, 7b txt, 14b num, 14b txt, llama); se cumple en 7b y llama,
   no en 14b. El fallo del 14b no es un exceso de evidencia contraria: es que
   apenas decide `stress` (3 y 5 de 424 ventanas) y, cuando lo hace, sus
-  afirmaciones verdaderas de `stress` no alcanzan el 0,40. Los valores agregados de la tabla
+  afirmaciones verdaderas según la regla en `stress` no alcanzan el 0,40. Los valores agregados de la tabla
   (0,266 / 0,202) no son la magnitud de P2.
 - **Cuatro trayectorias distintas.** El 7b numérico mantiene la tasa de coherencia
   (0,631 → 0,633); el 7b textual la pierde (0,691 → 0,385) y su
@@ -561,7 +565,7 @@ sujetos; cuatro brazos del diseño primario y el control de familia):
 - **No es monótona.** El mínimo está en `C2` en los brazos numéricos (0,563,
   0,505 y 0,677) y el máximo depende del brazo (`C1` en 7b y llama, `C5` en
   14b).
-- **La tasa de veracidad (verdad local) no se hunde**: con el cero
+- **La tasa de veracidad (veracidad local) no se hunde**: con el cero
   sube en cuatro de los cinco brazos y el 7b textual es la excepción (0,778 → 0,752); con la ausencia
   declarada (E13) cae a 0,754/0,744 (7b num), 0,822/0,825 (14b num), 0,744/0,655
   (7b txt) y 0,768/0,766 (14b txt), así que la subida era del cero. El 14b
@@ -796,8 +800,8 @@ propiedad del paso de las afirmaciones a la clase. Informes
 | llama num. | +0,060 [−0,027; +0,142] | −0,004 [−0,110; +0,113] |
 
 1. **La disociación está también en las correctas**, no solo en las erróneas:
-   entre el 23,6 % y el 31,4 % de las afirmaciones verdaderas contradicen una decisión
-   **correcta**.
+   entre el 23,6 % y el 31,4 % de las afirmaciones verdaderas según la regla
+   contradicen una decisión **correcta**.
 2. **Pero se concentra en `non-stress`.** En las correctas de `stress`, las
    afirmaciones verdaderas contrarias a la decisión son 0,039–0,113 y la tasa de coherencia 0,871–0,956; en
    `non-stress`, 0,341–0,400 y 0,469–0,570. La asimetría de la firma espejo
@@ -810,6 +814,49 @@ propiedad del paso de las afirmaciones a la clase. Informes
    de `C0` como máximo **0,038** (0,023–0,038 en los cuatro brazos del diseño
    primario y 0,024 en llama). El bootstrap ya remuestreaba sujetos; este
    control añade que ningún registro domina la tasa.
+
+#### 5.9.5 Blindaje de H5 (exploratorio, 2026-12-12)
+
+**Estado: exploratorio**, sobre los mismos corpus y sin llamadas nuevas.
+Script `scripts/analyze_h5_robustness.py`; salida
+`results/output/WESAD/PHASE2/h5_robustness.json`; detalle en
+[`h5_robustez.md`](h5_robustez.md). Resume cinco controles que la revisión de
+H5 dejó pendientes.
+
+**Interacción formal `textual − numérico` de C5−C0** (sujeto a sujeto;
+bootstrap 10.000, Wilcoxon y permutación de signos 20.000; LOSO). En la tabla,
+`contrarias` es `against_supported_share` (afirmaciones verdaderas según la regla)
+y `coherencia` es `coherence_rate` (todas las afirmaciones con firma):
+
+| Modelo | Métrica | n | Interacción | IC 95 % | p | LOSO |
+|---|---|---:|---:|---|---:|---|
+| 7b | contrarias | 12 | **+0,396** | [+0,312; +0,486] | <0,001 | [+0,369; +0,418] |
+| 7b | coherencia | 12 | **−0,294** | [−0,353; −0,239] | <0,001 | [−0,306; −0,279] |
+| 14b | contrarias | 10 | **−0,052** | [−0,086; −0,025] | 0,002 | [−0,056; −0,038] |
+| 14b | coherencia | 11 | +0,016 | [−0,023; +0,061] | 0,83 | [+0,001; +0,025] |
+
+- **Constructo.** En el 7b textual C5, las contrarias son 0,815 en `baseline` y
+  0,806 en `amusement`; la coherencia cae en las dos (0,334/0,282). El contraste
+  `stress` vs `baseline` da +0,360 [+0,275; +0,452] (contrarias) y −0,252
+  [−0,326; −0,185] (coherencia). No es un efecto de `amusement`.
+- **Nulo de firma.** La dirección del cambio C0→C5 sobrevive en 84–92 % de 2.000
+  permutaciones de la tabla de signos (7b textual) y 87–94 % (14b textual). El
+  valor observado no es extremo frente al nulo (p ≈ 0,19–0,64): la tabla exacta
+  no explica por sí sola el efecto; lo que cambia es la relación entre las
+  direcciones afirmadas y la decisión.
+- **Suficiencia.** Las cotas de Manski dejan C4 del 7b en [+0,220; +0,369]
+  (robusta) y C5 del 7b en [−0,071; +0,083] (incluye cero): la brecha +0,097 de
+  C5 no es concluyente con 65 abstenciones del control. En el 14b, C4 tiene
+  signo negativo robusto pero minúsculo (−0,024; cotas [−0,780; −0,006]) y C5
+  no es estimable.
+- **Repeticiones.** C5 del 7b textual se mantiene en 0,675–0,687 de contrarias y
+  0,431–0,438 de coherencia en tres repeticiones; el 91 % de las ventanas tiene
+  una contraria en las tres. El numérico se queda en 0,346–0,355.
+- **Pendiente.** La auditoría humana de claims (bloque B) **se cancela por falta
+  de tiempo**; la suficiencia forzada sin abstención (bloque C) y la validación
+  externa de H5 (bloque D) siguen abiertas. La veracidad de las afirmaciones se
+  presenta como una regla determinista, no como verdad humana; la tasa de
+  coherencia principal no depende de esa etiqueta.
 
 ### 5.10 Deriva de la decisión — dónde se mueve el modelo y por qué
 

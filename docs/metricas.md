@@ -81,14 +81,16 @@ cobertura difiere entre modelos.
 | H2b · certeza | índice de certeza | cambios dentro de la condición, cobertura |
 | H3 · representación | `Δbal*` y `ΔF1*` | `acc*`, cobertura, F1 por clase |
 | H4 · abstención | cobertura y brecha error–abstención | abstención por clase, `acc*`, `bal*` |
-| H5 · coherencia | tasa de coherencia (principal), tasa de veracidad (componente) y suficiencia (contraprueba) | **no** F1: es otro eje |
+| H5 · coherencia | tasa de coherencia (principal; todas las afirmaciones con firma), tasa de veracidad y tasa de afirmaciones en contra (controles rule-based) y suficiencia (contraprueba) | **no** F1: es otro eje |
 | H6 · calidad | AUROC/`ΔSQI` | cobertura, confianza sola como base |
 | DREAMT 4 clases | `F1*` | `bal*`, `acc*`, cobertura, F1 por clase |
 
-> **Nomenclatura.** Los informes y el código usan `supported_rate` y
+> **Nomenclatura (2026-12-12).** Los informes y el código usan `supported_rate` y
 > `coherence_rate`; en el paper se presentan como **tasa de veracidad** y
-> **tasa de coherencia**. El estado `supported` se presenta como **verdadera**.
-> La definición no cambia.
+> **tasa de coherencia**. El estado `supported` se presenta como **verdadera
+> según la regla**: es la categoría operativa del validador y no implica
+> anotación humana. La tasa de coherencia usa todas las afirmaciones con firma y
+> no la etiqueta de verdad; la definición no cambia.
 
 **H1 conserva `Δbal*` como primaria preregistrada.** `ΔF1*` se añadió después
 de fijar el criterio y se publica como **robustez**, no como primaria ni como

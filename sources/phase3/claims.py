@@ -796,7 +796,13 @@ def _coherence_aggregate(
     *,
     min_claims: int = MIN_CLAIMS_FOR_RATE,
 ) -> dict[str, Any]:
-    """Agregado de un conjunto de pares (claim × decisión)."""
+    """Agregado de un conjunto de pares (claim × decisión).
+
+    ``coherence_rate`` se calcula sobre todos los pares que toman partido
+    (``coherent`` o ``contrary``), **sin** filtrar por la etiqueta de verdad:
+    es la métrica primaria de H5. ``against_supported_share`` se restringe a
+    ``truth == "supported"`` y es un control rule-based separado.
+    """
     categories = {"coherent": 0, "contrary": 0, "neutral": 0}
     joint = {
         truth: {"coherent": 0, "contrary": 0, "neutral": 0}

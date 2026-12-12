@@ -37,7 +37,7 @@ La literatura previa ha abordado la degradación de telemetría, la calibración
 ¿Cómo se relacionan la confianza declarada, la certeza expresada lingüísticamente y la decisión de abstenerse con la corrección de las respuestas y con la información disponible de entrada?
 
 **RQ3. Coherencia entre afirmaciones y decisión**
-¿Cómo se relacionan las afirmaciones verdaderas que emite el LLM con la decisión
+¿Cómo se relacionan las afirmaciones con firma que emite el LLM con la decisión
 que toma, y cómo depende esa relación del tipo y la severidad de la degradación,
 del modelo y de la representación?
 
@@ -58,7 +58,7 @@ del modelo y de la representación?
 
 **Las hipótesis no dependen de la etiqueta ni del fenómeno.** Todas se formulan
 sobre *corrección, confianza, certeza lingüística, abstención y coherencia entre
-afirmaciones verdaderas y decisión bajo degradación controlada de la entrada*.
+afirmaciones con firma y decisión bajo degradación controlada de la entrada*.
 «Estrés vs baseline» es una
 propiedad de las etiquetas de WESAD, no del constructo: la tarea es un parámetro
 del experimento y puede cambiarse sin tocar H1–H6. Lo único que debe
@@ -97,9 +97,9 @@ H1 se desarrollan en `paper/ACL2027/main.tex` y
 **Desarrollo vigente:** el enunciado, la operacionalización y los resultados de
 H5 se desarrollan en `paper/ACL2027/main.tex` y
 `paper/ACL2027/secciones/15_h5.tex`. La hipótesis vigente relaciona la
-coherencia entre las afirmaciones verdaderas y la decisión; la verdad local es su
-componente y la suficiencia, su contraprueba. Este registro no duplica esa
-formulación.
+coherencia entre las afirmaciones con firma y la decisión, con independencia de
+la veracidad; la veracidad local es un control separado y la suficiencia, su
+contraprueba. Este registro no duplica esa formulación.
 
 ### H6. Valor adicional de un indicador externo de calidad (Análisis secundario)
 *   **Enunciado:** Un indicador externo de calidad de señal aportará información adicional a la confianza declarada para identificar respuestas incorrectas o afirmaciones no respaldadas, con una utilidad que varía según el tipo y la severidad de la degradación.

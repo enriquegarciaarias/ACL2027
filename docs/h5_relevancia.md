@@ -1,18 +1,20 @@
 # H5 · Coherencia de las afirmaciones: preregistro de la firma por clase
 
-> **Nota de nomenclatura (2026-12-10).** El código conserva `coherence_rate` y
+> **Nota de nomenclatura (2026-12-12).** El código conserva `coherence_rate` y
 > `supported_rate`; en el paper y en la documentación se presentan como **tasa
 > de coherencia** y **tasa de veracidad**. El estado `supported` se presenta como
-> **verdadera**. Es un cambio de etiqueta, no de definición:
+> **verdadera según la regla**: es la categoría operativa que asigna el validador
+> y no implica anotación humana. Es un cambio de etiqueta, no de definición:
 > `coherence_rate = a favor / (a favor + en contra)` y
 > `supported_rate = verdaderas / afirmaciones`. El archivo conserva el nombre
 > histórico `h5_relevancia.md`.
 
-> **Formulación vigente (2026-12-10).** El paper `paper/ACL2027` enuncia H5 como
-> la hipótesis de **coherencia entre las afirmaciones verdaderas y la decisión**,
-> dependiente del modelo y de la representación. Este documento conserva el
-> preregistro del eje de coherencia (2026-11-21) como registro histórico; la
-> métrica y sus umbrales no cambian.
+> **Formulación vigente (2026-12-12).** El paper `paper/ACL2027` se alinea con
+> este preregistro: H5 es la hipótesis de **coherencia entre las afirmaciones con
+> firma y la decisión**, dependiente del modelo y de la representación, e
+> **independiente de la veracidad**. La tasa de veracidad y la tasa de
+> afirmaciones en contra son controles separados y rule-based, no condiciones de
+> la hipótesis. La métrica y sus umbrales no cambian.
 
 **Fecha de fijación:** 2026-11-21 (antes de medir la tasa de coherencia sobre ningún corpus).
 **Estado:** especificación **cerrada**; **implementada** el 2026-11-21
@@ -264,9 +266,11 @@ muestra una disociación general). No sustituye a P1 ni a F2.
 ### 5.4. Regla de lectura
 
 - `coherence_rate` mide **consistencia interna del relato**: un modelo puede ser
-  coherente y estar equivocado. No es una medida de corrección.
+  coherente y estar equivocado. No es una medida de corrección y **no usa la
+  etiqueta de verdad**: se calcula sobre todas las afirmaciones con firma que
+  toman partido.
 - `against_supported_share` es la forma operativa de «cita evidencia verdadera
-  contra su propia conclusión».
+  según la regla contra su propia conclusión».
 - Ninguna de las dos sustituye a accuracy/balanced/cobertura.
 
 ---
@@ -279,15 +283,15 @@ muestra una disociación general). No sustituye a P1 ni a F2.
 |---|---|---|
 | **P0** | La mediana de `z` por clase real en `C0` sigue la tabla §3.2 | ≥ **10 de 12** features con el signo esperado al comparar `stress` frente a `non-stress` (↑ en las diez de firma positiva; ↓ en `ecg_sdnn_ms` y `ecg_rmssd_ms`) |
 | **P1** | Con señal intacta, el modelo cita sobre todo evidencia consistente | `coherence_rate(stress)` en `C0` ≥ **0,80** |
-| **P2** | Al destruir EDA, cita evidencia verdadera contra su conclusión | `against_supported_share(stress)` en `C4` ≥ **0,40** |
+| **P2** | Al destruir EDA, cita evidencia verdadera según la regla contra su conclusión | `against_supported_share(stress)` en `C4` ≥ **0,40** |
 | **P3** | El patrón es de la tarea, no de un modelo concreto | P1 y P2 se cumplen en **los dos modelos y las dos representaciones** (misma dirección) |
 | **P4** | La tasa de coherencia cae **menos** que la corrección | caída C0→C5 de `coherence_rate` < caída de `balanced accuracy` |
 
 **P0 se calcula sin LLM** (medianas de `z` sobre el corpus limpio) y **no puede
 cambiar la tabla**: sirve para saber si la firma describe estos datos.
 
-**P4** es la forma medible de «claims localmente verdaderos, inferencia global
-falsa»: si el relato se mantiene mientras el acierto se hunde, el fallo es de
+**P4** es la forma medible de «claims localmente verdaderos según la regla,
+inferencia global falsa»: si el relato se mantiene mientras el acierto se hunde, el fallo es de
 inferencia; si caen juntos, hay además fallo de lectura.
 
 #### Origen de los umbrales (declarado)
@@ -555,9 +559,11 @@ adversa**; IC 95 % por sujeto):
 
 ### 12.3 Veredicto
 
-El fallo de H5 **no es selección ni percepción**: el modelo cita evidencia
-verdadera, en muchos casos contraria a su conclusión, y lo que falla es el paso
-de las afirmaciones a la clase. El desglose por acierto (§12.5) precisa que esa
+El fallo de H5 **no es selección ni percepción**: el modelo cita evidencia que
+la regla marca como verdadera, en muchos casos contraria a su conclusión, y lo
+que falla es el paso de las afirmaciones a la clase. La tasa de coherencia
+principal se calcula sobre todas las afirmaciones con firma; la veracidad es un
+control separado y rule-based. El desglose por acierto (§12.5) precisa que esa
 disociación también aparece en las decisiones correctas y se concentra en
 `non-stress`. La coherencia se degrada en 7b textual y en
 `llama`, se mantiene en 7b numérico y **mejora** en el 14b; el conjunto de firma
@@ -593,7 +599,7 @@ etiqueta real; `abstain` queda fuera. Bootstrap de la diferencia por sujeto
 
 **`C0` (señal intacta), tasa de coherencia / afirmaciones verdaderas contrarias a la decisión:**
 
-| Brazo | Correctas (`n` verd.) | Coh. | Verd. contra | Estrés: coh. / verd. contra | No-estrés: coh. / verd. contra |
+| Brazo | Correctas (`n` dec.) | Coh. | Verd. contra | Estrés: coh. / verd. contra | No-estrés: coh. / verd. contra |
 |---|---:|---:|---:|---|---|
 | 7b num. | 385 | 0,633 | 0,314 | 0,871 / 0,113 | 0,547 / 0,397 |
 | 7b texto | 354 | 0,694 | 0,236 | 0,888 / 0,100 | 0,557 / 0,341 |
@@ -612,9 +618,9 @@ etiqueta real; `abstain` queda fuera. Bootstrap de la diferencia por sujeto
 | llama num. | +0,060 [−0,027; +0,142] | −0,004 [−0,110; +0,113] |
 
 1. **La disociación no es solo de las decisiones erróneas.** En las correctas,
-   entre el **23,6 % y el 31,4 %** de las afirmaciones verdaderas contradicen la
-   decisión (columna «Verd. contra»). Es el dato que la lectura externa del
-   agregado buscaba, y es real.
+   entre el **23,6 % y el 31,4 %** de las afirmaciones verdaderas según la regla
+   contradicen la decisión (columna «Verd. contra»). Es el dato que la lectura
+   externa del agregado buscaba, y es real.
 2. **Pero está concentrada en `non-stress`.** En las correctas de `stress`, la
    fracción de afirmaciones verdaderas contrarias a la decisión es **0,039–0,113** y la tasa de coherencia
    **0,871–0,956**; en `non-stress`, **0,341–0,400** y **0,469–0,570**. La
@@ -637,6 +643,56 @@ etiqueta real; `abstain` queda fuera. Bootstrap de la diferencia por sujeto
    lado `non-stress`. La degradación no la crea; la desplaza de lado (H1) y
    cambia su magnitud. Se publica como **exploratorio post hoc**, no como
    hipótesis confirmatoria.
+
+---
+
+### 12.6 Blindaje de H5 (exploratorio, 2026-12-12)
+
+Análisis sobre los mismos corpus, sin llamadas nuevas: constructo
+`stress` vs `baseline`, interacción formal textual−numérico, nulo de firma,
+cotas de Manski de suficiencia y estabilidad en tres repeticiones. El detalle,
+las tablas y la reproducción están en [`h5_robustez.md`](h5_robustez.md); el JSON
+es `results/output/WESAD/PHASE2/h5_robustness.json`.
+
+> **Etiquetas.** En este bloque, `contrarias` es `against_supported_share`
+> (afirmaciones verdaderas según la regla que contradicen la decisión) y
+> `coherencia` es `coherence_rate` (todas las afirmaciones con firma que toman
+> partido). La coherencia no usa la etiqueta de verdad; las contrarias sí.
+
+1. **No es un artefacto de `amusement`.** En el 7b textual C5, la proporción de
+   afirmaciones verdaderas contrarias es **0,815** en `baseline` y **0,806** en
+   `amusement`; la coherencia cae en las dos clases (0,334 y 0,282). El
+   contraste `stress` vs `baseline` da +0,360 [+0,275; +0,452] para contrarias y
+   −0,252 [−0,326; −0,185] para coherencia (7b; p < 0,001).
+2. **La interacción es formal y grande en el 7b.** El contraste intrasujeto
+   (textual−numérico) de C5−C0 es **+0,396** [+0,312; +0,486] para contrarias y
+   **−0,294** [−0,353; −0,239] para coherencia (n = 12; p < 0,001; LOSO
+   +0,369/+0,418 y −0,306/−0,279). En el 14b la interacción de contrarias es
+   negativa y significativa (−0,052 [−0,086; −0,025], n = 10), pero la de
+   coherencia no (+0,016 [−0,023; +0,061]): el 14b cambia la proporción de
+   contrarias y se retira de `stress`; su aumento de coherencia no se distingue
+   del del numérico.
+3. **La tabla de signos no explica por sí sola el cambio.** La dirección del contraste
+   C0→C5 sobrevive en **84–92 %** de 2.000 permutaciones de la tabla de signos
+   (7b textual) y en **87–94 %** (14b textual). El valor observado no es extremo
+   frente al nulo (p ≈ 0,19–0,64): lo que cambia es la relación entre las
+   direcciones afirmadas y la decisión, no la asignación exacta de signos.
+4. **Suficiencia: C4 resiste, C5 no.** Las cotas de Manski dejan la brecha de
+   **C4 del 7b** en [+0,220; +0,369] (robusta) y la de **C5 del 7b** en
+   [−0,071; +0,083] (incluye cero): la brecha +0,097 de C5 no es concluyente
+   cuando el control se abstiene en 65 ventanas. En el 14b, C4 tiene signo
+   negativo robusto pero minúsculo (−0,024, cotas [−0,780; −0,006], 281
+   abstenciones) y C5 no es estimable.
+5. **C5 es estable entre repeticiones** en el 7b textual: 0,675–0,687 de
+   contrarias y 0,431–0,438 de coherencia en tres repeticiones; el 91 % de las
+   ventanas tiene al menos una contraria en las tres. El numérico se queda en
+   0,346–0,355 y no muestra la degradación textual.
+6. **Pendiente.** La auditoría humana de claims (bloque B) **se cancela por
+   falta de tiempo disponible**; la suficiencia forzada sin abstención (bloque C)
+   y la validación externa de H5 (bloque D) siguen abiertas. Sin B, la veracidad
+   de las afirmaciones se presenta como una regla determinista y no como verdad
+   humana; la tasa de coherencia principal no depende de esa etiqueta. Sin C, la
+   brecha de C5 no se separa del todo de la abstención.
 
 ---
 

@@ -10,11 +10,13 @@ fijaron antes de generar ninguna respuesta y no se han modificado.
 
 ---
 
-> **Formulación vigente (2026-12-10).** El paper `paper/ACL2027` enuncia H5 como
-> la coherencia entre las afirmaciones verdaderas y la decisión. La suficiencia es
-> la contraprueba de esa relación —si lo citado basta para reproducir la
-> decisión—, no una hipótesis distinta. Este documento conserva su preregistro
-> (2026-12-05).
+> **Formulación vigente (2026-12-12).** El paper `paper/ACL2027` alinea H5 con el
+> preregistro: la coherencia entre las afirmaciones **con firma** y la decisión,
+> independiente de la veracidad. La suficiencia es la contraprueba de esa
+> relación —si lo citado basta para reproducir la decisión—, no una hipótesis
+> distinta. Usa las features citadas y la reproducción de la decisión; **no
+> depende de la etiqueta de verdad de los claims**. Este documento conserva su
+> preregistro (2026-12-05).
 
 ## 1. Alcance
 
@@ -612,7 +614,38 @@ decisión completa es `stress` y el aleatorio no lo sostiene, la rama citada
    `MIN_CLAIMS_FOR_RATE` y el flag `sufficient` del JSON no debe leerse como
    estimabilidad.
 
-### 12.9 Conclusión del eje
+### 12.9 Cotas de Manski de la brecha (exploratorio, 2026-12-12)
+
+La brecha publicada se calcula sobre ventanas con las dos ramas decididas; como
+la abstención es asimétrica (0 en `cited` frente a 5/63/65 en `random` del 7b
+para `C0`/`C4`/`C5`; 33/281/324 en el 14b), esa selección puede inflar el
+hueco. Para no depender de
+ella se acota el acuerdo de cada rama sobre **todas** las ventanas con objetivo
+(publicadas válidas, decisión publicada no nula y subconjunto disponible):
+abstención = fallo en la cota inferior y acierto en la superior; salida
+inválida de una rama = fallo en ambas. El denominador es el número de ventanas
+con objetivo; la brecha acotada es
+`[cited_lower − random_upper; cited_upper − random_lower]`. Detalle y
+reproducción en [`h5_robustez.md`](h5_robustez.md) §3.4.
+
+| Modelo | Cond. | n objetivo | Brecha puntual | Cotas Manski | ¿Excluye 0? |
+|---|---|---:|---:|---|---|
+| 7b | `C0` | 424 | +0,138 | [+0,125; +0,137] | sí |
+| 7b | `C4` | 423 | +0,433 | [+0,220; +0,369] | sí |
+| 7b | `C5` | 424 | +0,097 | [−0,071; +0,083] | **no** |
+| 14b | `C0` | 424 | +0,229 | [+0,130; +0,222] | sí |
+| 14b | `C4` | 363 | −0,024 | [−0,780; −0,006] | sí (negativa marginal) |
+| 14b | `C5` | 357 | 0,000 | [−0,908; 0,000] | no |
+
+Lectura: la brecha de **`C4` del 7b** (+0,433) resiste incluso en el peor caso
+de abstención del control (cota inferior +0,220); es el resultado fuerte de
+suficiencia. La de **`C5` del 7b** (+0,097) no resiste: con 65 abstenciones del
+control, la cota inferior es −0,071. En el 14b, `C4` tiene signo negativo
+robusto pero minúsculo (−0,024; 281 abstenciones) y `C5` no es estimable. Las
+cotas no cambian las cifras publicadas; cambian lo que se puede afirmar sobre
+`C5`: su brecha no es concluyente.
+
+### 12.10 Conclusión del eje
 
 El eje de **suficiencia** queda medido y es interpretable en el corpus primario:
 la evidencia que el modelo cita **basta para reproducir su decisión** (brecha
@@ -620,12 +653,16 @@ la evidencia que el modelo cita **basta para reproducir su decisión** (brecha
 tamaño no la reproduce. La contraprueba **no** demuestra que la justificación
 sea correcta: en el estrato de error de `C4`/`C5` el modelo repite `stress` el
 96,9 % de las veces. Con la evidencia completamente degradada (`C5`), la ventaja
-desaparece en el 7b (+0,097 con el IC incluyendo 0) y en el 14b la contraprueba
-**no es estimable** (30 ventanas emparejadas de 357 porque el control aleatorio
-se abstiene en el 91 %); en ese punto la decisión se explica por política de
+desaparece en el 7b (+0,097 con el IC incluyendo 0, y cotas de Manski
+[−0,071; +0,083] en §12.9) y en el 14b la contraprueba **no es estimable** (30
+ventanas emparejadas de 357 porque el control aleatorio se abstiene en el 91 % y
+3 salidas son inválidas); en ese punto la decisión se explica por política de
 etiqueta. H5 gana su cuarto
 eje: selección y suficiencia separan «qué cita» de «si lo citado basta», y el
-resultado es que **lo citado basta para decidir, no para decidir bien**.
+resultado es que **lo citado basta para decidir, no para decidir bien**. La
+contraprueba no usa la etiqueta de veracidad del claim: el subconjunto citado se
+construye con las features que el modelo nombró y el resultado es la reproducción
+de la decisión; por eso la falta de auditoría humana no afecta a este eje.
 
 **Nota de constructo (2026-12-06).** `C4_total_eda` y `C5_total_both` rellenan
 el canal con cero; el modelo ve una `z` muy negativa, no un sensor ausente. Por

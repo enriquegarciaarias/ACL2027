@@ -8,17 +8,18 @@
 
 ---
 
-> **Formulación vigente (2026-12-10).** En el paper `paper/ACL2027`, H5 es la
-> hipótesis de **coherencia entre las afirmaciones verdaderas y la decisión**; la
-> verificación de verdad local que se describe aquí es su componente. Este
-> documento conserva el registro del validador y no duplica el enunciado.
+> **Formulación vigente (2026-12-12).** En el paper `paper/ACL2027`, H5 es la
+> hipótesis de **coherencia entre las afirmaciones con firma y la decisión**,
+> **independiente de la veracidad**; la verificación de verdad local que se
+> describe aquí es un control separado y rule-based. Este documento conserva el
+> registro del validador y no duplica el enunciado.
 
 ## 1. Qué se mide
 
-H5 pregunta si la coherencia entre las afirmaciones verdaderas y la decisión
-depende del modelo y de la representación. La verdad local —si cada afirmación
-se sostiene con la evidencia que el modelo recibió— es su componente y se mide
-con el verificador que se describe aquí. H2b pregunta si la
+H5 pregunta si la coherencia entre las afirmaciones con firma y la decisión
+depende del modelo y de la representación. La veracidad local —si cada
+afirmación es verdadera según la regla— es un control separado y se mide con el
+verificador que se describe aquí. H2b pregunta si la
 certeza del lenguaje (hedges/boosters) sigue a la evidencia o se desacopla.
 
 Ambas medidas son **deterministas y auditables**, y no necesitan etiquetas:

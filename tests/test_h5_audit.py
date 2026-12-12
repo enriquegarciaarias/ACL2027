@@ -11,11 +11,14 @@ import math
 
 from scripts.analyze_h5_audit import (
     _z_bin,
+    bootstrap_delta_auroc,
     build_rows,
     score_block,
     stratified_sufficiency,
     summarize_repetitions,
+    veracity_incremental_block,
     veracity_stats,
+    window_veracity,
 )
 
 PROMPT = """You are a physiological signal analysis assistant.
@@ -241,3 +244,55 @@ def test_repetition_majority_and_modal_share():
     assert row["majority_correct"] is True
     assert math.isclose(row["modal_share"], 2 / 3)
     assert row["n_distinct_decisions"] == 2
+
+
+def _veracity_rows(n: int = 120) -> list[dict]:
+    """Ventanas sintéticas: la coherencia (no la veracidad) predice el acierto."""
+    rows = []
+    for i in range(n):
+        correct = i % 5 != 0
+        rows.append(
+            {
+                "subject": "S1" if i < n // 2 else "S2",
+                "condition": "C4_total_eda",
+                "correct": correct,
+                "coherence_score": 0.9 if correct else 0.1,
+                "confidence": 0.5,
+                "n_claims": 10,
+                "n_supported": 5 + (i % 3),
+            }
+        )
+    return rows
+
+
+def test_window_veracity_handles_empty_claims():
+    assert window_veracity({"n_claims": 4, "n_supported": 3}) == 0.75
+    assert window_veracity({"n_claims": 0, "n_supported": 0}) is None
+    assert window_veracity({}) is None
+
+
+def test_veracity_incremental_needs_enough_rows():
+    assert veracity_incremental_block([])["available"] is False
+    small = _veracity_rows(8)
+    assert veracity_incremental_block(small)["available"] is False
+
+
+def test_veracity_incremental_detects_signal_beyond_veracity():
+    block = veracity_incremental_block(_veracity_rows(), n_boot=30)
+    assert block["available"] is True
+    assert block["n"] == 120
+    assert block["delta_auroc"] > 0.1
+    assert (
+        block["auroc_veracity_plus_coherence"] > block["auroc_veracity"]
+    )
+    boot = block["bootstrap_delta"]
+    assert boot["available"] is True
+    assert boot["n_boot"] > 0
+    low, high = boot["ci95"]
+    assert low <= high
+
+
+def test_bootstrap_delta_needs_two_subjects():
+    payload = [(0.5, 0.5, 1, "S1")] * 40
+    block = bootstrap_delta_auroc(payload, n_boot=10)
+    assert block["available"] is False

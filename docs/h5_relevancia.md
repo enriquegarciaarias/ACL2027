@@ -284,15 +284,30 @@ muestra una disociación general). No sustituye a P1 ni a F2.
 | **P0** | La mediana de `z` por clase real en `C0` sigue la tabla §3.2 | ≥ **10 de 12** features con el signo esperado al comparar `stress` frente a `non-stress` (↑ en las diez de firma positiva; ↓ en `ecg_sdnn_ms` y `ecg_rmssd_ms`) |
 | **P1** | Con señal intacta, el modelo cita sobre todo evidencia consistente | `coherence_rate(stress)` en `C0` ≥ **0,80** |
 | **P2** | Al destruir EDA, cita evidencia verdadera según la regla contra su conclusión | `against_supported_share(stress)` en `C4` ≥ **0,40** |
-| **P3** | El patrón es de la tarea, no de un modelo concreto | P1 y P2 se cumplen en **los dos modelos y las dos representaciones** (misma dirección) |
+| **P3** | El patrón mecanístico se replica; no es la cláusula de dependencia de H5 | P1 y P2 se cumplen en **los dos modelos y las dos representaciones** (misma dirección) |
 | **P4** | La tasa de coherencia cae **menos** que la corrección | caída C0→C5 de `coherence_rate` < caída de `balanced accuracy` |
 
 **P0 se calcula sin LLM** (medianas de `z` sobre el corpus limpio) y **no puede
 cambiar la tabla**: sirve para saber si la firma describe estos datos.
 
+**P0 y P1 no son predicciones sobre el efecto de la degradación.** P0 valida la
+firma (no es un gate de H5); P1 es un gate de interpretabilidad y, si falla, H5
+no se refuta (F2).
+El criterio de H5 es la alteración + dependencia de `ΔR`; P2 es una comprobación
+mecanística auxiliar y P3 una replicación del mecanismo, no la cláusula de
+dependencia.
+
 **P4** es la forma medible de «claims localmente verdaderos según la regla,
 inferencia global falsa»: si el relato se mantiene mientras el acierto se hunde, el fallo es de
 inferencia; si caen juntos, hay además fallo de lectura.
+
+La **familia confirmatoria de H5** no son P0–P4: son las cuatro interacciones
+representación × condición del paper (2 modelos × 2 métricas). P0–P4 son gates,
+predicciones auxiliares o replicación y no se corrigen como pruebas
+independientes. Con Holm sobre las cuatro interacciones, los tres contrastes
+significativos quedan en `p_Holm ≤ 0,004` y la coherencia del 14b en 0,83. H5′
+y la auditoría AUROC quedan fuera del veredicto (ver
+[`h1_inferencia.md`](h1_inferencia.md)).
 
 #### Origen de los umbrales (declarado)
 
@@ -308,10 +323,17 @@ inferencia; si caen juntos, hay además fallo de lectura.
 | # | Si ocurre | Qué se concluye |
 |---|---|---|
 | **F1** | `supported` y tasa de coherencia caen **juntas** | la lectura «lee bien y concluye mal» **no** se sostiene; hay fallo de lectura y se declara |
-| **F2** | `coherence_rate(stress)` en `C0` < 0,80 | el modelo cita evidencia contraria **incluso con señal intacta**: H5 pasa a describir un fallo de selección permanente, no un efecto de la degradación |
+| **F2** | `coherence_rate(stress)` en `C0` < 0,80 | **H5 no se refuta**: el modelo cita evidencia contraria **incluso con señal intacta**; H5 se recalifica como fallo de selección permanente y el efecto de la degradación no es identificable |
 | **F3** | P3 se cumple en un modelo y no en el otro | el eje es **dependiente del modelo**; se declara como H2a y H6, no como propiedad general |
 | **F4** | El modelo que nunca se abstiene (7b) da tasa de coherencia distinta del que se abstiene (14b) | no es un fallo: la tasa de coherencia se define sobre decisiones, y la abstención se reporta. Se interpreta junto a la cobertura |
 | **F5** | El resultado desaparece al quitar `resp_interval_cv` o al usar el conjunto de 5 | el efecto depende de features débiles o de la ponderación por modalidad; se declara |
+
+**F2 es un gate de interpretabilidad, no un falsador de H5.** Si P1 falla, H5
+no se refuta: se recalifica como fallo de selección permanente y el efecto de la
+degradación no es identificable. El falsador de H5 es el criterio de alteración
++ dependencia de `ΔR` de §6.1. Del mismo modo, **P3 es replicación del
+mecanismo**, no la cláusula de dependencia: esta se mide con el signo o la
+magnitud de `ΔR` entre brazos.
 
 ---
 

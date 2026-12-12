@@ -40,6 +40,7 @@ EXPERIMENTS: tuple[str, ...] = (
     "ubfc",
     "sufficiency",
     "claims_only",
+    "order",
 )
 DEFAULT_EXPERIMENT = "controls"
 
@@ -278,6 +279,23 @@ def build_generate_argv(
             argv.append("--allow-engine-change")
         if getattr(args, "allow_p0_failure", False):
             argv.append("--allow-p0-failure")
+    elif experiment == "order":
+        # Contraste de orden claims -> decision (docs/h5_order.md): mismo
+        # patrón de fases que claims-only, pero el modelo sí decide y lo hace
+        # después de escribir las afirmaciones. ``--max-windows`` ya se añadió
+        # en el bloque genérico.
+        argv.insert(0, "generate")
+        argv.insert(0, "--phase")
+        _append_flag(argv, "--conditions", getattr(args, "conditions", None))
+        _append_flag(argv, "--subjects", getattr(args, "subjects", None))
+        _append_flag(argv, "--temperature", getattr(args, "temperature", None))
+        _append_flag(argv, "--output-dir", getattr(args, "output_dir", None))
+        if getattr(args, "think", False):
+            argv.append("--think")
+        if getattr(args, "allowDev", False):
+            argv.append("--allow-dev")
+        if getattr(args, "allow_engine_change", False):
+            argv.append("--allow-engine-change")
     return argv
 
 
@@ -291,6 +309,7 @@ def _script_for_generate(experiment: str) -> str | None:
         "ubfc": "run_p4_ubfc",
         "sufficiency": "run_h5_sufficiency",
         "claims_only": "run_h5_claims_only",
+        "order": "run_h5_order",
     }.get(experiment)
 
 
@@ -503,6 +522,25 @@ def build_evaluate_argv(experiment: str, args: Any) -> list[str]:
         _append_flag(argv, "--subjects", getattr(args, "subjects", None))
         _append_flag(argv, "--temperature", getattr(args, "temperature", None))
         _append_flag(argv, "--output-dir", output)
+    elif experiment == "order":
+        if int(getattr(args, "repetitions", None) or 1) > 1:
+            raise SystemExit(
+                "[EVALUATE] El contraste de orden no admite --repetitions: es "
+                "de una pasada por ventana (docs/h5_order.md §4)."
+            )
+        argv.extend(["--phase", "evaluate"])
+        _append_flag(
+            argv,
+            "--model",
+            getattr(args, "model", None)
+            or ((processControl.defaults or {}).get("llm", {}) or {}).get(
+                "primary_model"
+            ),
+        )
+        _append_flag(argv, "--conditions", getattr(args, "conditions", None))
+        _append_flag(argv, "--subjects", getattr(args, "subjects", None))
+        _append_flag(argv, "--temperature", getattr(args, "temperature", None))
+        _append_flag(argv, "--output-dir", output)
     return argv
 
 
@@ -517,6 +555,7 @@ def _script_for_evaluate(experiment: str) -> str:
         "ubfc": "run_p4_ubfc",
         "sufficiency": "run_h5_sufficiency",
         "claims_only": "run_h5_claims_only",
+        "order": "run_h5_order",
     }[experiment]
 
 
@@ -703,6 +742,40 @@ def _estimate_calls(experiment: str, subjects: Sequence[str], args: Any) -> int 
             )
         return total
 
+    if experiment == "order":
+        # Una llamada por ventana elegible y condición. No depende del conteo
+        # de INGEST: el corpus publicado ya fija el denominador comparado.
+        try:
+            module = _load_script("run_h5_order")
+            model = str(
+                getattr(args, "model", None)
+                or ((processControl.defaults or {}).get("llm", {}) or {}).get(
+                    "primary_model"
+                )
+                or ""
+            )
+            _, resolved_model, resolved_conditions = module.resolve_arm(
+                None, model, getattr(args, "conditions", None)
+            )
+            published = module.clm.load_published(
+                resolved_model,
+                resolved_conditions,
+                subjects,
+                module.clm.load_labels(),
+            )
+            counts = {
+                condition: sum(
+                    1
+                    for record in published
+                    if record.get("condition_id") == condition
+                    and module.clm._eligible(record)
+                )
+                for condition in resolved_conditions
+            }
+            return sum(module.estimate_calls(count, 1) for count in counts.values())
+        except Exception:  # noqa: BLE001 - plan best-effort
+            return None
+
     counts = [n for n in (_n_windows(s) for s in subjects) if n is not None]
     if not counts and experiment != "physionet":
         return None
@@ -883,6 +956,7 @@ def _paths_info(experiment: str, args: Any) -> dict[str, Any]:
         "centering",
         "sufficiency",
         "claims_only",
+        "order",
     ):
         dataset = str(getattr(args, "subject", None) or "default")
         dataset_dir = Path(env.get("input") or "", dataset)
@@ -965,6 +1039,15 @@ def _plan(phase: str) -> dict[str, Any]:
         if not getattr(args, "conditions", None):
             try:
                 module = _load_script("run_h5_claims_only")
+                _, _, resolved_conditions = module.resolve_arm(None, model, None)
+                plan["conditions"] = list(resolved_conditions)
+            except Exception:  # noqa: BLE001 - plan best-effort
+                pass
+    if experiment == "order":
+        plan["temperature"] = getattr(args, "temperature", None) or "exclude"
+        if not getattr(args, "conditions", None):
+            try:
+                module = _load_script("run_h5_order")
                 _, _, resolved_conditions = module.resolve_arm(None, model, None)
                 plan["conditions"] = list(resolved_conditions)
             except Exception:  # noqa: BLE001 - plan best-effort

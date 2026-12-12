@@ -230,11 +230,13 @@ tamaño, ambos generados en un mismo job nuevo. **La evidencia citada basta para
 reproducir la decisión**: brecha del 7b **+0,138** [0,055; 0,217] en limpio y
 **+0,433** [0,260; 0,609] con la EDA destruida (`C4`), replicada en el 14b en
 limpio (**+0,229** [0,168; 0,280]). No demuestra que la justificación sea
-correcta: en **277 de 286** ventanas de `C4`/`C5` donde la decisión completa dijo
+correcta: en `C4`, **145 de 151** ventanas donde la decisión completa dijo
 `stress` y la verdad es `non-stress`, la rama citada **vuelve a decir `stress`**
-(0,969). Con todo degradado (`C5`) la ventaja desaparece (+0,097, IC con 0) y la
-decisión se explica por política de etiqueta. Detalle en
-[`h5_suficiencia.md`](h5_suficiencia.md) §12.
+(0,960; el control aleatorio, 4 de 151, 0,026). Con todo degradado (`C5`) la
+ventaja desaparece (+0,097, IC con 0; cotas de Manski [−0,071; +0,083]) y la
+decisión se explica por política de etiqueta; por eso la afirmación de
+suficiencia se restringe a `C0` y `C4` y el patrón de `C5` se reporta como
+descriptivo. Detalle en [`h5_suficiencia.md`](h5_suficiencia.md) §12.
 
 ---
 

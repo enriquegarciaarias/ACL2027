@@ -131,14 +131,14 @@ def manageArgs():
         default=None,
         choices=[
             'controls', 'degradation', 'centering', 'physionet', 'kemocon',
-            'dreamt', 'ubfc', 'sufficiency', 'claims_only',
+            'dreamt', 'ubfc', 'sufficiency', 'claims_only', 'order',
         ],
         help="Experimento para GENERATE/EVALUATE: controls (C0 + controles "
              "negativos), degradation (C0–C5), centering (E12), physionet, "
              "kemocon, dreamt (estadios de sueño), ubfc (brazo externo de "
              "estrés con EDA/BVP), sufficiency (contraprueba de H5) o "
-             "claims_only (piloto de claims sin decisión, E14). Por defecto: "
-             "controls.",
+             "claims_only (piloto de claims sin decisión, E14) u order "
+             "(contraste claims→decision, E15). Por defecto: controls.",
     )
     parser.add_argument(
         '--compare-models',

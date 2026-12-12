@@ -435,12 +435,112 @@ def incremental_block(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     return block
 
 
+def window_veracity(row: Mapping[str, Any]) -> float | None:
+    """Veracidad de una ventana: ``supported / claims``."""
+    n_claims = int(row.get("n_claims") or 0)
+    if n_claims <= 0:
+        return None
+    return float(row.get("n_supported") or 0) / float(n_claims)
+
+
+def bootstrap_delta_auroc(
+    payload: Sequence[tuple[float, float, int, str]],
+    *,
+    n_boot: int = 1000,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """IC 95 % de ``ΔAUROC`` remuestreando sujetos, no ventanas.
+
+    ``incremental_auroc`` reajusta la regresión logística en cada remuestreo;
+    por eso el coste es mayor que el de un AUROC simple y el número de
+    remuestreos se declara en la salida.
+    """
+    by_subject: dict[str, list[tuple[float, float, int, str]]] = defaultdict(list)
+    for row in payload:
+        by_subject[str(row[3])].append(row)
+    subjects = sorted(by_subject)
+    if len(subjects) < 2:
+        return {"available": False, "n_boot": 0, "n_subjects": len(subjects)}
+    rng = np.random.default_rng(seed)
+    values: list[float] = []
+    for _ in range(int(n_boot)):
+        chosen = rng.choice(subjects, size=len(subjects), replace=True)
+        sample = [row for subject in chosen for row in by_subject[str(subject)]]
+        block = incremental_auroc(sample)
+        if block and np.isfinite(float(block.get("delta_auroc", float("nan")))):
+            values.append(float(block["delta_auroc"]))
+    if not values:
+        return {"available": False, "n_boot": 0, "n_subjects": len(subjects)}
+    arr = np.asarray(values, dtype=float)
+    return {
+        "available": True,
+        "n_boot": len(values),
+        "n_subjects": len(subjects),
+        "ci95": [
+            float(np.percentile(arr, 2.5)),
+            float(np.percentile(arr, 97.5)),
+        ],
+        "median": float(np.median(arr)),
+        "probability_positive": float(np.mean(arr > 0)),
+        "seed": seed,
+    }
+
+
+def veracity_incremental_block(
+    rows: Sequence[Mapping[str, Any]], *, n_boot: int = 0
+) -> dict[str, Any]:
+    """H5′: ¿la coherencia añade información sobre la corrección a la veracidad?
+
+    Repite el esquema de ``incremental_auroc`` con la veracidad de ventana
+    (``supported / claims``) como puntuación base y la coherencia como añadido.
+    El falsador es ``ΔAUROC``: si el intervalo por sujeto incluye 0 o el
+    incremento no supera el margen de 0,05, la coherencia no aporta nada nuevo.
+    """
+    payload = [
+        (
+            float(veracity),
+            float(row["coherence_score"]),
+            1 if row.get("correct") else 0,
+            str(row.get("subject") or ""),
+        )
+        for row in rows
+        if row.get("correct") is not None
+        and row.get("coherence_score") is not None
+        and (veracity := window_veracity(row)) is not None
+        and np.isfinite(float(row["coherence_score"]))
+        and np.isfinite(float(veracity))
+    ]
+    if not payload:
+        return {"available": False, "n": 0}
+    block = incremental_auroc(payload)
+    if not block:
+        return {"available": False, "n": len(payload)}
+    out: dict[str, Any] = {
+        "available": True,
+        "n": block["n"],
+        "n_subjects": block["n_subjects"],
+        "n_splits": block["n_splits"],
+        "auroc_veracity": block["auroc_confidence"],
+        "auroc_veracity_plus_coherence": block["auroc_confidence_plus_quality"],
+        "auroc_coherence": block["auroc_quality"],
+        "delta_auroc": block["delta_auroc"],
+    }
+    if n_boot and n_boot > 0:
+        out["bootstrap_delta"] = bootstrap_delta_auroc(payload, n_boot=n_boot)
+    return out
+
+
 def summarize_subset(
     rows: Sequence[Mapping[str, Any]],
     *,
     n_boot: int,
+    delta_bootstrap: int = 0,
 ) -> dict[str, Any]:
     decided = [row for row in rows if row.get("correct") is not None]
+    condition = str(rows[0].get("condition") or "") if rows else ""
+    use_delta = (
+        delta_bootstrap if condition in SUFFICIENCY_CONDITIONS else 0
+    )
     by_truth = {}
     for truth in (STRESS, NON_STRESS):
         subset = [row for row in decided if row.get("truth_side") == truth]
@@ -485,6 +585,9 @@ def summarize_subset(
         "confidence": score_block(decided, "confidence", n_boot=n_boot),
         "by_truth": by_truth,
         "incremental": incremental_block(decided),
+        "veracity_incremental": veracity_incremental_block(
+            decided, n_boot=use_delta
+        ),
     }
 
 
@@ -494,7 +597,9 @@ def analyze_arm(
     conditions: Sequence[str],
     *,
     n_boot: int,
+    delta_boot: int | None = None,
 ) -> dict[str, Any]:
+    delta_boot = n_boot if delta_boot is None else delta_boot
     records = _load_arm(Path(spec["dir"]), conditions, labels)
     windows, claims = build_rows(
         records,
@@ -507,9 +612,13 @@ def analyze_arm(
         condition: summarize_subset(
             [row for row in windows if row["condition"] == condition],
             n_boot=n_boot,
+            delta_bootstrap=delta_boot,
         )
         for condition in conditions
     }
+    degraded = [
+        row for row in windows if row["condition"] in SUFFICIENCY_CONDITIONS
+    ]
     return {
         "id": spec["id"],
         "model": spec["model"],
@@ -519,6 +628,13 @@ def analyze_arm(
         "n_windows": len(windows),
         "by_condition": by_condition,
         "pooled": summarize_subset(windows, n_boot=n_boot),
+        "degraded": (
+            summarize_subset(
+                degraded, n_boot=n_boot, delta_bootstrap=delta_boot
+            )
+            if degraded
+            else None
+        ),
         "_windows": windows,
         "_claims": claims,
     }
@@ -979,7 +1095,13 @@ def _strip_private(block: Any) -> Any:
 def build_report(args: argparse.Namespace) -> dict[str, Any]:
     labels = load_labels()
     arms = [
-        analyze_arm(spec, labels, args.conditions, n_boot=args.bootstrap)
+        analyze_arm(
+            spec,
+            labels,
+            args.conditions,
+            n_boot=args.bootstrap,
+            delta_boot=args.delta_bootstrap,
+        )
         for spec in ARMS
     ]
     report: dict[str, Any] = {
@@ -987,6 +1109,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "conditions": list(args.conditions),
         "bootstrap_draws": args.bootstrap,
+        "delta_bootstrap_draws": args.delta_bootstrap,
         "notes": [
             "AUROC > 0,5: la puntuación más alta se asocia a acierto. "
             "auroc_error = 1 - auroc_correct.",
@@ -998,6 +1121,9 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "Las repeticiones no cubren todas las condiciones: se declara n.",
             "La suficiencia exacta solo está disponible si existen las "
             "respuestas cited/random; si no, se publica una cota superior.",
+            "H5′ (exploratoria): se compara AUROC(veracidad) con "
+            "AUROC(veracidad+coherencia) en las condiciones degradadas; el "
+            "incremento se remuestrea por sujeto. No cambia el veredicto de H5.",
         ],
         "arms": {},
         "repetitions": {},
@@ -1050,6 +1176,21 @@ def print_summary(report: Mapping[str, Any]) -> None:
                         f"errores={truth_coh.get('n_wrong')})"
                     )
 
+    print("\n=== H5′: coherencia más allá de la veracidad (degradadas) ===")
+    for arm_id, arm in report["arms"].items():
+        block = (arm.get("degraded") or {}).get("veracity_incremental") or {}
+        if not block.get("available"):
+            continue
+        boot = block.get("bootstrap_delta") or {}
+        ci = boot.get("ci95") or [None, None]
+        print(
+            f"  {arm_id:8s} ΔAUROC={_fmt(block.get('delta_auroc'))} "
+            f"IC95=[{_fmt(ci[0])}, {_fmt(ci[1])}] "
+            f"AUROC(ver)={_fmt(block.get('auroc_veracity'))} "
+            f"AUROC(ver+coh)={_fmt(block.get('auroc_veracity_plus_coherence'))} "
+            f"n={block.get('n')}"
+        )
+
     print("\n=== Suficiencia estratificada (full=stress, verdad non-stress) ===")
     for model, block in report["sufficiency"].items():
         if block.get("exact"):
@@ -1092,6 +1233,15 @@ def main() -> None:
         type=int,
         default=1000,
         help="Remuestreos por sujeto para los IC de AUROC.",
+    )
+    parser.add_argument(
+        "--delta-bootstrap",
+        type=int,
+        default=500,
+        help=(
+            "Remuestreos por sujeto para el IC de ΔAUROC de H5′ "
+            "(reajusta la regresión logística en cada uno)."
+        ),
     )
     parser.add_argument(
         "--no-repetitions",

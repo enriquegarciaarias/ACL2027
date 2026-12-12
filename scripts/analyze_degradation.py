@@ -1902,12 +1902,14 @@ def class_excess_by_subject(
         llm_drops: dict[str, list[float]] = {name: [] for name in classes}
         ref_drops: dict[str, list[float]] = {name: [] for name in classes}
         balanced_excess: list[float] = []
+        per_subject: dict[str, dict[str, float]] = {}
         for subject in subjects:
             if subject not in llm[baseline] or subject not in llm[condition]:
                 continue
             if subject not in reference_baseline or subject not in reference_condition:
                 continue
             subject_balanced = []
+            subject_excess: dict[str, float] = {}
             valid = True
             for name in classes:
                 llm_base = llm[baseline][subject][name]
@@ -1926,11 +1928,17 @@ def class_excess_by_subject(
                 ref_drops[name].append(float(ref_drop))
                 excess = llm_drop - ref_drop
                 excesses[name].append(float(excess))
+                subject_excess[name] = float(excess)
                 subject_balanced.append(float(excess))
             if valid:
                 balanced_excess.append(float(np.mean(subject_balanced)))
+                subject_excess["balanced"] = float(np.mean(subject_balanced))
+                per_subject[str(subject)] = subject_excess
 
-        condition_block: dict[str, Any] = {"n_subjects": len(balanced_excess)}
+        condition_block: dict[str, Any] = {
+            "n_subjects": len(balanced_excess),
+            "per_subject": per_subject,
+        }
         for name in classes:
             ci = _bootstrap_mean_ci(excesses[name])
             condition_block[name] = {

@@ -270,7 +270,7 @@ El piloto distingue tres hipótesis, no una:
 |---|---|---|
 | **H_contiene** | `bal_fid(S)` alto en `C0` **y** en `C4` | Los claims contienen la decisión también cuando es errónea: el fallo está en los claims, no en el paso claims → clase |
 | **H_desacopla** | `bal_fid(S)` alto en `C0` y **≤ 0,60** en `C4` | Los claims describen la evidencia y la decisión se desacopla de ellos bajo degradación. Es la lectura que hoy sostienen la tasa de coherencia y la suficiencia |
-| **H_posthoc** | `coherence(S, side_pub)` **menor** que `coherence(R, side_pub)` en `C4` (Δ ≥ 0,10, IC excluyendo 0) | Los claims publicados se generaron para justificar la decisión ya emitida: sin el token, se acercan más a la evidencia. Sería la primera evidencia directa de racionalización posterior |
+| **H_posthoc** | `coherence(S, side_pub)` **menor** que `coherence(R, side_pub)` en `C4` (Δ ≥ 0,10, IC excluyendo 0) | Los claims publicados se generaron para justificar la decisión ya emitida: sin el token, se acercan más a la evidencia. Sería evidencia **compatible** con una racionalización posterior, pero no equivale al contraste de orden de [`h5_order.md`](h5_order.md): aquí la reconstrucción la hace una regla fija y el modelo no decide después de sus afirmaciones |
 
 `H_contiene` y `H_desacopla` se separan por P3 (con la franja 0,60–0,65 como
 zona parcial, que se reporta sin forzar la dicotomía); `H_posthoc` es

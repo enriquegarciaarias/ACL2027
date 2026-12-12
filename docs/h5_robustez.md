@@ -191,6 +191,13 @@ Contraste `textual − numérico` de C5−C0, sujeto a sujeto:
   cambia la proporción de contrarias y, sobre todo, se retira de `stress`.
 - El contraste es intrasujeto: no depende de comparar medias agregadas de
   sujetos distintos.
+- **Holm sobre la familia de cuatro interacciones** (dos modelos × dos
+  métricas): `p_Holm` = 0,00195 (7b contrarias), 0,00195 (7b coherencia),
+  0,00391 (14b contrarias) y 0,831 (14b coherencia). Los tres contrastes
+  significativos sobreviven; la coherencia del 14b sigue sin distinguirse del
+  numérico. Las 40 + 40 celdas por condición y las 64 de sensibilidad son
+  descriptivas y no entran en la familia; H5′ y la auditoría AUROC quedan fuera
+  del veredicto (ver [`h1_inferencia.md`](h1_inferencia.md)).
 
 ### 3.3 Nulo de firma: el cambio sobrevive a la tabla permutada
 

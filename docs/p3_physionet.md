@@ -1,6 +1,8 @@
 # P3 — Control de generalidad con PhysioNet/CinC 2017 (ritmo en ECG)
 
 **Fecha:** 2026-11-10 (ejecución) · 2026-11-11 (análisis)
+**Paper:** definido en §2.1.4 como control externo de H5 (no como corpus de
+H1); allí se resumen tarea, muestreo y split.
 **Adaptador:** `sources/external/physionet2017.py`
 **Runner:** `scripts/run_p3_physionet.py`
 **Análisis:** `scripts/analyze_p3_physionet.py`

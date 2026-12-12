@@ -163,6 +163,13 @@ def test_class_excess_by_subject_decomposes_balanced_accuracy():
     assert condition["balanced"]["excess"] == pytest.approx(0.5)
     assert condition["balanced"]["lo"] <= condition["balanced"]["excess"]
     assert condition["balanced"]["excess"] <= condition["balanced"]["hi"]
+    assert condition["per_subject"]["S1"]["balanced"] == pytest.approx(0.5)
+    assert condition["per_subject"]["S2"]["balanced"] == pytest.approx(0.5)
+    assert set(condition["per_subject"]["S1"]) == {
+        "recall_stress",
+        "recall_nonstress",
+        "balanced",
+    }
 
 
 def test_overconfidence_uses_the_decided_denominator():

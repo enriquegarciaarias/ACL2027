@@ -752,12 +752,14 @@ ventanas válidas y las 30 emparejadas son todas `non-stress` en las tres ramas.
 - **La evidencia citada sostiene la decisión**: la brecha es positiva y
   significativa en limpio en los dos brazos (P1 y P4 sostenidas) y, en el 7b,
   también con la EDA destruida (P2). El control del mismo `k` no la reproduce.
-- **Suficiencia no es corrección**: en **277 de 286** ventanas de `C4`/`C5`
-  donde `full` dijo `stress` y la verdad es `non-stress`, la rama citada
-  **repite `stress`** (0,969; P3). Lo citado basta para decidir, no para
-  decidir bien.
+- **Suficiencia no es corrección**: la afirmación se apoya en `C4`, donde
+  **145 de 151** ventanas con `full = stress` y verdad `non-stress` repiten
+  `stress` con la rama citada (0,960; el control aleatorio, 4 de 151, 0,026).
+  El estrato P3 agregado es 277/286 (0,969), descriptivo. Lo citado basta para
+  decidir, no para decidir bien.
 - **`C5` no es concluyente** en el 7b (+0,097 con IC que incluye 0; 84 % de
-  `stress` en ambas ramas): la política de etiqueta domina.
+  `stress` en ambas ramas; Manski [−0,071; +0,083]): la política de etiqueta
+  domina y la afirmación de suficiencia se restringe a `C0` y `C4`.
 - **El 14b replica P1 pero no evalúa P2**: en `C4` el aleatorio se abstiene en
   281 de 363 ventanas y solo quedan 82 usables (62 % de controles más cortos
   que el citado dentro de ese estrato); el −0,024 se publica condicionado a la

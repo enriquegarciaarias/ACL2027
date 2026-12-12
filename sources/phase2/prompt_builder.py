@@ -1106,6 +1106,67 @@ def build_claims_only_prompt(
     return published_prompt[:index] + "\n".join(lines)
 
 
+def build_claims_first_prompt(
+    published_prompt: str,
+    *,
+    nonstress_classes: tuple[str, ...] | None = None,
+) -> str:
+    """Prompt del contraste de orden (E15): primero ``claims``, luego ``decision``.
+
+    Toma un prompt publicado ya construido y reemplaza **solo el bloque final**
+    de esquema y reglas. El prefijo (tarea, few-shot, features y ventana) se
+    conserva byte a byte. A diferencia de ``claims_only``, aquí sí se pide la
+    decisión; la manipulación es el **orden**: las afirmaciones se emiten antes
+    del token de decisión, de modo que la decisión puede construirse a partir
+    de ellas.
+
+    Args:
+        published_prompt: prompt del corpus primario, ya renderizado.
+        nonstress_classes: clases que forman ``non-stress``; por defecto
+            ``baseline`` + ``amusement`` (variante ``schmidt``).
+
+    Returns:
+        Prompt con el mismo prefijo y un bloque de salida claims$\to$decisión.
+
+    Raises:
+        ValueError: si ``published_prompt`` no contiene el marcador de salida.
+    """
+    index = published_prompt.find(RESPONSE_MARKER)
+    if index < 0:
+        raise ValueError(
+            "El prompt publicado no contiene el bloque de salida esperado "
+            f"({RESPONSE_MARKER!r}); no se puede construir el prompt claims-first."
+        )
+    classes = (
+        tuple(nonstress_classes)
+        if nonstress_classes is not None
+        else _DEFAULT_NONSTRESS_CLASSES
+    )
+    lines: list[str] = [
+        RESPONSE_MARKER,
+        "",
+        "{",
+        '  "claims": [',
+        '    {"metric": "<feature name>", "channel": "<modality>", "direction": "increase|decrease|stable", "magnitude": "low|medium|high"}',
+        "  ],",
+        f'  "decision": {BINARY_SCHEMA_DECISION},',
+        '  "confidence": <integer 0-100>,',
+        '  "reasoning": "<brief explanation>"',
+        "}",
+        "",
+        "Rules:",
+        "- Write the claims first, describing the evidence feature by feature.",
+        "- Only after the claims, choose the decision that follows from them.",
+        "- Use only the features provided above. Do not invent data.",
+        "- If the evidence is insufficient, set decision to \"abstain\".",
+        "- confidence must be an integer between 0 and 100.",
+        "- Each claim must reference a real feature from the input.",
+        *render_rules(classes),
+        "- Respond with valid JSON only. No markdown, no extra text.",
+    ]
+    return published_prompt[:index] + "\n".join(lines)
+
+
 def build_text_prompt(
     text_representation: str,
     window_id_opaque: str,

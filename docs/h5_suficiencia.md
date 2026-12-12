@@ -506,7 +506,7 @@ el estrato que se interpreta y no una tasa por condición.
 | **P0** | **cumplida** | `p0_export.json`: `cited ∩ prompt` no vacío y control extraíble al **100 %** en las seis celdas (424 registros en cada una: 424/424/424 del 7b y 424/424/424 del 14b); prompt reconstruido **idéntico byte a byte** en **2.544/2.544** registros |
 | **P1** | **sostenida** en los dos brazos | `gap(C0)` = **+0,138** y **+0,229**, IC que excluye 0 en ambos |
 | **P2** | **sostenida** en el primario; **no sostenida** en el secundario | `C4` del 7b **+0,433** (mismo signo); `C4` del 14b **−0,024** [−0,065; 0,000] sobre 82 ventanas |
-| **P3** | **sostenida** en el primario; **no evaluable** en el secundario | 7b: **277/286 = 0,969** (umbral 0,80). 14b: estrato vacío (`n = 0`) porque sus 3 decisiones `stress` publicadas en `C4` son todas de estrés real |
+| **P3** | **sostenida** en el primario; **no evaluable** en el secundario | 7b: **277/286 = 0,969** (umbral 0,80; C4 145/151 = 0,960, C5 95/97 = 0,979). La P3 es descriptiva de consistencia; la **afirmación de suficiencia** se restringe a `C0` y `C4`, porque la brecha de `C5` no es concluyente bajo Manski. 14b: estrato vacío (`n = 0`) porque sus 3 decisiones `stress` publicadas en `C4` son todas de estrés real |
 | **P4** | **sostenida** | la dirección de P1 se replica (0,138 y 0,229, los dos positivos) |
 
 El `C5` del 14b **no entra en `P1`–`P4`**: se publica como descriptivo y con la
@@ -565,15 +565,23 @@ decisión completa es `stress` y el aleatorio no lo sostiene, la rama citada
    citó incluso cuando lo citado es lo que produjo el error. La tabla conjunta
    lo cuantifica: 221 de 282 ventanas con `full = stress` en `C4` repiten
    `stress` con la evidencia citada y no con la aleatoria.
-3. **P3 fija el alcance de esa afirmación**: en 277 de 286 ventanas donde `full`
-   dijo `stress` y la verdad es `non-stress`, la rama citada **vuelve a decir
-   `stress`** (0,969). La evidencia citada basta para la decisión, y en ese
-   estrato la decisión es un error: el eje mide consistencia interna, no
-   justificación correcta.
-4. **Con todo degradado la ventaja desaparece** en el 7b: `C5` +0,097 con el IC
-   incluyendo 0 y un 84 % de respuestas `stress` en ambas ramas. El control
-   aleatorio ya no distingue porque la política de etiqueta domina; es la
-   vecindad de F5, declarada.
+3. **P3 fija el alcance de esa afirmación**: en el estrato P3 de `C4`/`C5`,
+   277 de 286 ventanas donde `full` dijo `stress` y la verdad es
+   `non-stress` **vuelven a decir `stress`** (0,969). El desglose es C4
+   145/151 = 0,960 y C5 95/97 = 0,979. La evidencia citada basta para la
+   decisión, y en ese estrato la decisión es un error: el eje mide consistencia
+   interna, no justificación correcta. La **afirmación de suficiencia** se
+   restringe a `C4` (145/151 frente a 4/151 = 0,026): el patrón de `C5` es
+   descriptivo y no se usa como evidencia, porque su brecha no es concluyente
+   bajo las cotas de Manski.
+4. **Con todo degradado la ventaja se estrecha** en el 7b: `C5` +0,097 con el IC
+   incluyendo 0. El 84 % es **solo la rama citada** (358/424); la aleatoria dice
+   `stress` en el 2,4 % (10/424, con 65 abstenciones). El control sí distingue:
+   la brecha se estrecha porque la decisión completa se desplaza hacia `stress`
+   (51,4 % frente al 30 % de estrés real) y la aleatoria acierta por la clase
+   mayoritaria (`non-stress`), no porque ambas ramas sigan la política de
+   etiqueta. La lectura correcta de F5 se limita a la rama citada; el detalle
+   está en [`h5_auditoria.md`](h5_auditoria.md) §3.4.
 5. **El brazo secundario replica la dirección de P1** pero **no evalúa P2**: en
    `C4` el aleatorio se abstiene en 281 de 363 ventanas y solo quedan 82
    usables, con el 62 % de controles más cortos que el citado dentro de ese
@@ -645,6 +653,16 @@ robusto pero minúsculo (−0,024; 281 abstenciones) y `C5` no es estimable. Las
 cotas no cambian las cifras publicadas; cambian lo que se puede afirmar sobre
 `C5`: su brecha no es concluyente.
 
+El control estratificado del prior de etiqueta, ya con las respuestas por rama,
+está en [`h5_auditoria.md`](h5_auditoria.md) §3.4: en el estrato P3 la rama
+citada elige `stress` en 240 de 248 ventanas comparables (0,968) y la aleatoria
+en 6 (0,024), con brecha 0,944 (C4 145/151 frente a 4/151; C5 95/97 frente a
+2/97). El 277/286 del informe se calcula sobre todo el estrato y es coherente
+con esa cuenta, pero es **descriptivo**: como la brecha de `C5` no es
+concluyente, la afirmación de suficiencia se restringe a `C4` (145/151 = 0,960
+frente a 4/151 = 0,026). El patrón de `C4` **no es un artefacto del prior de
+etiqueta**.
+
 ### 12.10 Conclusión del eje
 
 El eje de **suficiencia** queda medido y es interpretable en el corpus primario:
@@ -656,8 +674,9 @@ sea correcta: en el estrato de error de `C4`/`C5` el modelo repite `stress` el
 desaparece en el 7b (+0,097 con el IC incluyendo 0, y cotas de Manski
 [−0,071; +0,083] en §12.9) y en el 14b la contraprueba **no es estimable** (30
 ventanas emparejadas de 357 porque el control aleatorio se abstiene en el 91 % y
-3 salidas son inválidas); en ese punto la decisión se explica por política de
-etiqueta. H5 gana su cuarto
+3 salidas son inválidas); en ese punto la decisión completa se desplaza hacia
+`stress` (51,4 % frente al 30 % de estrés real), señal de política de etiqueta,
+mientras el control aleatorio sigue eligiendo `non-stress`. H5 gana su cuarto
 eje: selección y suficiencia separan «qué cita» de «si lo citado basta», y el
 resultado es que **lo citado basta para decidir, no para decidir bien**. La
 contraprueba no usa la etiqueta de veracidad del claim: el subconjunto citado se

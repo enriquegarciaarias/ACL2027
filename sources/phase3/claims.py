@@ -762,6 +762,11 @@ def response_coherence(
         truth = verdicts[index].category if index < len(verdicts) else "unsupported"
         pair = {
             "subject": subject,
+            "metric": coherence.metric,
+            "channel": coherence.channel,
+            "sign": coherence.sign,
+            "direction": coherence.direction,
+            "alignment": coherence.alignment,
             "side": coherence.side,
             "truth": truth,
             "coherence": coherence.category,
@@ -919,6 +924,42 @@ def summarize_coherence(
             min_claims=min_claims,
         )
     block["by_side"] = by_side
+
+    # Desglose por modalidad y media macro (2026-12-12). La tasa primaria
+    # pondera cada claim: como la EDA aporta 8 de las 12 firmas, una modalidad
+    # puede dominar el agregado. La media macro da el mismo peso a cada
+    # modalidad con denominador suficiente y no sustituye a la tasa primaria.
+    by_channel: dict[str, dict[str, Any]] = {}
+    for channel in sorted({str(pair.get("channel")) for pair in pairs if pair.get("channel")}):
+        subset = [pair for pair in pairs if pair.get("channel") == channel]
+        aggregate = _coherence_aggregate(subset, min_claims=min_claims)
+        aggregate["n_signed_claims"] = len(subset)
+        by_channel[channel] = aggregate
+    block["by_channel"] = by_channel
+    usable_channels = [
+        channel
+        for channel, aggregate in by_channel.items()
+        if not aggregate["insufficient"] and not np.isnan(aggregate["coherence_rate"])
+    ]
+    block["channel_macro"] = {
+        "rate": float(
+            np.mean([by_channel[channel]["coherence_rate"] for channel in usable_channels])
+        )
+        if usable_channels
+        else float("nan"),
+        "n_channels": len(usable_channels),
+        "channels": usable_channels,
+        "insufficient_channels": [
+            channel
+            for channel, aggregate in by_channel.items()
+            if aggregate["insufficient"] or np.isnan(aggregate["coherence_rate"])
+        ],
+        "definition": (
+            "media simple de las tasas de coherencia por modalidad con "
+            "denominador suficiente; no sustituye a la tasa primaria ponderada "
+            "por claim"
+        ),
+    }
 
     if classes:
         per_class: dict[str, dict[str, Any]] = {}

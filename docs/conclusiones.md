@@ -232,7 +232,9 @@ reproducir la decisión**: brecha del 7b **+0,138** [0,055; 0,217] en limpio y
 limpio (**+0,229** [0,168; 0,280]). No demuestra que la justificación sea
 correcta: en `C4`, **145 de 151** ventanas donde la decisión completa dijo
 `stress` y la verdad es `non-stress`, la rama citada **vuelve a decir `stress`**
-(0,960; el control aleatorio, 4 de 151, 0,026). Con todo degradado (`C5`) la
+(0,960; el control aleatorio, 4 de 151, 0,026). La consistencia no es
+corrección: en `C4` la rama citada acierta **0,388** frente a **0,548** de la
+decisión completa (7b), y **0,826** frente a **0,824** (14b). Con todo degradado (`C5`) la
 ventaja desaparece (+0,097, IC con 0; cotas de Manski [−0,071; +0,083]) y la
 decisión se explica por política de etiqueta; por eso la afirmación de
 suficiencia se restringe a `C0` y `C4` y el patrón de `C5` se reporta como
@@ -442,6 +444,22 @@ el modelo no sepa leerla.
    afirmación de suficiencia se limita a `C0`/`C4`; `C5` se publica como no
    concluyente. En el 14b, `C4` tiene signo negativo robusto pero minúsculo
    (−0,024; 281 abstenciones) y `C5` no es estimable.
+9. **La validez externa de H1 es estrecha.** Ningún corpus externo replica el
+   exceso: DREAMT es otra tarea y ya parte por debajo de la referencia
+   (`balanced` 0,298–0,356 frente a 0,362); UBFC-Phys comparte la tarea pero A3
+   y B fallan y no hay techo contra el que medir la caída (0,625 frente a
+   0,938); PhysioNet es un control de H5 y el modelo está al azar (0,250). No
+   son tres réplicas del mismo estimando, pero tampoco son confirmaciones. La
+   estimación de H1 es de WESAD, 12 sujetos y dos modelos Qwen 2.5; una
+   interpretación alternativa —exceso específico de WESAD, de la tarea
+   estrés/no-estrés o de este `prompt`— no puede descartarse con estos datos.
+10. **Una sola familia sostiene H1.** Los dos modelos primarios son Qwen 2.5
+    (7b y 14b). El control `llama3.1:8b` es de otra familia, pero queda 1,9
+    puntos por debajo de la referencia en limpio (0,875 frente a 0,894), así que
+    su exceso (0,505 y 0,567) no separa degradación de capacidad inicial. Sin un
+    tercer modelo de familia distinta que alcance paridad puntual en limpio, H1 no
+    se generaliza a los LLM: se formula como una propiedad de Qwen 2.5 en WESAD.
+    El protocolo pendiente para `gemma2:27b` está en `modelos.md` §7.5.
 
 ---
 

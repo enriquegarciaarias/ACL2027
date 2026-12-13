@@ -395,8 +395,9 @@ redundantes: en el 7b `C4`, las ventanas incorrectas tienen 6,47 claims y margen
 tienen margen 0,148 y entropía 0,947 frente a 0,497 y 0,679 de las correctas:
 más ambiguas, no más repetitivas. El sesgo direccional es un mecanismo
 descriptivo —sobre todo en el colapso del 14b a `non-stress`—, pero no es la
-redundancia que un conjunto mínimo corregiría. **No se abre E15**: los claims son
-diversos y aun así no reconstruyen la decisión.
+redundancia que un conjunto mínimo corregiría. **No se abre una sensibilidad de
+redundancia**: los claims son diversos y aun así no reconstruyen la decisión.
+E15 contrasta después el orden de salida con la decisión.
 
 ---
 
@@ -411,8 +412,10 @@ diversos y aun así no reconstruyen la decisión.
 3. **Acuerdo no es corrección.** `bal_fid` mide fidelidad a la decisión
    publicada; esa decisión puede ser errónea. La corrección se lee en
    `bal_S_truth`, descriptivo, y en H1.
-4. **La EDA domina el conjunto primario** (8 de 12). La sensibilidad `compact`
-   y `no_resp` se publica para que la lectura no dependa de esa composición.
+4. **La EDA domina el conjunto primario** (8 de 12). Las sensibilidades
+   `compact`, `no_resp`, `no_eda` y `ecg_only` se publican para que la lectura no
+   dependa de esa composición; las dos últimas muestran que la trayectoria del 7b
+   textual sí está localizada en la EDA (sin ella, la caída desaparece).
 5. **El nulo por permutación** destruye el vínculo ventana–claims dentro del
    sujeto, pero conserva su distribución marginal; no es un modelo generativo
    de lo que el modelo diría en otra ventana.

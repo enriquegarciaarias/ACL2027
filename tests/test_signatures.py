@@ -11,8 +11,10 @@ import pytest
 
 from sources.phase3.signatures import (
     COMPACT_FEATURES,
+    ECG_ONLY_FEATURES,
     EXCLUDED_FEATURES,
     FEATURE_SETS,
+    NO_EDA_FEATURES,
     NO_RESP_FEATURES,
     PRIMARY_FEATURES,
     SENSITIVITY_FEATURES,
@@ -97,6 +99,22 @@ def test_eight_of_twelve_primary_features_are_eda():
     assert len(eda) == 8
 
 
+def test_no_eda_and_ecg_only_are_post_hoc_subsets():
+    assert NO_EDA_FEATURES == PRIMARY_FEATURES - {
+        metric
+        for metric in PRIMARY_FEATURES
+        if STRESS_SIGNATURE[metric].channel == "eda"
+    }
+    assert ECG_ONLY_FEATURES == {
+        "ecg_hr_bpm",
+        "ecg_sdnn_ms",
+        "ecg_rmssd_ms",
+    }
+    assert len(NO_EDA_FEATURES) == 4
+    assert len(ECG_ONLY_FEATURES) == 3
+    assert ECG_ONLY_FEATURES <= NO_EDA_FEATURES <= PRIMARY_FEATURES
+
+
 def test_compact_set_is_one_feature_per_mechanism_and_subset_of_primary():
     assert COMPACT_FEATURES <= PRIMARY_FEATURES
     assert COMPACT_FEATURES == frozenset(
@@ -136,6 +154,10 @@ def test_sign_of_respects_the_feature_set():
     # Una feature del primario no está en el conjunto compacto si no se eligió.
     assert sign_of("ecg_sdnn_ms", COMPACT_FEATURES) == 0
     assert sign_of("ecg_sdnn_ms", PRIMARY_FEATURES) == -1
+    # Las sensibilidades de composición conservan la firma del primario.
+    assert sign_of("eda_mean_us", NO_EDA_FEATURES) == 0
+    assert sign_of("ecg_sdnn_ms", ECG_ONLY_FEATURES) == -1
+    assert sign_of("resp_rate_bpm", ECG_ONLY_FEATURES) == 0
 
 
 def test_sign_of_unknown_metric_is_zero():
@@ -147,12 +169,21 @@ def test_feature_set_lookup_and_error():
     assert feature_set("primary") is PRIMARY_FEATURES
     assert feature_set("compact") is COMPACT_FEATURES
     assert feature_set("no_resp") is NO_RESP_FEATURES
+    assert feature_set("no_eda") is NO_EDA_FEATURES
+    assert feature_set("ecg_only") is ECG_ONLY_FEATURES
     assert feature_set("sensitivity") is SENSITIVITY_FEATURES
     # ``no_resp`` es el primario menos la única feature que falla P0.
     assert NO_RESP_FEATURES == PRIMARY_FEATURES - {"resp_rate_bpm"}
     assert len(NO_RESP_FEATURES) == 11
     assert "resp_rate_bpm" not in NO_RESP_FEATURES
-    assert set(FEATURE_SETS) == {"primary", "compact", "no_resp", "sensitivity"}
+    assert set(FEATURE_SETS) == {
+        "primary",
+        "compact",
+        "no_resp",
+        "no_eda",
+        "ecg_only",
+        "sensitivity",
+    }
     with pytest.raises(ValueError):
         feature_set("todas")
 

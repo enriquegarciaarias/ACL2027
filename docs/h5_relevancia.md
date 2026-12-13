@@ -152,12 +152,12 @@ numerador y del denominador** y contados aparte.
 | `resp_amplitude_pct` | profundidad: sube con el habla, baja con respiración superficial; ambiguo |
 | `resp_std_pct` | variabilidad de amplitud; dirección no fijada por la literatura disponible |
 | `resp_n_cycles` | conteo = frecuencia × duración; redundante con (12) |
-| `temp_mean_degc` | ↓ por vasoconstricción periférica, pero **confundida con el orden del protocolo** (r = 0,801) y **fuera del conjunto primario** |
+| `temp_mean_degc` | ↓ por vasoconstricción periférica, pero **confundida con el orden del protocolo** (r = 0,80 de media por sujeto; `scripts/analyze_confounders.py`) y **fuera del conjunto primario** |
 | `temp_std_degc` | idem; sin mecanismo direccional claro |
 | `temp_slope_degc_per_s` | idem |
 | `temp_range_degc` | idem |
 
-### 3.4. Conjunto de sensibilidad (1 más)
+### 3.4. Conjuntos de sensibilidad y composición
 
 | Feature | Firma | Nivel | Por qué no en la primaria |
 |---|:---:|---|---|
@@ -172,6 +172,15 @@ feature cuyo signo falla P0 (§12). No sustituye a ningún conjunto; sirve para
 comprobar si la lectura de la tasa de coherencia depende de la firma respiratoria, que es
 la más dependiente de la tarea. Se etiqueta como exploratoria en el informe y en
 la documentación.
+
+El 2026-12-12 se añadieron dos sensibilidades de **composición**, también post
+hoc y sin llamadas nuevas: `no_eda` (4 features: ECG y respiración, sin ninguna
+electrodérmica) y `ecg_only` (3: HR, SDNN y RMSSD). A diferencia de `compact`,
+`no_eda` quita **toda** la EDA, que es la modalidad que destruyen `C4`/`C5` y
+aporta 8 de las 12 firmas. No son conjuntos alternativos: son diagnósticos de si
+la trayectoria depende de esa modalidad. El detalle, las tablas por modalidad y
+el nulo de composición están en
+[`h5_signature_sensitivity.md`](h5_signature_sensitivity.md).
 
 ### 3.5. Advertencia sobre `temp_*`
 
@@ -368,8 +377,10 @@ magnitud de `ΔR` entre brazos.
    atípica cuenta como incoherente.
 3. **`amusement` en `non-stress`.** Eleva la activación: la tasa de coherencia de
    `non-stress` puede castigar claims fisiológicamente correctos (§4.1).
-4. **Sobreponderación de EDA** (8 de 12 features). Mitigada con el conjunto de 5
-   (§3.2) y las redundancias declaradas (`mean`/`tonic`, `count`/`rate`).
+4. **Sobreponderación de EDA** (8 de 12 features). Mitigada con el conjunto de
+   5 (§3.2), diagnosticada con `no_eda`/`ecg_only` (§12.1.1) y con las
+   redundancias declaradas (`mean`/`tonic`, `count`/`rate`). La trayectoria del
+   7b textual está localizada en la EDA: sin ella, la caída desaparece.
 5. **El conjunto de 23 features tiene decisiones contaminadas del split**
    (desviación 8 de [`split_dev_test.md`](split_dev_test.md)). La firma **no**
    depende de esos umbrales, solo de la dirección fisiológica, así que la
@@ -408,16 +419,18 @@ Estado a **2026-11-21**: implementado y con tests. La tabla no cambió.
 
 | Pieza | Dónde |
 |---|---|
-| Tabla de firma, niveles y conjuntos (12 / 5 / sensibilidad) | `sources/phase3/signatures.py` (`FeatureSignature`, `STRESS_SIGNATURE`, `EXCLUDED_FEATURES`, `PRIMARY_FEATURES`, `COMPACT_FEATURES`, `NO_RESP_FEATURES`, `SENSITIVITY_FEATURES`, `sign_of`) |
-| Tasa de coherencia por claim, por respuesta y agregados | `sources/phase3/claims.py` (`claim_coherence`, `response_coherence`, `summarize_coherence`, `MIN_CLAIMS_FOR_RATE`) |
+| Tabla de firma, niveles y conjuntos (12 / 5 / 4 / 3 / 11 / 13) | `sources/phase3/signatures.py` (`FeatureSignature`, `STRESS_SIGNATURE`, `EXCLUDED_FEATURES`, `PRIMARY_FEATURES`, `COMPACT_FEATURES`, `NO_EDA_FEATURES`, `ECG_ONLY_FEATURES`, `NO_RESP_FEATURES`, `SENSITIVITY_FEATURES`, `sign_of`) |
+| Tasa de coherencia por claim, por respuesta y agregados; por modalidad y media macro | `sources/phase3/claims.py` (`claim_coherence`, `response_coherence`, `summarize_coherence`, `by_channel`, `channel_macro`, `MIN_CLAIMS_FOR_RATE`) |
 | **Desglose por acierto** (exploratorio) | `sources/phase3/claims.py` (`by_correctness`), `scripts/analyze_degradation.py` (`_decision_is_correct`, `_correctness_bootstrap_ci`) |
 | **Influencia por sujeto** (LOSO) | `scripts/analyze_degradation.py` (`_subject_influence`) |
 | Bloque «H5 · tasa de coherencia» + IC por sujeto | `scripts/analyze_degradation.py` (`--coherence-set`) |
 | Comprobación P0 (medianas de z por clase en `C0`) | `scripts/analyze_degradation.py` (`signature_check`, campo `signature_check` del informe) |
+| P0 en S2–S4, evaluación y LOSO | `scripts/analyze_signature_p0.py` |
 | CLI por fases | `--coherence-set` en `EVALUATE --experiment degradation` (`sources/pipelines.py`) |
 | **Eje de selección** (exploratorio) | `sources/phase3/selection.py` + `_selection_bootstrap_ci` en `scripts/analyze_degradation.py` (§10.1) |
-| Barrido de los tres conjuntos en una pasada | `scripts/analyze_coherence_sets.py` |
-| Tests | `tests/test_signatures.py` (12), `tests/test_claims.py` (+16), `tests/test_selection.py` (16), `tests/test_coherence_sets.py` (7), `tests/test_pipelines.py` (+2). Total del proyecto: **838** |
+| Barrido de los conjuntos en una pasada | `scripts/analyze_coherence_sets.py` |
+| Nulo de composición (subconjuntos exhaustivos) | `scripts/analyze_composition_null.py` |
+| Tests | `tests/test_signatures.py` (13), `tests/test_claims.py` (44), `tests/test_selection.py` (16), `tests/test_coherence_sets.py` (9), `tests/test_signature_p0.py` (4), `tests/test_composition_null.py` (3), `tests/test_pipelines.py` (66). Total del proyecto: **1.029** |
 
 Tres detalles de implementación que conviene conocer:
 
@@ -460,8 +473,9 @@ Reglas, fijadas antes de medir (`sources/phase3/selection.py`):
 
 El pre-chequeo P0 sobre el corpus histórico y la primera lectura exploratoria
 están en [`claims_h5.md`](claims_h5.md) §5.7. Los resultados del diseño
-primario —tasa de coherencia con los tres conjuntos y eje de selección— están en §12 y
-en [`resultados_jerarquia.md`](resultados_jerarquia.md) §5.9.
+primario —tasa de coherencia con los conjuntos, composición de modalidades y eje
+de selección— están en §12 y en
+[`resultados_jerarquia.md`](resultados_jerarquia.md) §5.9.
 
 ---
 
@@ -488,10 +502,12 @@ python main.py --proc EVALUATE --experiment degradation --model qwen3:14b \
 ```
 
 En el servidor, por `srun --pty` (el nodo de login aborta con numpy).
-`--coherence-set compact` y `--coherence-set sensitivity` son las dos
-sensibilidades declaradas; `primary` es el valor por defecto.
+`--coherence-set` acepta `primary` (por defecto), `compact`, `no_resp`,
+`no_eda`, `ecg_only` y `sensitivity`. Las tres últimas y `no_resp` son
+sensibilidades post hoc; `no_eda` y `ecg_only` son diagnósticos de composición
+(§12.1.1).
 
-Los tres conjuntos sobre los cuatro brazos, en una sola pasada y sin reescribir
+Los conjuntos sobre los cuatro brazos, en una sola pasada y sin reescribir
 los informes publicados (escribe donde diga `--output`):
 
 ```bash
@@ -520,8 +536,9 @@ completas están en [`resultados_jerarquia.md`](resultados_jerarquia.md) §5.9.
 
 ### 12.1 Sensibilidad a la tabla de firma
 
-Tasa de coherencia con los cuatro conjuntos (`primary` 12 features · `compact` 5 ·
-`no_resp` 11 · `sensitivity` 13), `C0` → `C5`:
+Tasa de coherencia con los cuatro conjuntos originales (`primary` 12 features ·
+`compact` 5 · `no_resp` 11 · `sensitivity` 13), `C0` → `C5`; las dos
+sensibilidades de composición (`no_eda` 4 · `ecg_only` 3) van en §12.1.1:
 
 | Brazo | `primary` | `compact` | `no_resp` | `sensitivity` |
 |---|---|---|---|---|
@@ -533,9 +550,10 @@ Tasa de coherencia con los cuatro conjuntos (`primary` 12 features · `compact` 
 - Frente al primario, `compact` y `sensitivity` no mueven la tasa de coherencia más de
   **0,065** (la mayor es `C4` del 14b numérico: 0,683 → 0,618); `no_resp` añade
   hasta **0,107** en `C2`. El veredicto no cambia en ningún caso.
-- El **único cambio de signo** es el 7b numérico en `compact` (+0,040 frente a
-  +0,002), y son 4 pp: la lectura «mantiene la tasa de coherencia con la EDA destruida»
-  se sostiene.
+- **Entre los conjuntos que conservan EDA**, el único cambio de signo es el 7b
+  numérico en `compact` (+0,040 frente a +0,002), y son 4 pp: la lectura
+  «mantiene la tasa de coherencia con la EDA destruida» se sostiene. Al quitar
+  toda la EDA el cambio es mayor y se analiza en §12.1.1.
 - **`no_resp` sube `C0` y no toca la trayectoria.** Quitar `resp_rate_bpm`
   eleva la tasa de coherencia agrupada de `C0` entre **0,057 y 0,089** (7b num 0,631 →
   0,705; 7b txt 0,691 → 0,780; 14b num 0,631 → 0,688; 14b txt 0,688 → 0,754) y
@@ -545,11 +563,52 @@ Tasa de coherencia con los cuatro conjuntos (`primary` 12 features · `compact` 
   0,695) y en `C4` el efecto es mixto y pequeño. La caída del 7b textual sigue
   siendo la más fuerte (−0,395). El veredicto no depende de la única feature que
   falla P0; se declara como sensibilidad **post hoc**.
-- La caída del 7b textual es **robusta** (−0,306 y −0,236). No es un artefacto
-  de que EDA aporte 8 de las 12 features con firma.
+- La caída del 7b textual se atenúa con `compact` (−0,306 → −0,236), pero
+  **desaparece al quitar toda la EDA** (`no_eda` +0,032; `ecg_only` −0,075). La
+  caída está localizada en la EDA: no es un artefacto del número de
+  características, pero tampoco una propiedad de las modalidades no
+  electrodérmicas. La subida del 14b también es electrodérmica (numérico
+  +0,120 → −0,066 sin EDA; textual +0,139 → +0,037). Detalle y nulo de
+  composición en §12.1.1.
 - `sensitivity` no aporta nada (idéntico al primario en 12 de 20 celdas y
   difiere como máximo 0,021 en las ocho restantes): `resp_interval_cv` no lo
   cita ninguno de los dos modelos.
+
+#### 12.1.1 Composición y modalidad (post hoc, 2026-12-12)
+
+La tabla anterior mide el efecto de cambiar la tabla, pero no separa “la tabla
+tiene 12 firmas” de “la EDA aporta 8 de ellas”. El análisis posterior añade dos
+conjuntos (`no_eda` 4, `ecg_only` 3), la coherencia por modalidad con media
+macro, el P0 en S2–S4 con LOSO y un nulo de composición que enumera todos los
+subconjuntos del primario del mismo tamaño. Sin llamadas nuevas.
+
+| Brazo | `primary` | `compact` | `no_eda` | `ecg_only` |
+|---|---|---|---|---|
+| 7b numérico | 0,631 → 0,633 (+0,002) | 0,619 → 0,658 (+0,040) | 0,512 → 0,689 (**+0,177**) | 0,597 → 0,689 (+0,092) |
+| 7b textual | 0,691 → 0,385 (**−0,306**) | 0,643 → 0,407 (−0,236) | 0,586 → 0,618 (**+0,032**) | 0,693 → 0,618 (−0,075) |
+| 14b numérico | 0,631 → 0,751 (+0,120) | 0,596 → 0,717 (+0,120) | 0,454 → 0,389 (**−0,066**) | 0,517 → 0,389 (−0,128) |
+| 14b textual | 0,688 → 0,826 (+0,139) | 0,642 → 0,817 (+0,174) | 0,535 → 0,572 (+0,037) | 0,624 → 0,572 (−0,052) |
+
+- **La trayectoria no es una propiedad estable de la firma.** El 7b textual cae
+  −0,306 con el primario y sube +0,032 sin EDA; el 14b numérico sube +0,120 y
+  cae −0,066 sin EDA. La composición de modalidades cambia el signo.
+- **El agregado oculta direcciones opuestas.** En el 7b textual la EDA pasa de
+  0,892 a 0,036 y el ECG de 0,693 a 0,618; en el 14b la EDA sube a 0,997 y el
+  ECG baja (0,517 → 0,389 numérico; 0,624 → 0,572 textual). La media macro da
+  el mismo peso a cada modalidad y confirma que el agregado no es neutral.
+- **El nulo de composición** sitúa `no_eda` en el percentil 93,3 de las
+  Δ(C5−C0) del 7b textual (495 subconjuntos de 4) y `ecg_only` en el 11,0/12,9
+  del 14b textual/numérico (220 subconjuntos de 3): quitar la EDA no es una
+  perturbación típica. `compact` queda cerca de la mediana (54–71).
+- **P0 se repite en S2–S4 (11/12)** y en el LOSO de evaluación (11/11); en
+  desarrollo el LOSO baja a 9–11 al retirar S3, por dos amplitudes SCR. El P0 de
+  desarrollo no es una confirmación independiente.
+
+El veredicto de H5 **no cambia**: la heterogeneidad entre modelos y
+representaciones se mantiene. Lo que se afina es el mecanismo: la caída del 7b
+textual y la subida del 14b son, sobre todo, electrodérmicas. Detalle completo,
+tablas por modalidad, P0 y reproducción en
+[`h5_signature_sensitivity.md`](h5_signature_sensitivity.md).
 
 ### 12.2 Eje de selección (exploratorio)
 
@@ -595,7 +654,9 @@ no cambia el veredicto y la selección no explica el colapso. H5 sigue siendo un
 features citadas y un control aleatorio del mismo tamaño. Esa contraprueba está
 ejecutada en [`h5_suficiencia.md`](h5_suficiencia.md) §12: lo citado **basta
 para reproducir la decisión** (brecha +0,138 en `C0`, +0,433 en `C4`), pero **no
-para decidir bien** (96,9 % de repetición del `stress` erróneo).
+para decidir bien**: en `C4` la rama citada repite el `stress` erróneo en
+145/151 (0,960) y acierta **0,388** frente a **0,548** de la decisión completa
+(7b); en el 14b, **0,826** frente a **0,824**.
 
 ### 12.4 Control de constructo de las afirmaciones verdaderas (E13, 2026-12-07)
 

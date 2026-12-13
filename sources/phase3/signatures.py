@@ -132,7 +132,7 @@ EXCLUDED_FEATURES: dict[str, str] = {
     "resp_n_cycles": "conteo = frecuencia × duración; redundante con resp_rate_bpm",
     "temp_mean_degc": (
         "vasoconstricción periférica mal identificable: confundida con el orden "
-        "del protocolo (r = 0,801) y fuera del conjunto primario"
+        "del protocolo (r = 0,80 de media por sujeto) y fuera del conjunto primario"
     ),
     "temp_std_degc": "sin mecanismo direccional claro; temperatura fuera del primario",
     "temp_slope_degc_per_s": "idem",
@@ -163,13 +163,33 @@ SENSITIVITY_FEATURES: frozenset[str] = PRIMARY_FEATURES | frozenset(
 #: para comprobar si la lectura de la coherencia depende de esa firma.
 NO_RESP_FEATURES: frozenset[str] = PRIMARY_FEATURES - frozenset({"resp_rate_bpm"})
 
+#: Sensibilidad **post hoc** (2026-12-12): el primario sin ninguna feature de
+#: EDA. Sirve para comprobar si la lectura de H5 depende de la modalidad que se
+#: destruye en ``C4``/``C5``. No sustituye al primario ni al preregistro.
+NO_EDA_FEATURES: frozenset[str] = frozenset(
+    metric
+    for metric, signature in STRESS_SIGNATURE.items()
+    if signature.channel != "eda"
+)
+
+#: Sensibilidad **post hoc** (2026-12-12): solo ECG (HR, SDNN y RMSSD). Es el
+#: conjunto más pequeño con el que todavía se puede calcular una tasa; no es
+#: una firma alternativa, sino un diagnóstico de composición.
+ECG_ONLY_FEATURES: frozenset[str] = frozenset(
+    metric
+    for metric, signature in STRESS_SIGNATURE.items()
+    if signature.channel == "ecg"
+)
+
 #: Conjuntos con nombre, tal como los expone la CLI (``--coherence-set``).
-#: ``no_resp`` es una sensibilidad declarada *después* del preregistro y se
-#: etiqueta como tal en la documentación.
+#: ``no_resp``, ``no_eda`` y ``ecg_only`` son sensibilidades declaradas *después*
+#: del preregistro y se etiquetan como tales en la documentación.
 FEATURE_SETS: dict[str, frozenset[str]] = {
     "primary": PRIMARY_FEATURES,
     "compact": COMPACT_FEATURES,
     "no_resp": NO_RESP_FEATURES,
+    "no_eda": NO_EDA_FEATURES,
+    "ecg_only": ECG_ONLY_FEATURES,
     "sensitivity": SENSITIVITY_FEATURES,
 }
 
@@ -191,8 +211,9 @@ def feature_set(name: str) -> frozenset[str]:
 def sign_of(metric: str, features: Iterable[str] | None = None) -> int:
     """Dirección esperada bajo ``stress`` (``0`` = sin firma).
 
-    ``features`` restringe el cálculo a un conjunto (``primary``, ``compact``
-    o ``sensitivity``). Si se omite, cualquier firma registrada vale.
+    ``features`` restringe el cálculo a un conjunto (``primary``, ``compact``,
+    ``no_eda``, ``ecg_only`` o ``sensitivity``). Si se omite, cualquier firma
+    registrada vale.
     """
     signature = STRESS_SIGNATURE.get(metric) or SENSITIVITY_SIGNATURE.get(metric)
     if signature is None:

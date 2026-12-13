@@ -440,6 +440,44 @@ Referencias de escala: el **corpus numérico completo** (2.835 llamadas) sale
 abiertos y reproducible; un frontera cerrado es **exploratorio** por definición
 (§8.2).
 
+### 7.5 Tercera familia para H1 (pendiente, 2026-12-12)
+
+El diseño primario de H1 descansa en dos modelos **Qwen 2.5** (7b y 14b). El
+control `llama3.1:8b` es de otra familia, pero queda 1,9 puntos por debajo de la
+referencia ya en limpio (0,875 frente a 0,894), de modo que su exceso bajo
+degradación no separa el efecto de la capacidad inicial. Para poder decir «los
+LLM» hace falta al menos un tercer modelo de familia distinta que **alcance
+paridad puntual en limpio**; mientras no se mida, H1 se formula como una
+propiedad de Qwen 2.5 en WESAD.
+
+**Candidato:** `gemma2:27b` (Gemma 2, 27B, Q4_K_M), familia distinta y tamaño que
+cabe en una A5000 de 24 GB. `llama3.1:70b` no es viable por memoria y
+`mistral-large` no está disponible en Ollama; no se usan como sustituto.
+
+**Diseño:** el mismo corpus binario `schmidt` sin temperatura, 12 sujetos, 424
+ventanas, representación numérica y prompt sin cambios. Primero `C0_clean` (424
+llamadas); solo si hay paridad puntual en limpio se generan `C4_total_eda` y
+`C5_total_both` (848 llamadas más). Criterio de paridad puntual: la brecha
+`bal_LLM − bal_ref` en `C0` no es inferior a −0,02 y el TOST con δ=0,05 no
+rechaza equivalencia; se reportan ambos y no se afirma paridad con un margen más
+laxo que el del cribado (δ=0,10). Si hay paridad y exceso, H1 se extiende a
+Gemma 2; si hay paridad sin exceso, H1 queda como propiedad de Qwen 2.5; si no
+hay paridad, el brazo es un control negativo más, no un test de H1.
+
+**Ejecución (servidor; una línea por comando):**
+
+```bash
+~/data/launch_lsi.sh --proc pull_model.sh -- --model gemma2:27b
+~/data/launch_lsi.sh --proc smoke_model.sh -- --model gemma2:27b --num-ctx 8192
+~/data/launch_lsi.sh --proc run_ACL.sh --time 08:00:00 -- --proc GENERATE --experiment degradation --subject WESAD --model gemma2:27b --representation numeric --decision-mode binary --nonstress-variant schmidt --temperature exclude --conditions C0_clean
+~/data/launch_lsi.sh --proc run_ACL.sh --time 00:30:00 -- --proc EVALUATE --experiment degradation --subject WESAD --model gemma2:27b --representation numeric --decision-mode binary --nonstress-variant schmidt --temperature exclude --conditions C0_clean
+```
+
+Si la paridad se cumple, repetir `GENERATE` y `EVALUATE` con
+`--conditions C4_total_eda,C5_total_both` y analizar con
+`scripts/analyze_degradation.py`. El resultado se integra solo después de
+verificar digest, motor y cobertura; no se toca `config.json`.
+
 ---
 
 ## 8. Sondeo externo (preregistro, **exploratorio**)

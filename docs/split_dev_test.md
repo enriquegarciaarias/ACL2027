@@ -77,6 +77,37 @@ Los razonamientos de los ejemplos se reescribieron para **no contradecir los
 valores**: meditation ya no afirma "frecuencia cardiaca baja" (en dev su HR es
 ligeramente superior a baseline), sino HRV alta y respiración baja.
 
+### 3.1. Sensibilidad de los ejemplos a la elección de sujetos
+
+La elección de S2–S4 no es neutral. Una auditoría de los **455 triples** posibles
+de sujetos (`scripts/run_fewshot_sensitivity.py --phase audit`) muestra que el
+ejemplo de estrés cambia de HR $z=2{,}09$ a un rango 0,41–3,00, EDA 0,26–2,54 y
+SCR 0–3. En 3/455 triples la EDA del ejemplo de estrés no supera a las clases no
+estrés y en 74/455 el SCR es cero. La dirección se mantiene en HR, pero la
+magnitud no.
+
+Por eso el prompt se deja congelado: cambiarlo invalidaría las 5.670 respuestas
+del corpus primario. La sensibilidad de las **decisiones** se midió en un piloto
+exploratorio (7b, 120 ventanas, cuatro conjuntos de ejemplos) documentado en
+[`fewshot_sensitivity.md`](fewshot_sensitivity.md). El control S2–S4 reproduce
+119/120 decisiones publicadas; S5–S7 y el aleatorio B apenas mueven la política
+(acuerdo 0,975 y 0,983; $\Delta$`balanced` −0,003 y 0,000), mientras que el
+aleatorio A, con un ejemplar de estrés débil (SCR 0), baja a 0,825 y
+$\Delta$`balanced` −0,111, sobre todo por 21/120 no-estrés reclasificados como
+estrés. Los brazos con sujetos de evaluación son diagnósticos y no un split
+válido; el corpus primario no se regenera.
+
+### 3.2. P0 en desarrollo
+
+La firma también se comprobó con los sujetos de desarrollo: **11/12** signos
+coinciden en S2–S4 (el fallo es `resp_rate_bpm`, como en evaluación). El LOSO
+de desarrollo da 9–11 al retirar cada sujeto; retirar **S3** baja a 9/12 y falla
+el umbral por dos amplitudes SCR (`eda_scr_amplitude_max_us` y
+`eda_scr_amplitude_mean_us`). Con tres sujetos, el P0 de desarrollo no es una
+confirmación independiente: se reporta como comprobación de la firma en el
+diseño, no como evidencia de evaluación. Detalle en
+[`h5_signature_sensitivity.md`](h5_signature_sensitivity.md).
+
 ## 4. Controles automáticos
 
 `tests/test_prompt_leakage.py`:

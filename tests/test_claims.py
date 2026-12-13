@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from sources.phase3.claims import (
@@ -495,6 +497,8 @@ def test_response_coherence_counts_and_pairs():
     assert block["evidence_conflict"] is False
     assert [pair["subject"] for pair in block["pairs"]] == ["S7", "S7"]
     assert [pair["coherence"] for pair in block["pairs"]] == ["coherent", "contrary"]
+    assert [pair["metric"] for pair in block["pairs"]] == ["ecg_hr_bpm", "ecg_hr_bpm"]
+    assert [pair["channel"] for pair in block["pairs"]] == ["ecg", "ecg"]
 
 
 def test_response_coherence_abstain_and_conflict_flags():
@@ -559,6 +563,36 @@ def test_summarize_coherence_by_side_does_not_aggregate():
     assert block["by_side"]["stress"]["n_pairs"] == 4
     assert block["by_side"]["non-stress"]["coherence_rate"] == pytest.approx(0.0)
     assert block["by_side"]["stress"]["insufficient"] is False
+
+
+def test_summarize_coherence_by_channel_and_macro():
+    pairs = [
+        {**_pair(coherence="coherent"), "channel": "eda"},
+        {**_pair(coherence="coherent"), "channel": "eda"},
+        {**_pair(coherence="contrary"), "channel": "ecg"},
+        {**_pair(coherence="coherent"), "channel": "resp"},
+    ]
+    block = summarize_coherence(pairs, min_claims=1)
+
+    assert block["by_channel"]["eda"]["coherence_rate"] == pytest.approx(1.0)
+    assert block["by_channel"]["eda"]["n_signed_claims"] == 2
+    assert block["by_channel"]["ecg"]["coherence_rate"] == pytest.approx(0.0)
+    assert block["by_channel"]["resp"]["coherence_rate"] == pytest.approx(1.0)
+    # Media macro: (1 + 0 + 1) / 3, no la tasa ponderada por claim (3/4).
+    assert block["channel_macro"]["rate"] == pytest.approx(2 / 3)
+    assert block["channel_macro"]["n_channels"] == 3
+    assert block["channel_macro"]["channels"] == ["ecg", "eda", "resp"]
+
+
+def test_summarize_coherence_channel_macro_skips_insufficient_modalities():
+    pairs = [
+        {**_pair(coherence="coherent"), "channel": "eda"},
+        {**_pair(coherence="contrary"), "channel": "ecg"},
+    ]
+    block = summarize_coherence(pairs, min_claims=2)
+    assert math.isnan(block["channel_macro"]["rate"])
+    assert block["channel_macro"]["n_channels"] == 0
+    assert set(block["channel_macro"]["insufficient_channels"]) == {"ecg", "eda"}
 
 
 def test_summarize_coherence_response_rates():

@@ -285,6 +285,7 @@ def _claims_and_certainty(
     labels: Mapping[str, str] | None = None,
     *,
     binary: bool = True,
+    include_pairs: bool = False,
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     """Respaldo de claims (H5), certeza lingüística (H2b) y relevancia (H5).
 
@@ -356,6 +357,10 @@ def _claims_and_certainty(
         coherence_pairs, responses=coherence_responses
     )
     coherence_block["set"] = coherence_set
+    if include_pairs:
+        # Solo para diagnósticos de composición: no se escribe en los informes
+        # publicados, donde la tabla de pares sería enorme.
+        coherence_block["pairs"] = coherence_pairs
     coherence_block["bootstrap"] = _coherence_bootstrap_ci(coherence_pairs)
     for side in (STRESS, NON_STRESS):
         coherence_block["by_side"][side]["bootstrap"] = _coherence_bootstrap_ci(
@@ -1055,9 +1060,10 @@ def main(argv: list[str] | None = None) -> None:
         default="primary",
         choices=sorted(FEATURE_SETS),
         help="Conjunto de la firma preregistrada para la coherencia: 'primary' "
-        "(12 features), 'compact' (5, neutraliza el peso de EDA), 'no_resp' "
-        "(primario sin resp_rate_bpm, la única que falla P0; sensibilidad post "
-        "hoc) o 'sensitivity' (primario + resp_interval_cv).",
+        "(12 features), 'compact' (5, neutraliza el peso de EDA), 'no_eda' "
+        "(primario sin EDA), 'ecg_only' (solo ECG), 'no_resp' (primario sin "
+        "resp_rate_bpm, la única que falla P0) o 'sensitivity' (primario + "
+        "resp_interval_cv). Las tres últimas son sensibilidades post hoc.",
     )
     args = parser.parse_args(argv)
 

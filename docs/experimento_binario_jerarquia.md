@@ -21,9 +21,9 @@ fase de de-excitación). La implementación anterior del prompt incluía
 `meditation` en `non-stress`, lo que **no** era la tarea de Schmidt.
 
 Además, la temperatura de pecho es un confusor verificado del orden del
-protocolo (r = 0,801) y la **única modalidad de pecho que no se degrada**. Si el
-modelo la usa, puede amortiguar C1/C2/C4/C5 y atenuar el efecto de degradación
-(H1). Este documento fija, antes de re-ejecutar:
+protocolo (r = 0,80 de media por sujeto) y la **única modalidad de pecho que no
+se degrada**. Si el modelo la usa, puede amortiguar C1/C2/C4/C5 y atenuar el
+efecto de degradación (H1). Este documento fija, antes de re-ejecutar:
 
 1. Qué variantes binarias se reportan y cuál es el primario.
 2. Por qué el primario excluye la temperatura.
@@ -82,8 +82,9 @@ zero-shot no replica ese benchmark.
 
 ## 4. Temperatura: por qué fuera del primario
 
-1. **Confusor verificado:** r = 0,801 entre posición del protocolo y
-   temperatura; 14/15 sujetos con |r| > 0,5.
+1. **Confusor verificado:** r = 0,80 de media por sujeto entre posición del protocolo y
+   temperatura; 14/15 sujetos con |r| > 0,5. El análisis reproducible está en
+   `scripts/analyze_confounders.py`.
 2. **Única modalidad no degradada:** C1 degrada respiración, C2/C4 degradan EDA,
    C5 ambas. `temp` queda intacta. Si codifica la fase, el modelo puede seguir
    infiriendo estrés cuando EDA/resp están destruidas y **atenuar H1**.

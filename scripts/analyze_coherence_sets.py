@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Sensibilidad de la firma de H5: ``primary`` / ``compact`` / ``no_resp`` / ``sensitivity``.
+"""Sensibilidad de la firma de H5 a composición, número y modalidad.
 
 La coherencia de H5 depende de la **tabla de firma** que decide qué features
-cuentan y con qué signo. ``sources/phase3/signatures.py`` congela cuatro
-conjuntos y aquí se miden los cuatro sobre el **mismo** corpus, sin volver a
-llamar al modelo:
+cuentan y con qué signo. ``sources/phase3/signatures.py`` congela los conjuntos
+y aquí se miden sobre el **mismo** corpus, sin volver a llamar al modelo:
 
 - ``primary`` (12 features): el de los informes publicados.
 - ``compact`` (5): neutraliza el peso de la EDA (8 de las 12 son
@@ -13,8 +12,17 @@ llamar al modelo:
 - ``no_resp`` (11): el primario sin ``resp_rate_bpm``, la única feature que
   falla P0 (la frecuencia respiratoria depende de la tarea). Es una
   sensibilidad **post hoc** del 2026-12-08, no parte del preregistro.
+- ``no_eda`` (4): el primario sin ninguna feature de EDA; comprueba si la
+  trayectoria depende de la modalidad que se destruye en ``C4``/``C5``.
+- ``ecg_only`` (3): solo ECG (HR, SDNN y RMSSD), el conjunto mínimo con el que
+  todavía se puede calcular una tasa. Es un diagnóstico de composición, no una
+  firma alternativa.
 - ``sensitivity`` (13): el primario más ``resp_interval_cv``, la única feature
   con firma esperada que no se pudo incluir en el primario.
+
+Cada condición incluye ``by_channel`` y ``channel_macro``: la tasa primaria
+pondera cada claim y la EDA aporta 8 de las 12 firmas, así que la media macro
+da el mismo peso a cada modalidad con denominador suficiente.
 
 Se ejecuta **una vez por brazo** y escribe su propio ``--output``; no toca los
 informes publicados. Reutiliza los cargadores de ``analyze_degradation.py`` para
@@ -60,7 +68,7 @@ from sources.phase2.response_schema import (  # noqa: E402
 from sources.phase3.degradation import resolve_degradation_dir  # noqa: E402
 from sources.phase3.signatures import FEATURE_SETS, feature_set  # noqa: E402
 
-DEFAULT_SETS = ("primary", "compact", "no_resp", "sensitivity")
+DEFAULT_SETS = ("primary", "compact", "no_eda", "ecg_only", "no_resp", "sensitivity")
 
 
 def _fmt(value: Any, ndigits: int = 3) -> str:
@@ -86,6 +94,16 @@ def _condensed(claim_block: dict[str, Any], coherence: dict[str, Any]) -> dict[s
         "against_supported_share": coherence.get("against_supported_share"),
         "zero_confirmation_share": responses.get("zero_confirmation_share"),
         "insufficient": coherence.get("insufficient"),
+        "channel_macro": coherence.get("channel_macro"),
+        "by_channel": {
+            channel: {
+                "n_pairs": aggregate.get("n_pairs"),
+                "n_signed_claims": aggregate.get("n_signed_claims"),
+                "coherence_rate": aggregate.get("coherence_rate"),
+                "insufficient": aggregate.get("insufficient"),
+            }
+            for channel, aggregate in (coherence.get("by_channel") or {}).items()
+        },
         "selection": {
             "n_applicable": selection.get("n_applicable"),
             "n_abstain": selection.get("n_abstain"),

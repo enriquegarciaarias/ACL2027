@@ -327,12 +327,15 @@ propia decisión cuenta como verdadera. La tasa de coherencia usa todas las
 afirmaciones con firma y no la etiqueta de verdad. El preregistro
 [`h5_relevancia.md`](h5_relevancia.md) fijó la firma por clase y la regla de la
 tasa de coherencia antes de medir; el analizador la calcula
-(`--coherence-set primary|compact|sensitivity`) y publica, por condición, la
-tasa de coherencia con IC por sujeto, el desglose por lado de la decisión y la
-forma operativa del hallazgo: `against_supported_share` = proporción de claims
-**verdaderos según la regla** que contradicen la decisión. La tabla del diseño primario está en
-§5.9; el pre-chequeo P0 (11/12; falla solo `resp_rate_bpm` porque `meditation`
-entra en el grupo de comparación) pasa sin tocar la firma. El detalle del
+(`--coherence-set primary|compact|no_eda|ecg_only|no_resp|sensitivity`) y
+publica, por condición, la tasa de coherencia con IC por sujeto, el desglose por
+lado de la decisión y la forma operativa del hallazgo:
+`against_supported_share` = proporción de claims **verdaderos según la regla**
+que contradicen la decisión. La tabla del diseño primario está en §5.9; el
+pre-chequeo P0 (11/12; falla solo `resp_rate_bpm` porque `meditation` entra en
+el grupo de comparación) pasa sin tocar la firma. El P0 se repite en S2–S4
+(11/12) y el LOSO de evaluación deja 11/11; en desarrollo, retirar S3 baja a
+9/12 por dos amplitudes SCR (`analyze_signature_p0.py`). El detalle del
 pre-chequeo sobre el corpus histórico está en
 [`claims_h5.md`](claims_h5.md) §5.7.
 
@@ -525,9 +528,10 @@ python main.py --proc EVALUATE --experiment degradation --model qwen3:14b --repr
 ```
 
 Sensibilidades declaradas: `--coherence-set compact` (5 features, neutraliza que
-EDA sea 8 de 12) y `--coherence-set sensitivity` (primario + `resp_interval_cv`);
-resultados en §5.9.1. El eje de **selección** (¿omite evidencia contraria?)
-se añadió después y está declarado **exploratorio**: §5.9.2.
+EDA sea 8 de 12), `no_eda` (4, sin EDA), `ecg_only` (3), `no_resp` (11) y
+`sensitivity` (primario + `resp_interval_cv`); resultados en §5.9.1. El eje de
+**selección** (¿omite evidencia contraria?) se añadió después y está declarado
+**exploratorio**: §5.9.2.
 
 **Tasa de coherencia / `against_supported_share`** (424 ventanas por condición, 12
 sujetos; cuatro brazos del diseño primario y el control de familia):
@@ -601,8 +605,8 @@ Predicciones y falsadores: [`h5_relevancia.md`](h5_relevancia.md) §6.
 
 #### 5.9.1 Sensibilidad a la tabla de firma
 
-Calibrada con `scripts/analyze_coherence_sets.py`, que recorre los cuatro
-conjuntos en una sola pasada (~10 s por brazo):
+Calibrada con `scripts/analyze_coherence_sets.py`, que recorre los conjuntos
+en una sola pasada (~10 s por brazo):
 
 ```bash
 python scripts/analyze_coherence_sets.py --model qwen3:14b --representation numeric \
@@ -610,8 +614,9 @@ python scripts/analyze_coherence_sets.py --model qwen3:14b --representation nume
 ```
 
 `primary` = 12 features con firma · `compact` = 5 (neutraliza que EDA sea 8 de
-12) · `no_resp` = 11 (sin `resp_rate_bpm`, la única que falla P0; sensibilidad
-post hoc) · `sensitivity` = primario + `resp_interval_cv`.
+12) · `no_eda` = 4 (ECG + respiración, sin EDA; post hoc) · `ecg_only` = 3 (HR,
+SDNN y RMSSD; post hoc) · `no_resp` = 11 (sin `resp_rate_bpm`, la única que
+falla P0; post hoc) · `sensitivity` = primario + `resp_interval_cv`.
 
 **Tasa de coherencia por conjunto** (424 ventanas por condición, 12 sujetos):
 
@@ -619,42 +624,65 @@ post hoc) · `sensitivity` = primario + `resp_interval_cv`.
 |---|---|---:|---:|---:|---:|---:|---:|
 | 7b num. | `primary` | 0,631 | 0,714 | 0,563 | 0,569 | 0,633 | +0,002 |
 | 7b num. | `compact` | 0,619 | 0,718 | 0,585 | 0,594 | 0,658 | **+0,040** |
+| 7b num. | `no_eda` | 0,512 | 0,602 | 0,532 | 0,691 | 0,689 | **+0,177** |
+| 7b num. | `ecg_only` | 0,597 | 0,602 | 0,598 | 0,716 | 0,689 | +0,092 |
 | 7b num. | `no_resp` | 0,705 | 0,714 | 0,627 | 0,561 | 0,633 | −0,072 |
 | 7b num. | `sensitivity` | 0,631 | 0,714 | 0,563 | 0,569 | 0,633 | +0,002 |
 | 7b texto | `primary` | 0,691 | 0,721 | 0,588 | 0,474 | 0,385 | **−0,306** |
 | 7b texto | `compact` | 0,643 | 0,729 | 0,568 | 0,476 | 0,407 | **−0,236** |
+| 7b texto | `no_eda` | 0,586 | 0,604 | 0,559 | 0,632 | 0,618 | **+0,032** |
+| 7b texto | `ecg_only` | 0,693 | 0,604 | 0,673 | 0,631 | 0,618 | −0,075 |
 | 7b texto | `no_resp` | 0,780 | 0,721 | 0,695 | 0,426 | 0,385 | **−0,395** |
 | 7b texto | `sensitivity` | 0,691 | 0,721 | 0,585 | 0,476 | 0,385 | **−0,306** |
 | 14b num. | `primary` | 0,631 | 0,679 | 0,505 | 0,683 | 0,751 | **+0,120** |
 | 14b num. | `compact` | 0,596 | 0,679 | 0,529 | 0,618 | 0,717 | **+0,120** |
+| 14b num. | `no_eda` | 0,454 | 0,519 | 0,398 | 0,334 | 0,389 | **−0,066** |
+| 14b num. | `ecg_only` | 0,517 | 0,519 | 0,444 | 0,328 | 0,389 | −0,128 |
 | 14b num. | `no_resp` | 0,688 | 0,679 | 0,561 | 0,735 | 0,751 | +0,063 |
 | 14b num. | `sensitivity` | 0,634 | 0,679 | 0,526 | 0,684 | 0,751 | **+0,117** |
 | 14b texto | `primary` | 0,688 | 0,750 | 0,877 | 0,755 | 0,826 | **+0,139** |
 | 14b texto | `compact` | 0,642 | 0,727 | 0,858 | 0,694 | 0,817 | **+0,174** |
+| 14b texto | `no_eda` | 0,535 | 0,609 | 0,817 | 0,529 | 0,572 | **+0,037** |
+| 14b texto | `ecg_only` | 0,624 | 0,609 | 0,875 | 0,613 | 0,572 | −0,052 |
 | 14b texto | `no_resp` | 0,754 | 0,750 | 0,924 | 0,829 | 0,826 | +0,072 |
 | 14b texto | `sensitivity` | 0,677 | 0,750 | 0,862 | 0,737 | 0,826 | **+0,149** |
 
-- **El veredicto no depende del conjunto.** Frente al primario, `compact` y
-  `sensitivity` no mueven la tasa de coherencia más de **0,065** (la mayor es `C4` del
-  14b numérico); `no_resp` la sube hasta **0,089** en `C0` y **0,107** en `C2`,
-  y no la toca en `C1` ni `C5`. En ninguna condición cambia la lectura de la
-  trayectoria.
+- **El veredicto se mantiene; la trayectoria depende de la composición.** Frente
+  al primario, `compact` y `sensitivity` no mueven la tasa de coherencia más de
+  **0,065** (la mayor es `C4` del 14b numérico); `no_resp` la sube hasta
+  **0,089** en `C0` y **0,107** en `C2`, y no la toca en `C1` ni `C5`. Pero
+  `no_eda` y `ecg_only` sí cambian el signo: el 7b textual pasa de −0,306 a
+  +0,032 sin EDA y el 14b numérico de +0,120 a −0,066. La lectura «el veredicto
+  no depende de la tabla» se conserva; la lectura «la trayectoria es una
+  propiedad estable de la firma» no.
 - **`no_resp` sube `C0` y no toca `C1`/`C5`.** Quitar `resp_rate_bpm` eleva la
   tasa de coherencia agrupada de `C0` entre 0,057 y 0,089 y el lado `stress` entre 0,013
   y 0,080; en `C1` y `C5`, donde la respiración ya está ausente, no cambia
   nada. La caída del 7b textual se acentúa (−0,395). Es una sensibilidad **post
   hoc** del 2026-12-08, no parte del preregistro, y confirma que el veredicto no
   depende de la única feature que falla P0.
-- **La única trayectoria que se mueve** es la del 7b numérico en `compact`:
-  +0,040 frente a +0,002 en Δ(C5−C0). Son **4 pp** y la lectura
-  («mantiene la tasa de coherencia con la EDA
-  destruida») no cambia; se declara porque es el brazo cuya trayectoria plana
-  descansaba en que EDA aporta 8 de 12 features.
+- **Entre las sensibilidades que conservan EDA**, la única trayectoria que se
+  mueve es la del 7b numérico en `compact`: +0,040 frente a +0,002 en
+  Δ(C5−C0). Son **4 pp** y la lectura («mantiene la tasa de coherencia con la
+  EDA destruida») no cambia. Al quitar toda la EDA el movimiento es mucho
+  mayor: +0,177 en el 7b numérico y +0,032 en el textual; el 14b numérico cae
+  −0,066.
 - **`sensitivity` no aporta**: idéntico al primario en 12 de 20 celdas y como
   máximo 0,021 de diferencia en las ocho restantes. `resp_interval_cv` no lo
   cita ninguno de los dos modelos.
-- **La caída del 7b textual es robusta**: −0,306 con 12 features y −0,236 con 5.
-  La coherencia no se pierde porque la firma tenga demasiadas features de EDA.
+- **La caída del 7b textual se atenúa, pero no es robusta a quitar toda la
+  EDA**: −0,306 con 12 features, −0,236 con 5 y **+0,032** con `no_eda`. La
+  caída está localizada en la EDA; el ECG apenas baja (0,693→0,618) y la
+  respiración sube en `C4` (0,363→0,634). En el 14b, la EDA sube a 0,997 y el
+  ECG baja: el agregado oculta direcciones opuestas. La coherencia por modalidad
+  y la media macro están en §12.1.1 de
+  [`h5_relevancia.md`](h5_relevancia.md) y en
+  [`h5_signature_sensitivity.md`](h5_signature_sensitivity.md).
+- **El nulo de composición** (todos los subconjuntos del primario del mismo
+  tamaño) sitúa `no_eda` en el percentil 93,3 de las Δ(C5−C0) del 7b textual y
+  `ecg_only` en el 11,0/12,9 del 14b textual/numérico: quitar la EDA es una
+  composición extrema, no una perturbación típica. `compact` queda cerca de la
+  mediana (54–71). Es un diagnóstico descriptivo, no una prueba.
 - **El 14b textual en `C2` (0,858–0,877) sigue sin ser comparable**: 32
   respuestas decididas de 424. Es H4 (retirada), no H5.
 
@@ -755,8 +783,10 @@ ventanas válidas y las 30 emparejadas son todas `non-stress` en las tres ramas.
 - **Suficiencia no es corrección**: la afirmación se apoya en `C4`, donde
   **145 de 151** ventanas con `full = stress` y verdad `non-stress` repiten
   `stress` con la rama citada (0,960; el control aleatorio, 4 de 151, 0,026).
-  El estrato P3 agregado es 277/286 (0,969), descriptivo. Lo citado basta para
-  decidir, no para decidir bien.
+  El acierto de la rama citada es **0,388** frente a **0,548** de la decisión
+  completa (7b) y **0,826** frente a **0,824** (14b). El estrato P3 agregado es
+  277/286 (0,969), descriptivo. Lo citado basta para decidir, no para decidir
+  bien.
 - **`C5` no es concluyente** en el 7b (+0,097 con IC que incluye 0; 84 % de
   `stress` en ambas ramas; Manski [−0,071; +0,083]): la política de etiqueta
   domina y la afirmación de suficiencia se restringe a `C0` y `C4`.

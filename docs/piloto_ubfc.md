@@ -1,14 +1,16 @@
-# Brazo externo UBFC-Phys: validación del endpoint de estrés con EDA (primaria) y BVP (sensibilidad)
+# Brazo externo UBFC-Phys: evaluación del endpoint de estrés con EDA (primaria) y BVP (sensibilidad)
 
 **Estado:** **cerrado (2026-12-12)**. Cohorte congelada, fase 0, piloto,
 primaria y sensibilidad ejecutados; 756 llamadas por modelo y 0 inválidas. El
 brazo se cierra con `qwen2.5:7b` (sin 27b) y se integra en `paper/ACL2027`
 (§2.1.3 y Tabla 3.7). Cualquier cambio posterior se registra en §9.
 
-**Naturaleza:** validación externa del **endpoint de estrés** en otro corpus con
-la misma tarea (T1 reposo frente a T2 habla + T3 aritmética). No es un
-experimento principal, no cambia H1–H6 y no sustituye a DREAMT: DREAMT es otra
-tarea (sueño) y UBFC-Phys es la misma tarea en otro corpus.
+**Naturaleza:** comprobación externa de la **dirección del fallo** en el endpoint
+de estrés, con la misma tarea (T1 reposo frente a T2 habla + T3 aritmética). No
+es un test de H1: en limpio el LLM ya está por debajo de la referencia y no hay
+techo contra el que medir la caída. No es un experimento principal, no cambia
+H1–H6 y no sustituye a DREAMT: DREAMT es otra tarea (sueño) y UBFC-Phys es la
+misma tarea en otro corpus.
 
 **Diseño elegido (decisión C, 2026-12-11):** la vista **primaria es solo EDA**
 (`C0`, `C1`, `C2`); el **BVP entra únicamente en una sensibilidad** con la
@@ -561,7 +563,7 @@ cohorte.
 9. **Problemas del corpus**: `s56` con el cuestionario de `s55`; `s40` con el
    vídeo `T3` mal nombrado. El primero afecta al autoinforme; el segundo no
    afecta a las señales.
-10. **n = 12**: suficiente para una validación externa de dirección, no para
+10. **n = 12**: suficiente para una comprobación externa de dirección, no para
     estimaciones finas por sujeto.
 11. **`C4` no está en la primaria**: en la vista EDA-only es idéntica a `C1`;
     la ausencia de núcleo solo se prueba en la sensibilidad, donde el BVP está
@@ -680,13 +682,14 @@ extrae el pulso; con BVP presente y EDA ausente responde a nivel de azar en vez
 de abstenerse. El BVP no rescata la primaria y el brazo externo queda cerrado
 con `qwen2.5:7b`. Sin cambios de código ni de `config.json`.
 
-**Integración en el paper (2026-12-12).** Se añade `§2.1.3 UBFC-Phys:
-validación externa del mismo endpoint` en la metodología, `§3.1.1 Validación
-externa en UBFC-Phys` con la Tabla 3.7 y un párrafo en la conclusión de H1. El
+**Integración en el paper (2026-12-12).** Se añade `§2.1.3 UBFC-Phys: brazo
+externo del mismo endpoint (límite de H1)` en la metodología, `§3.1.1
+Comprobación externa de dirección en UBFC-Phys (límite de H1)` con la Tabla 3.7 y un párrafo en
+la conclusión de H1. El
 paper queda en **33 páginas, 0 *Overfull*/0 *Underfull*, 0 referencias sin
 resolver**. La lectura es explícita: el brazo **no permite estimar el exceso de
 H1** porque en limpio el LLM ya está por debajo de la referencia; se reporta
-como límite de validez externa y validación de dirección, no como confirmación.
+como límite de alcance y comprobación de dirección, no como validación externa.
 H5 sigue fuera de alcance.
 
 Cualquier cambio después de la primera llamada se anota aquí como desviación,

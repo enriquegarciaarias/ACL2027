@@ -1,6 +1,6 @@
 # Experimentos y resultados — visión general
 
-**Actualizado:** 2026-12-08
+**Actualizado:** 2026-12-12
 
 Este documento es el **punto de entrada único** al trabajo experimental del
 proyecto. Contiene, en este orden:
@@ -188,8 +188,8 @@ paper (53 / 30 / 17).
 1. **Primario: 424, `schmidt`.** Excluye `meditation` por constructo (no por
    resultado), conserva `amusement` (parte de Schmidt y contrapeso parcial del
    orden del protocolo) y reproduce el prior del benchmark.
-2. **Temperatura fuera del primario.** Es un confusor verificado (r = 0,801 con
-   la posición) y la **única modalidad de pecho que no se degrada**: podría
+2. **Temperatura fuera del primario.** Es un confusor verificado (r = 0,80 de media por sujeto con
+   la posición; `scripts/analyze_confounders.py`) y la **única modalidad de pecho que no se degrada**: podría
    amortiguar C1/C2/C4/C5 y atenuar H1. El primario ve `ecg`, `eda` y `resp`;
    la sensibilidad con temperatura mide cuánto importa.
 3. **Sensibilidades: 355, 498 y 567.** No se eligen por acierto; se reportan
@@ -584,7 +584,9 @@ control un subconjunto aleatorio del mismo tamaño. Resultado: la evidencia cita
 **+0,433** [0,260; 0,609] en `C4`; 14b **+0,229** [0,168; 0,280] en `C0`), pero
 en `C4`, **145/151** ventanas donde la decisión completa era un `stress` erróneo
 la rama citada repite `stress` (0,960; el control aleatorio, 4/151, 0,026):
-mide consistencia con la decisión, no corrección. En `C5` la brecha cae a
+mide consistencia con la decisión, no corrección. En `C4` la rama citada
+acierta **0,388** frente a **0,548** de la decisión completa (7b) y **0,826**
+frente a **0,824** (14b). En `C5` la brecha cae a
 +0,097 (IC con 0; Manski [−0,071; +0,083]) y domina la política de etiqueta; el
 patrón de `C5` es descriptivo y no sostiene la suficiencia. Detalle y falsadores
 en §12 del preregistro.
@@ -706,7 +708,8 @@ de desarrollo). La definición operativa de las métricas y su jerarquía está 
 | **E12** | **Piloto DREAMT: segunda tarea (estadios de sueño)** | ¿Se sostienen H1–H6 cuando cambian la tarea, la etiqueta y el sensor? | Piloto de 4 sujetos × 20 ventanas × 5 condiciones + `NC_absent` **y cohorte de escala de 12 sujetos** × 10 ventanas por clase × 6 condiciones, en numérico y texto; **tres modelos** | 2.880 (piloto) + 17.280 (escala) | balanced, cobertura, claims, tasa de coherencia, certeza | **Piloto**: LLM 0,300/0,275/0,350/0,362 en limpio frente a referencia 0,494. **Escala** (480 ventanas/condición, 12 sujetos, **servidor 0.40.6**): `acc*` en `C0` 0,315/0,298/0,304 frente a referencia 0,408 y azar 0,250, y los tres empatan (`Δacc*` ⊆ [−0,052; +0,056]); `C4` y `NC_absent` 100 % de abstención en 6/6 brazos; tres modos de fallo bajo degradación (retirada graduada de `qwen`, invariancia de `llama`, selección de `medgemma` con balanced 0,417 en `C3`); `unsupported` ≈ 0; **negativo en accuracy, positivo en el mecanismo** | Ejecutado (**escala en servidor con IC bootstrap sobre sujetos**; el piloto y los runs locales 0.30.7 quedan como desarrollo) · **H6 medido (2026-11-29): no se replica** (calidad sola AUROC 0,49–0,54; Δ ≤ 0,031) y el techo es de evidencia (sin HRV; 16 medidas efectivas) | [`piloto_dreamt.md`](piloto_dreamt.md) · [`escala_dreamt.md`](escala_dreamt.md) |
 | **E13** | **Constructo del fallo total: cero frente a ausencia** | ¿El efecto de `C4`/`C5` se debe a la señal o a codificar el fallo como cero? | Mismas ventanas y prompt; `C4_total_eda`/`C5_total_both` (cero) frente a `C4_missing_eda`/`C5_missing_both` (`not available`), en los brazos y representaciones del diseño | 2 condiciones nuevas por brazo × 567 ventanas = **1.134 por brazo** (424 evaluables por condición); **5 brazos** (7b/14b/llama num., 7b/14b txt) | **`F1*` primaria**, `bal*`, `acc*`, cobertura, claims y abstención | **Ejecutado (2026-12-07, exploratorio de constructo). El contraste no anula el exceso: lo reasigna.** 7b: con cero pierde el recall de no-estrés (`C4` +0,519 [+0,381; +0,649]) y con ausencia el de estrés (+0,251 [+0,106; +0,413]), pero el exceso de `bal*` baja a +0,095 en `C4` (num) y no baja en `C5` txt (+0,392). 14b: con cero pierde solo el recall de estrés (+0,762) y con ausencia **abstiene el 100 %** (exceso +0,901 [+0,835; +0,956]). llama: recupera `C4` (`bal*` +0,505 → +0,114) y conserva el doble fallo en `C5` con cobertura del 23 %. La tasa de veracidad del cero no se mantiene con la ausencia (`supported` 0,768 → 0,754/0,744 en el 7b numérico): la subida era del constructo. La ausencia declarada no es «el rendimiento verdadero»: abstenerse es lo que el prompt pide | **Ejecutado (exploratorio)** | [`degradacion_llm.md`](degradacion_llm.md) §3.1.1 · [`resultados_jerarquia.md`](resultados_jerarquia.md) §5.1.1 · [`metricas.md`](metricas.md) |
 | **E14** | **Claims sin decisión: ¿contienen la decisión?** | ¿Los claims, leídos con una regla fija, reconstruyen la decisión publicada, o la decisión se desacopla de ellos bajo degradación? | Mismo input y tarea que el corpus primario; se elimina `decision` del esquema y se piden solo `claims`. Brazos `R` (regla sobre claims publicados), `S` (claims nuevos) y `N` (permutación por sujeto) | 424 ventanas × 3 condiciones (`C0`/`C4`/`C5`) en el 7b = **1.272** de techo; 424 × 2 (`C0`/`C4`) en el 14b = **848**; total de techo **2.120**. Elegibles confirmadas por `--dry-run`: **2.058** (1.271 + 787) | `bal_fid` de la reconstrucción contra la decisión publicada, `gap_bal` frente al nulo, coherencia `S`/`R`, cobertura e inválidas | **Ejecutado (2026-12-08; 2.058/2.058 llamadas).** `H_desacopla` sostenida: `S(C0)` 0,737/0,811 y `S(C4)` 0,579/0,490; `gap` +0,244/+0,325 en `C0` y +0,101/−0,006 en `C4`; P3 pasa por margen estrecho en el 7b (0,579 frente a 0,60) y concluyente en el 14b (0,490). `H_contiene` y `H_posthoc` no; F1–F5 sin activar. Los claims son diversos y aun así no reconstruyen; E15 contrasta el orden con decisión | **Ejecutado** | [`h5_claims_only.md`](h5_claims_only.md) · [`h5_order.md`](h5_order.md) |
-| **E15** | **Contraste de orden claims → decisión** | ¿Cambian la decisión, su acierto o la coherencia si las afirmaciones se emiten antes de la decisión? | Mismo prompt publicado byte a byte; solo se reordena el bloque de salida. 7b y 14b, `C0`/`C4`, 12 sujetos eval., numérico | **1.634** llamadas (847 + 787) | Decisión, `bal`, cobertura, cambios de lado, coherencia propia/cruzada, reconstrucción, bootstrap por sujeto | Prompt, runner y tests implementados; P0 local `prompt=1.000` y `order=1.000`. **Llamadas pendientes en servidor** | **Implementado · pendiente de ejecución** | [`h5_order.md`](h5_order.md) |
+| **E15** | **Contraste de orden claims → decisión** | ¿Cambian la decisión, su acierto o la coherencia si las afirmaciones se emiten antes de la decisión? | Mismo prompt publicado byte a byte; solo se reordena el bloque de salida. 7b y 14b, `C0`/`C4`, 12 sujetos eval., numérico | **1.634** llamadas (847 + 787); 840 + 787 filas válidas | Decisión, `bal`, cobertura, cambios de lado, coherencia propia/cruzada, reconstrucción, bootstrap por sujeto | **Ejecutado (2026-12-12).** P0 mecánico y de manipulación 1.000. 7b: cambios 202/840 (24,0 %), Δ`bal` +0,049 [−0,001; +0,098], Δaccuracy +0,095 [0,043; +0,151], Δcoherencia +0,052 [0,031; +0,072]; concentrado en `C4` (146 estrés→no-estrés y 11 al revés). 14b: cambios 16/787 (2,0 %), Δ`bal` +0,005 [−0,015; +0,026], Δcoherencia +0,027 [0,010; +0,044]. No confirma ni refuta la «racionalización posterior»; no cambia el veredicto de H5 | **Ejecutado · exploratorio** | [`h5_order.md`](h5_order.md) |
+| **E16** | **Sensibilidad del *few-shot*** | ¿Cambia el contenido del prompt y la decisión si los tres ejemplos salen de otros sujetos? | Auditoría de los 455 triples (sin LLM); piloto 7b, `C0` numérico, 120 ventanas pareadas, cuatro conjuntos: S2–S4, S5–S7 y dos triples aleatorios. Brazos con sujetos de evaluación **diagnósticos**, no un split válido | **480** llamadas (120 × 4) | Rango de los ejemplares, separación estrés/no estrés, acuerdo, Δ`bal`, Δcobertura, cambios de lado y bootstrap por sujeto | Auditoría: HR 0,41–3,00; EDA 0,26–2,54; SCR 0–3; 74/455 triples con SCR cero. **Piloto (7b):** S2–S4 reproduce 119/120; S5–S7 acuerdo 0,975 y Δ`bal` −0,003 [−0,028; +0,024]; aleatorio A 0,825 y −0,111 [−0,174; −0,052], con 21 no-estrés→estrés; aleatorio B 0,983 y 0,000 [−0,021; +0,021] | **Exploratorio · 7b ejecutado** | [`fewshot_sensitivity.md`](fewshot_sensitivity.md) |
 
 ### Ejecución y comparación por modelo
 
@@ -1060,7 +1063,7 @@ satisfactorios para ninguno de los dos modelos.
 
 **Pregunta.** ¿Se sostiene el binario al alinear la tarea con el paper original
 (`non-stress` = `baseline` + `amusement`) y al quitar la temperatura, que no se
-degrada y correlaciona con el orden del protocolo (r = 0,801)?
+degrada y correlaciona con el orden del protocolo (r = 0,80 de media por sujeto)?
 
 **Diseño.** 2 modelos × 5 condiciones × **424 ventanas** de 12 sujetos de
 evaluación (143 de `meditation` descartadas); variante `schmidt`, sin
@@ -1511,12 +1514,13 @@ sostienen; F1–F5 no se activan. `S_vs_truth` en `C4` (0,553/0,488) no mejora l
 decisión publicada (0,639/0,522): quitar el token no corrige. El análisis post
 hoc de redundancia muestra claims diversos (6,51/10,40 pares métrica–dirección
 casi todos únicos) y un sesgo direccional a `decrease`, no una repetición; **no
-se abre E15 en ese piloto**. Detalle completo, falsadores y limitaciones en
-[`h5_claims_only.md`](h5_claims_only.md).
+se abre una sensibilidad de redundancia en ese piloto**. E15 contrasta después
+el orden de salida con la decisión. Detalle completo, falsadores y limitaciones
+en [`h5_claims_only.md`](h5_claims_only.md).
 
 ---
 
-## 3.15 E15 — Contraste de orden claims → decision (implementado, pendiente de ejecución)
+## 3.15 E15 — Contraste de orden claims → decision (ejecutado)
 
 **Pregunta.** Si se piden primero las afirmaciones y después la decisión,
 ¿cambian la decisión, su acierto o la coherencia entre afirmaciones y decisión?
@@ -1532,10 +1536,121 @@ ventana: decisión, `bal`, cobertura, cambios de lado, coherencia propia y
 cruzada, reconstrucción y bootstrap por sujeto. P0 mecánico (prompt y orden) y
 P0 de manipulación (`claims` antes de `decision` en la salida cruda).
 
-**Estado.** Prompt, runner, integración CLI y tests implementados; P0 verificado
-en local (`prompt=1.000`, `order=1.000` en `C0`/`C4` para los dos modelos). **No
-se han ejecutado las llamadas**: requieren el servidor. Detalle, lecturas
-posibles, falsadores y comandos en [`h5_order.md`](h5_order.md).
+**Resultado (2026-12-12).** 1.634/1.634 llamadas. El 7b dejó 840 filas válidas
+(7 inválidas) y el 14b 787 (sin inválidas); en el 14b, 61 abstenciones
+publicadas de `C4` quedan fuera del pareado. P0 mecánico y de manipulación
+`1.000`; F1 y F2 no se activan. Los denominadores de coherencia (1.907–2.001)
+superan `MIN_CLAIMS_FOR_RATE=30`, así que F3 tampoco.
+
+| Brazo | Cond. | n | `bal` pub.→cf (Δ) | Coherencia pub.→cf (Δ) | Cambios de lado |
+|---|---|---|---|---|---:|
+| 7b  | `C0` | 424 | 0,907→0,866 (−0,041) | 0,631→0,676 (+0,045) | 45 (10,6 %) |
+| 7b  | `C4` | 416 | 0,635→0,777 (+0,142) | 0,568→0,627 (+0,059) | 157 (37,7 %) |
+| 7b  | Total | 840 | 0,773→0,822 (+0,049) | 0,600→0,652 (+0,052) | 202 (24,0 %) |
+| 14b | `C0` | 424 | 0,888→0,901 (+0,014) | 0,631→0,664 (+0,033) | 14 (3,3 %) |
+| 14b | `C4` | 363 | 0,522→0,507 (−0,015) | 0,683→0,710 (+0,027) | 2 (0,6 %) |
+| 14b | Total | 787 | 0,765→0,770 (+0,005) | 0,657→0,684 (+0,027) | 16 (2,0 %) |
+
+En el 7b, la accuracy agregada sube +0,095 [0,043; +0,151] y el `bal` +0,049
+[−0,001; +0,098]; la coherencia sube +0,052 [0,031; +0,072]. El cambio se
+concentra en `C4`: 146 ventanas pasan de `stress` publicado a `non-stress`
+claims-first y 11 al revés; en `C0` el saldo es 12 y 33. En el 14b, la accuracy
+cambia −0,003 [−0,016; +0,010], el `bal` +0,005 [−0,015; +0,026] y la coherencia
++0,027 [0,010; +0,044]; solo 16 ventanas cambian de lado. La reconstrucción con
+la firma reproduce la decisión claims-first en 0,728 (7b, `C4`) y 0,994 (14b,
+`C4`); frente a la publicada, 0,510 y 0,989.
+
+**Lectura.** El 7b se ajusta a la segunda fila de las lecturas prefijadas:
+decisiones que cambian y `bal`/coherencia claims-first que mejoran, sobre todo
+en `C4`. Es compatible con que la decisión-first restrinja las afirmaciones,
+pero no prueba que la decisión se formara antes en el modelo; el `bal` agregado
+no es concluyente y en `C0` el 7b empeora. El 14b no encaja en una sola fila:
+decisiones casi estables, `bal` sin cambio y coherencia +0,027. E15 no confirma
+ni refuta la «racionalización posterior»; deja el orden de salida como fuente
+de sensibilidad en el 7b degradado y no cambia el veredicto de H5. Detalle,
+tabla completa y falsadores en [`h5_order.md`](h5_order.md) §9.
+
+## 3.16 E16 — Sensibilidad del *few-shot* (exploratorio)
+
+**Pregunta.** El prompt de WESAD incluye tres ejemplos resueltos, uno por clase,
+con medianas de S2–S4. ¿Cuánto cambia el contenido del *prompt* y la decisión del
+modelo si los ejemplos salen de otros sujetos?
+
+**Diseño.** Dos piezas separadas:
+
+1. **Auditoría de estadísticos (sin LLM).** Se recalculan los ejemplos con los
+   455 triples posibles de los 15 sujetos, con la misma referencia z que el
+   prompt (mediana/IQR de `C0` por sujeto, recorte a ±3). Se publica el rango de
+   cada feature del ejemplo de estrés y su separación frente al máximo de
+   `baseline` y `amusement`.
+2. **Piloto de decisiones.** `qwen2.5:7b`, `C0` numérico, 120 ventanas
+   estratificadas (4 estrés, 4 *baseline* y 2 *amusement* por sujeto de
+   evaluación), las mismas en cuatro brazos: S2–S4 (publicado), S5–S7 y dos
+   triples aleatorios fijados con semilla `20261212`. Métricas pareadas:
+   acuerdo, Δ`balanced`, Δcobertura, cambios de lado, número medio de
+   afirmaciones y bootstrap por sujeto.
+
+**Resultado de la auditoría.** El ejemplo de estrés de S2–S4 tiene HR
+$z=2{,}09$, EDA $z=1{,}26$ y SCR $z=2{,}0$. Sobre los 455 triples, HR va de
+0,41 a 3,00, EDA de 0,26 a 2,54 y SCR de 0 a 3; en 3/455 la EDA del estrés no
+supera a no-estrés y en 74/455 el SCR es cero. La dirección se mantiene en HR,
+la magnitud no.
+
+**Resultado del piloto.** El control S2–S4 reproduce **119/120** decisiones
+publicadas (0,992) y da `balanced accuracy` 0,885 con cobertura 1,0. Frente a
+él, S5–S7 deja el acuerdo en **0,975**, $\Delta$`balanced` **−0,003**
+[−0,028; +0,024] y tres cambios no-estrés→estrés; el aleatorio B (S11, S13,
+S6) da **0,983**, $\Delta$`balanced` **0,000** [−0,021; +0,021] y un cambio en
+cada dirección. El aleatorio A (S15, S8, S9), cuyo ejemplar de estrés tiene
+SCR 0 y HR $z=0{,}72$, baja a **0,825** y $\Delta$`balanced` **−0,111**
+[−0,174; −0,052], con **21/120** ventanas no-estrés reclasificadas como estrés.
+La cobertura no cambia en ningún brazo; el número medio de afirmaciones baja
+0,13–0,32. La política es estable con ejemplares fuertes y se desplaza con uno
+débil: S2–S4 es un caso estable, no el peor caso. El corpus primario no se
+regenera.
+
+**Límite.** Los brazos con sujetos de evaluación son **diagnósticos**, no un
+split válido: introducen estadísticos de test en el prompt. El piloto varía
+**qué** tres ejemplos se usan, no **cuántos**; probar cinco ejemplos o varios
+por clase sería otro experimento, porque no hay más sujetos de desarrollo y
+cambiar el prompt invalidaría el corpus primario. El corpus no se regenera:
+cambiar los ejemplos invalidaría las 5.670 respuestas y la comparabilidad de
+H1–H5. Detalle y comandos en
+[`fewshot_sensitivity.md`](fewshot_sensitivity.md).
+
+## 3.17 Sensibilidad de la firma de H5 (post hoc, 2026-12-12)
+
+**Pregunta.** La firma primaria tiene 12 características y 8 son
+electrodérmicas, justo la modalidad que destruyen `C4`/`C5`. ¿La trayectoria de
+coherencia depende de esa composición? ¿Qué hace cada modalidad por separado?
+
+**Diseño.** Sin llamadas nuevas. Se añaden dos conjuntos: `no_eda` (4: HR,
+SDNN, RMSSD y respiración) y `ecg_only` (3); se calcula la coherencia por
+modalidad y la media macro; se repite P0 en S2–S4 y con LOSO; y se enumera el
+nulo de composición (todos los subconjuntos del primario del mismo tamaño). No
+se toca el corpus, la firma primaria ni el veredicto.
+
+**Resultado.** El veredicto de H5 se mantiene, pero la trayectoria no es una
+propiedad estable de la firma:
+
+- 7b textual: la caída −0,306 se atenúa a −0,236 con `compact` y **desaparece**
+  con `no_eda` (+0,032). La EDA cae de 0,892 a 0,036; el ECG apenas baja
+  (0,693→0,618).
+- 14b numérico: +0,120 con el primario, **−0,066** sin EDA y −0,128 con solo
+  ECG. En el 14b la EDA sube a 0,997 y el ECG baja (0,517→0,389).
+- 7b numérico: el agregado plano (+0,002) oculta EDA −0,264 y ECG +0,092; sin
+  EDA sube +0,177.
+- El nulo de composición sitúa `no_eda` en el percentil 93,3 del 7b textual
+  (495 subconjuntos de 4) y `ecg_only` en el 11,0/12,9 del 14b textual/numérico
+  (220 subconjuntos de 3): quitar la EDA es una composición extrema.
+- P0: 11/12 en S2–S4 y en evaluación; LOSO de evaluación 11/11; en desarrollo
+  cae a 9–11 al retirar S3, por dos amplitudes SCR.
+
+**Lectura.** H5 no cambia; se afina el mecanismo. La caída del 7b textual y la
+subida del 14b son sobre todo electrodérmicas; el agregado primario mezcla
+direcciones opuestas. El P0 de desarrollo no es confirmación independiente.
+Detalle, tablas por modalidad y reproducción en
+[`h5_signature_sensitivity.md`](h5_signature_sensitivity.md).
 
 ---
 
@@ -1597,6 +1712,17 @@ posibles, falsadores y comandos en [`h5_order.md`](h5_order.md).
   que se evalúa). **Ojo:** aunque la ficha esté aquí, su normalización es la que
   usa E1 en producción; la elección se hizo sobre las 705 ventanas (con S2–S4) y
   se declara como desviación 7 en [`split_dev_test.md`](split_dev_test.md) §6.
+- **E15 · Contraste de orden claims-first**: preespecificado y ejecutado, pero
+  exploratorio y sin poder confirmatorio. En el 7b degradado el orden cambia la
+  decisión y la coherencia; en el 14b el efecto es menor. No identifica el orden
+  interno ni cambia el veredicto de H5. Detalle en
+  [`h5_order.md`](h5_order.md) §9.
+- **Sensibilidad de la firma (post hoc, 2026-12-12)**: `no_eda` y `ecg_only`,
+  coherencia por modalidad con media macro, P0 en S2–S4 con LOSO y nulo de
+  composición. El veredicto de H5 no cambia, pero la trayectoria depende de la
+  EDA: el 7b textual pasa de −0,306 a +0,032 sin EDA y el 14b numérico de
+  +0,120 a −0,066. Detalle en
+  [`h5_signature_sensitivity.md`](h5_signature_sensitivity.md).
 
 ## Negativo documentado
 
@@ -1717,8 +1843,16 @@ corrección cara —recalcular E1 con referencia de desarrollo— **no** se ejec
 9. **Piloto claims-only (E14) — cerrado (2026-12-08).** 2.058/2.058 llamadas;
    `H_desacopla` sostenida (`S(C0)` 0,737/0,811; `S(C4)` 0,579/0,490), P3
    concluyente en el 14b y estrecho en el 7b. El análisis de redundancia no
-   justifica E15: los claims son diversos y aun así no reconstruyen. Resultado
-   en [`h5_claims_only.md`](h5_claims_only.md) §9.2.
+   justifica una sensibilidad de redundancia: los claims son diversos y aun así
+   no reconstruyen; E15 contrasta el orden de salida. Resultado en
+   [`h5_claims_only.md`](h5_claims_only.md) §9.2.
+10. **Contraste de orden (E15) — cerrado (2026-12-12).** 1.634/1.634 llamadas;
+    P0 mecánico y de manipulación 1.000. En el 7b, 202/840 cambios de lado
+    (24,0 %), Δ`bal` +0,049 [−0,001; +0,098] y Δcoherencia +0,052
+    [0,031; +0,072], concentrados en `C4`; en el 14b, 16/787 (2,0 %),
+    Δ`bal` +0,005 [−0,015; +0,026] y Δcoherencia +0,027 [0,010; +0,044].
+    No confirma ni refuta la «racionalización posterior» y no cambia H5.
+    Resultado en [`h5_order.md`](h5_order.md) §9.
 
 ---
 
@@ -1738,6 +1872,7 @@ corrección cara —recalcular E1 con referencia de desarrollo— **no** se ejec
 | Verificador de claims y certeza | [`claims_h5.md`](claims_h5.md) |
 | Split desarrollo/evaluación y fuga corregida | [`split_dev_test.md`](split_dev_test.md) |
 | Separabilidad y confusor temporal | [`resolubilidad.md`](resolubilidad.md) |
+| Sensibilidad de la firma de H5 (composición, modalidad, P0 y nulo) | [`h5_signature_sensitivity.md`](h5_signature_sensitivity.md) |
 | Prompt binario (exploratorio) | [`p2_binario.md`](p2_binario.md) |
 | Calibración y conformal (exploratorio) | [`p4_calibracion.md`](p4_calibracion.md) |
 | Representación centrada (exploratorio) | [`e12_resultados.md`](e12_resultados.md) |

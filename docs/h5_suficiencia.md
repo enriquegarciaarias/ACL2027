@@ -506,7 +506,7 @@ el estrato que se interpreta y no una tasa por condición.
 | **P0** | **cumplida** | `p0_export.json`: `cited ∩ prompt` no vacío y control extraíble al **100 %** en las seis celdas (424 registros en cada una: 424/424/424 del 7b y 424/424/424 del 14b); prompt reconstruido **idéntico byte a byte** en **2.544/2.544** registros |
 | **P1** | **sostenida** en los dos brazos | `gap(C0)` = **+0,138** y **+0,229**, IC que excluye 0 en ambos |
 | **P2** | **sostenida** en el primario; **no sostenida** en el secundario | `C4` del 7b **+0,433** (mismo signo); `C4` del 14b **−0,024** [−0,065; 0,000] sobre 82 ventanas |
-| **P3** | **sostenida** en el primario; **no evaluable** en el secundario | 7b: **277/286 = 0,969** (umbral 0,80; C4 145/151 = 0,960, C5 95/97 = 0,979). La P3 es descriptiva de consistencia; la **afirmación de suficiencia** se restringe a `C0` y `C4`, porque la brecha de `C5` no es concluyente bajo Manski. 14b: estrato vacío (`n = 0`) porque sus 3 decisiones `stress` publicadas en `C4` son todas de estrés real |
+| **P3** | **sostenida** en el primario; **no evaluable** en el secundario | 7b: **277/286 = 0,969** (umbral 0,80; C4 145/151 = 0,960, C5 95/97 = 0,979). La P3 es descriptiva de **consistencia con la decisión, no de corrección**; la **afirmación de suficiencia** se restringe a `C0` y `C4`, porque la brecha de `C5` no es concluyente bajo Manski. 14b: estrato vacío (`n = 0`) porque sus 3 decisiones `stress` publicadas en `C4` son todas de estrés real |
 | **P4** | **sostenida** | la dirección de P1 se replica (0,138 y 0,229, los dos positivos) |
 
 El `C5` del 14b **no entra en `P1`–`P4`**: se publica como descriptivo y con la
@@ -601,8 +601,23 @@ decisión completa es `stress` y el aleatorio no lo sostiene, la rama citada
 ### 12.8 Limitaciones observadas
 
 1. **El acuerdo con `full` no es acierto**: en `C4` del 7b, la rama citada
-   acierta 0,388 frente a 0,548 de `full` — la contraprueba mide fidelidad a la
-   decisión publicada, y esa decisión puede ser peor que el subconjunto.
+   acierta 0,388 frente a 0,548 de `full`; en el 14b, 0,826 frente a 0,824.
+   En `C5` del 7b, 0,370 frente a 0,682. La contraprueba mide fidelidad a la
+   decisión publicada, no corrección: esa decisión puede ser peor que el
+   subconjunto, y reproducirla no la mejora.
+
+   | Brazo | Condición | Acierto completa | Acierto citada |
+   |---|---:|---:|---:|
+   | 7b | `C0` | 0,908 | 0,892 |
+   | 7b | `C4` | 0,548 | 0,388 |
+   | 7b | `C5` | 0,682 | 0,370 |
+   | 14b | `C0` | 0,915 | 0,903 |
+   | 14b | `C4` | 0,824 | 0,826 |
+   | 14b | `C5` | 0,826 | 0,829 |
+
+   La tabla compara la rama citada con la decisión completa; no se usa el
+   acierto de la rama aleatoria porque su cobertura y abstención no son
+   comparables.
 2. **La abstención es asimétrica**: 0 en la rama citada frente a 63/65 en la
    aleatoria del 7b, 281 en el `C4` del 14b y **324 en su `C5`**. Dentro de las
    82 ventanas usables del secundario, el 62 % de los controles (51) son más

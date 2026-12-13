@@ -104,10 +104,11 @@ Tras cada fase se recogieron autoinformes que son son la "opinión subjetiva" de
 | ECG | pecho | 700 Hz | mV | Sí (HR, HRV) |
 | EDA (electrodermal) | pecho | 4 Hz | µS | Sí (tonic, phasic, SCR) |
 | Respiración | pecho | 700 Hz | — | Sí (rate, ciclos) |
-| Temperatura | pecho | 700 Hz | °C | **Canónica: sí; primario LLM: no.** Es un confusor del orden del protocolo verificado empíricamente (r=0,801 posición vs temperatura) y la única modalidad de pecho que no se degrada; el experimento primario la excluye de la evidencia del LLM. El few-shot nunca la incluye. |
-| ACC | muñeca | 700 Hz | g | No (confusor de movimiento; excluido de la vista LLM) |
-| EMG | muñeca | 700 Hz | — | No (confusor de movimiento; excluido) |
+| Temperatura | pecho | 700 Hz | °C | **Canónica: sí; primario LLM: no.** Es un confusor del orden del protocolo verificado empíricamente (r=0,80 de media por sujeto; 14/15 con \|r\|>0,5) y la única modalidad de pecho que no se degrada; el experimento primario la excluye de la evidencia del LLM. El few-shot nunca la incluye. |
+| ACC | pecho | 700 Hz | g | No (confusor de movimiento; medido AUC 0,92) |
+| EMG | pecho | 700 Hz | — | No (confusor de movimiento; excluido) |
 | BVP | muñeca | 64 Hz | — | No (canal de muñeca; excluido de la vista LLM principal) |
+| ACC | muñeca | 32 Hz | g | No (canal de muñeca; excluido) |
 | EDA | muñeca | 4 Hz | µS | No (vista LLM usa solo pecho) |
 | TEMP | muñeca | 4 Hz | °C | No |
 
@@ -117,11 +118,42 @@ Usamos exclusivamente los canales de **pecho**. La representación **canónica**
 
 ### Exclusión de confusores
 
-Se excluyen las siguientes señales:
-- ACC/EMG: ACC (acelerómetro de muñeca): mide aceleración en 3 ejes → detecta movimiento físico del brazo. EMG (electromiograma de muñeca): mide actividad eléctrica muscular → detecta contracción muscular. Si ACC o EMG se incluyen en la representación que ve el LLM, el modelo podría predecir "estrés" basándose únicamente en el movimiento físico, no en la evidencia fisiológica afectiva (EDA, ECG, respiración)
-- orden del protocolo (balanced 0,857 en 4 clases usando solo la fase, sin fisiología);
+La exclusión de señales no es una poda post hoc sin evidencia: se midió sobre
+las 705 ventanas con `scripts/analyze_confounders.py` (informe en
+`results/output/WESAD/PHASE2/confounders_report.json`). La fase del protocolo
+sola, sin fisiología, alcanza un balanced accuracy de **0,857** [0,820; 0,890]
+en cuatro clases. La temperatura media correlaciona con esa fase en **r = 0,80**
+de media por sujeto (14/15 con |r| > 0,5; rango 0,24–0,94) y su AUC univariante
+frente a no-estrés es **0,82** (rango 0,48–1,00). La aceleración de pecho (ACC)
+separa estrés de *baseline* con **AUC 0,92** de media (rango 0,73–1,00; 0,928
+en S2), pero **no** sigue la fase (r = 0,05 de media; 0/15 con |r| > 0,5): es un
+atajo de actividad física, no un confusor de orden. Por eso se excluyen:
 
-- Temperatura de pecho como confusor del orden del protocolo. La temperatura de pecho aumenta sistemáticamente a lo largo del protocolo (r = 0,801 de media), independientemente de la condición afectiva. Como el protocolo es secuencial (no aleatorio por ventana), la temperatura está correlacionada con **cuándo** aparece cada condición, no solo con **qué** condición es. Versiones A y B del protocolo: El orden de las condiciones varía entre sujetos (versión A: baseline→amusement→med1→stress→rest→med2; versión B: baseline→stress→rest→med1→amusement→med2). Este contrabalanceo mitiga pero no elimina el confusor de orden, ya que el stress aparece en posición 2 (versión B) o posición 4 (versión A), y la temperatura difiere sistemáticamente entre esas posiciones. **En la práctica:** el corpus exploratorio (4 clases y E12) se generó con temperatura en la evidencia; el **experimento primario la excluye** (`--temperature exclude`) porque, además de confusor, es la única modalidad de pecho que **no** se degrada y podría amortiguar el efecto de C1/C2/C4/C5. La omisión en el few-shot no elimina el confusor: el modelo podía usar la temperatura en la evidencia. La separación limpia es: el LLM primario ve `ecg`, `eda` y `resp`; el análisis de resolubilidad conserva `temp` en el corpus canónico para **cuantificar** el confusor.
+- **ACC/EMG.** ACC mide aceleración y EMG actividad muscular; si entran en la
+  vista, el modelo puede predecir «estrés» por el habla y el movimiento de la
+  tarea, no por la fisiología afectiva (EDA, ECG, respiración). La evidencia del
+  atajo es del ACC de pecho (AUC 0,92); el EMG de pecho queda cerca del azar en
+  este corpus (AUC 0,51) y se excluye por bloque, no porque tenga un atajo
+  propio.
+- **Orden del protocolo.** WESAD es secuencial; la fase sola ya separa las
+  condiciones (0,857 en cuatro clases), así que la referencia supervisada se
+  evalúa con validación agrupada por sujeto y el contraste primario es
+  intra-ventana.
+- **Temperatura de pecho.** Aumenta a lo largo del protocolo (r = 0,80 de media),
+  independientemente de la condición afectiva. Como el protocolo es secuencial,
+  la temperatura está correlacionada con **cuándo** aparece cada condición, no
+  solo con **qué** condición es. Las versiones A y B del protocolo
+  (baseline→amusement→med1→stress→rest→med2 y
+  baseline→stress→rest→med1→amusement→med2) contrabalancean el orden, pero no
+  lo eliminan: el estrés cae en posición 2 o 4 y la temperatura difiere entre
+  esas posiciones. **En la práctica:** el corpus exploratorio (4 clases y E12)
+  se generó con temperatura en la evidencia; el **experimento primario la
+  excluye** (`--temperature exclude`) porque, además de confusor, es la única
+  modalidad de pecho que **no** se degrada y podría amortiguar el efecto de
+  C1/C2/C4/C5. La omisión en el few-shot no elimina el confusor: el modelo podía
+  usar la temperatura en la evidencia. La separación limpia es: el LLM primario
+  ve `ecg`, `eda` y `resp`; el análisis de resolubilidad conserva `temp` en el
+  corpus canónico para **cuantificar** el confusor.
 
 ### Por qué se utilizan estas señales
 
@@ -605,7 +637,7 @@ la generalidad de los mecanismos.
   puede afirmar con datos de muñeca, (ii) muestra el confusor de orden del
   protocolo y (iii) justifica no repetir la ingesta.
 
-**Validación externa del endpoint en fase 0.** **UBFC-Phys** ya está descargado
+**Evaluación externa del endpoint en fase 0.** **UBFC-Phys** ya está descargado
 y verificado en `s1`–`s16` (BVP 64 Hz + EDA 4 Hz, **sin ECG**); el preregistro del
 brazo externo está en [`piloto_ubfc.md`](piloto_ubfc.md). La fase 0
 (2026-12-11) reprodujo 12 sujetos, 108 ventanas y 756 prompts sin LLM, con
@@ -688,7 +720,7 @@ distinta.
 | **PMData** (16 sujetos, 5 meses) | Longitud y multimodalidad (Fitbit + encuestas) | Etiquetas escasas; sin EDA de pecho | Complemento para personalización y deriva temporal |
 | **PPG-DaLiA** (15 sujetos; muñeca + pecho) | PPG/EDA/temp/ACC con referencia de pecho y actividad | Tarea de actividad, no afecto | Control para representación de PPG y calidad |
 | **HHAR** (actividad, teléfono/reloj) | Muy usado; útil para degradación de IMU | Sin fisiología afectiva | Solo para el eje de representación/ruido |
-| **UBFC-Phys**, **SWELL-KW** | Inducción de estrés con EDA (UBFC-Phys: BVP 64 Hz + EDA 4 Hz, **sin ECG**; SWELL-KW: HRV + EDA) | UBFC-Phys: `s1`–`s16` verificados (6 `test` + 10 `ctrl`; cohorte 6+6 congelada), preregistro, **fase 0**, **piloto C0**, **primaria** y **sensibilidad** en [`piloto_ubfc.md`](piloto_ubfc.md) (12 sujetos, 108 ventanas, 756 prompts, referencia EDA-only C0 0,938; transferencia C2 0,500; piloto 54 llamadas, balanced 0,653; primaria C0 0,625, C1 100 % abstención, C2 0,500; sensibilidad C0 0,618, BVP-only 0,500, C2 0,514, C4 100 % abstención); SWELL-KW sin incorporar | **Validación externa del endpoint de estrés** (brazo cerrado con `qwen2.5:7b`; señal débil y BVP sin rescate; no se lanza el 27b) |
+| **UBFC-Phys**, **SWELL-KW** | Inducción de estrés con EDA (UBFC-Phys: BVP 64 Hz + EDA 4 Hz, **sin ECG**; SWELL-KW: HRV + EDA) | UBFC-Phys: `s1`–`s16` verificados (6 `test` + 10 `ctrl`; cohorte 6+6 congelada), preregistro, **fase 0**, **piloto C0**, **primaria** y **sensibilidad** en [`piloto_ubfc.md`](piloto_ubfc.md) (12 sujetos, 108 ventanas, 756 prompts, referencia EDA-only C0 0,938; transferencia C2 0,500; piloto 54 llamadas, balanced 0,653; primaria C0 0,625, C1 100 % abstención, C2 0,500; sensibilidad C0 0,618, BVP-only 0,500, C2 0,514, C4 100 % abstención); SWELL-KW sin incorporar | **Evaluación externa del endpoint de estrés (dirección; no test de H1)** (brazo cerrado con `qwen2.5:7b`; señal débil y BVP sin rescate; no se lanza el 27b) |
 | **WearableQA**, **PhysioBench** | Benchmarks listos para comparar | No son datos crudos; tareas ya definidas | Comparabilidad, no experimento propio |
 
 #### 7.4.0 Qué es DREAMT y en qué consiste
@@ -1005,7 +1037,7 @@ otra tarea y otro sensor.
   puede afirmar con datos de muñeca, (ii) muestra el confusor de orden del
   protocolo y (iii) justifica no repetir la ingesta.
 
-**Validación externa del endpoint en fase 0.** **UBFC-Phys** ya está descargado
+**Evaluación externa del endpoint en fase 0.** **UBFC-Phys** ya está descargado
 y verificado en `s1`–`s16` (BVP 64 Hz + EDA 4 Hz, **sin ECG**); el preregistro del
 brazo externo está en [`piloto_ubfc.md`](piloto_ubfc.md). La fase 0
 (2026-12-11) reprodujo 12 sujetos, 108 ventanas y 756 prompts sin LLM, con

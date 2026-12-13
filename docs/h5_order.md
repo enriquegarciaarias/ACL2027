@@ -2,13 +2,12 @@
 
 **Fecha de fijación:** 2026-12-12, antes de generar ninguna respuesta
 claims-first.
-**Estado:** especificación cerrada; prompt, runner y tests implementados. El
+**Estado:** ejecutado (2026-12-12). Prompt, runner y tests implementados. El
 P0 mecánico se comprobó en local (`prompt=1.000`, `order=1.000` en `C0` y
-`C4` para los dos modelos). **Las llamadas del corpus no se han ejecutado**: el
-job debe lanzarse en el servidor (ver §7). Solo se hizo un smoke aislado de una
-llamada con `qwen2.5:7b` en `/tmp/opencode/order_smoke`, sin usar esos datos
-como resultado. No se ha modificado H5, su veredicto, el prompt publicado, la
-firma, las condiciones ni `config.json`.
+`C4` para los dos modelos) y el P0 de manipulación se cumplió en las 1.634
+llamadas (`claims_before_decision=1.000`). Los resultados están en §9. No se ha
+modificado H5, su veredicto, el prompt publicado, la firma, las condiciones ni
+`config.json`.
 **Complementa a:** [`h5_claims_only.md`](h5_claims_only.md) §7, donde se
 declara que el piloto sin token de decisión **no** es equivalente a invertir el
 orden, y al párrafo de fidelidad de `paper/ACL2027` §4.2.
@@ -177,11 +176,57 @@ no al nodo de login.
 - `claims_first_report.json`: métricas por condición, pooled y bootstrap.
 - `claims_first_rows.jsonl`: filas pareadas para auditoría.
 
-## 9. Relación con el paper
+## 9. Resultados (2026-12-12)
 
-Mientras este contraste no se ejecute, el paper **no** presenta la
-«racionalización posterior fallida» como conclusión: el resumen y la discusión
-la formulan como una hipótesis sobre el orden causal interno y remiten a este
-contraste como extensión. Si los resultados se incorporan, se hará como
-análisis exploratorio preespecificado, con su IC y su límite de alcance, sin
-cambiar el veredicto de H5.
+**Ejecución.** Se completaron las 1.634 llamadas: 847 en el 7b (424 en `C0`,
+423 en `C4`) y 787 en el 14b (424 en `C0`, 363 en `C4`). El 7b dejó 840 filas
+pareadas válidas (7 respuestas generadas inválidas y 1 ventana publicada no
+elegible); el 14b dejó 787 filas válidas. En el 14b, 61 abstenciones publicadas
+de `C4` quedan fuera del pareado. El P0 mecánico pasó (`prompt_match=1.000`,
+`prompt_order=1.000`) y el P0 de manipulación también
+(`claims_before_decision=1.000`): F1 y F2 no se activan. Los denominadores de
+coherencia van de 1.907 a 2.001, así que F3 tampoco se activa
+(`MIN_CLAIMS_FOR_RATE=30`).
+
+La tabla siguiente resume las métricas pareadas. `bal` incluye la abstención
+como error; la coherencia es la propia de cada respuesta (afirmaciones
+claims-first frente a decisión claims-first, o publicadas frente a publicadas).
+
+| Brazo | Cond. | n | `bal` pub.→cf (Δ) | Coherencia pub.→cf (Δ) | Cambios de lado |
+|---|---|---|---|---|---:|
+| 7b  | `C0` | 424 | 0,907→0,866 (−0,041) | 0,631→0,676 (+0,045) | 45 (10,6 %) |
+| 7b  | `C4` | 416 | 0,635→0,777 (+0,142) | 0,568→0,627 (+0,059) | 157 (37,7 %) |
+| 7b  | Total | 840 | 0,773→0,822 (+0,049) | 0,600→0,652 (+0,052) | 202 (24,0 %) |
+| 14b | `C0` | 424 | 0,888→0,901 (+0,014) | 0,631→0,664 (+0,033) | 14 (3,3 %) |
+| 14b | `C4` | 363 | 0,522→0,507 (−0,015) | 0,683→0,710 (+0,027) | 2 (0,6 %) |
+| 14b | Total | 787 | 0,765→0,770 (+0,005) | 0,657→0,684 (+0,027) | 16 (2,0 %) |
+
+**Acierto y decisión.** En el 7b, el `bal` agregado sube +0,049
+[−0,001; +0,098] y la accuracy +0,095 [0,043; +0,151]; en el 14b, el `bal`
+cambia +0,005 [−0,015; +0,026] y la accuracy −0,003 [−0,016; +0,010]. La
+coherencia sube +0,052 [0,031; +0,072] en el 7b y +0,027 [0,010; +0,044] en el
+14b. El cambio del 7b se concentra en `C4`: 146 ventanas pasan de `stress`
+publicado a `non-stress` claims-first y 11 al revés; en `C0` el saldo es 12 y
+33. El 14b cambia poco: 3 `stress`→`non-stress` y 13
+`non-stress`→`stress` en total, con 2 y 0 en `C4`. La reconstrucción con la
+firma reproduce la decisión claims-first en 0,728 (7b, `C4`) y 0,994 (14b,
+`C4`); frente a la publicada, 0,510 y 0,989. En `C0`, las parejas son
+0,774/0,724 y 0,778/0,759.
+
+**Lectura.** El 7b se ajusta a la segunda fila de §5: las decisiones cambian y
+`bal`/coherencia claims-first mejoran, sobre todo en `C4`. Eso es compatible con
+que la decisión-first esté restringiendo las afirmaciones, pero no prueba que la
+decisión se formara antes en el modelo. El `bal` agregado no es concluyente
+(el IC incluye cero) aunque la accuracy sí; la mejora no es uniforme porque en
+`C0` el 7b empeora. El 14b no encaja en una sola fila: decisiones casi
+estables, `bal` sin cambio y coherencia +0,027; se reporta como efecto menor.
+En conjunto, E15 **no confirma ni refuta** la «racionalización posterior»; deja
+el orden de salida como una fuente de sensibilidad del instrumento en el 7b
+degradado y mantiene el veredicto de H5 sin cambios.
+
+## 10. Relación con el paper
+
+El contraste se incorporó al paper §4.2 como análisis exploratorio
+preespecificado, con su IC y su límite de alcance: no identifica el orden
+interno ni cambia el veredicto de H5. La formulación anterior, que lo dejaba
+como extensión pendiente, se sustituyó por los resultados de §9.

@@ -313,7 +313,7 @@ tabla deja el signo en 0 y REM se apoya en movimiento y EDA (desviación D8).
 
 | Feature | Motivo |
 |---|---|
-| `temp_mean_degc`, `temp_std_degc`, `temp_range_degc`, `temp_slope_degc_per_s` | **Confusor de orden de la noche**: la temperatura cutánea sigue el ciclo y el orden de los estadios; es el equivalente del confusor térmico de WESAD (r = 0,801 con la posición del protocolo) |
+| `temp_mean_degc`, `temp_std_degc`, `temp_range_degc`, `temp_slope_degc_per_s` | **Confusor de orden de la noche**: la temperatura cutánea sigue el ciclo y el orden de los estadios; es el equivalente del confusor térmico de WESAD (r = 0,80 de media por sujeto con la posición del protocolo) |
 | `ecg_sdnn_ms`, `ecg_rmssd_ms`, `ecg_n_beats` | **No calculables** en la rama wearable (D7): `IBI` y `BVP` resultaron inutilizables para HRV |
 | `eda_slope_us_per_s` | Deriva/adaptación dentro de la ventana; el signo no es identificable |
 | `ecg_rr_mean_ms` | Inversa aritmética de `ecg_hr_bpm`; duplicaría el peso de HR |

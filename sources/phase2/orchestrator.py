@@ -39,7 +39,11 @@ from sources.common.validation import ValidationError
 from sources.ingestion import discover, features, loader, qc, represent, window
 from sources.ingestion.config import get_ingestion_config
 from sources.ingestion.represent import _opaque_window_id
-from sources.phase2.abstention_policy import POLICY_META, apply_abstention_policy
+from sources.phase2.abstention_policy import (
+    ALL_POLICIES,
+    POLICY_META,
+    apply_abstention_policy,
+)
 from sources.phase2.development_split import (
     DEV_SUBJECTS,
     SPLIT_VERSION,
@@ -98,6 +102,21 @@ CONDITION_CLEAN = "C0_clean"
 #: Estado de la respuesta cuando la compuerta de consistencia fuerza la
 #: abstención (el LLM había emitido una decisión concreta).
 GATE_STATUS = "gate_abstention"
+
+
+def _sample_window_ids(window_ids: list[str], k: int | None) -> list[str]:
+    """Muestra sistemática de ``k`` ventanas repartidas por todo el registro.
+
+    Es la misma selección ciega que usa el barrido de degradación para los
+    pilotos: recorre el registro ordenado con paso constante, sin consultar
+    etiquetas. ``None``, ``0`` o ``k >= len`` devuelven todas las ventanas.
+    """
+    ordered = sorted(window_ids)
+    if not k or int(k) >= len(ordered):
+        return ordered
+    k = int(k)
+    step = len(ordered) / k
+    return [ordered[int(i * step)] for i in range(k)]
 
 
 def _gate_values(numeric_row: Mapping[str, Any] | None) -> dict[str, float | None] | None:
@@ -562,6 +581,7 @@ def build_execution_manifest(
     condition_ids: list[str] | None = None,
     negative_controls: list[str] | None = None,
     config: LlmExperimentConfig | None = None,
+    sample_windows: int | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """Construye el manifiesto de ejecución factorial para una lista de sujetos.
 
@@ -578,6 +598,8 @@ def build_execution_manifest(
         config: configuración experimental de LLM (se usa para calcular
             el hash de caché del prompt). Si no se proporciona, se usan
             valores por defecto.
+        sample_windows: piloto; si se indica, toma ``k`` ventanas por sujeto
+            con la misma muestra sistemática y ciega del barrido de degradación.
 
     Returns:
         dict sujeto -> lista de entradas de manifiesto.
@@ -639,12 +661,22 @@ def build_execution_manifest(
         for row in window_rows:
             window_by_id[row["window_id"]] = row
 
+        selected_ids: set[str] | None = None
+        if sample_windows:
+            selected_ids = set(
+                _sample_window_ids(
+                    [row["window_id"] for row in window_rows], sample_windows
+                )
+            )
+
         entries: list[dict[str, Any]] = []
 
         for rep in representations:
             rep_rows = reps[rep]
             for rep_row in rep_rows:
                 window_id = rep_row["window_id"]
+                if selected_ids is not None and window_id not in selected_ids:
+                    continue
                 window_row = window_by_id.get(window_id)
                 duration_s = window_row.get("duration_s")
                 payload = rep_row.get("payload")
@@ -745,6 +777,7 @@ def run_orchestrator(
     gate_max_hard_failures: int = DEFAULT_MAX_HARD_FAILURES,
     gate_max_soft_failures: int = DEFAULT_MAX_SOFT_FAILURES,
     gate_tolerance_scale: float = 1.0,
+    sample_windows: int | None = None,
 ) -> dict[str, Any]:
     """Ejecuta el orquestador factorial para una lista de sujetos.
 
@@ -767,6 +800,8 @@ def run_orchestrator(
         gate_max_hard_failures: fallos ``hard`` tolerados por la compuerta.
         gate_max_soft_failures: fallos ``soft`` tolerados por la compuerta.
         gate_tolerance_scale: laxitud de las tolerancias de la compuerta.
+        sample_windows: piloto; si se indica, limita a ``k`` ventanas por
+            sujeto con la muestra sistemática del barrido.
 
     Returns:
         dict con resumen de ejecución por sujeto.
@@ -817,6 +852,7 @@ def run_orchestrator(
             condition_ids=condition_ids,
             negative_controls=negative_controls,
             config=config,
+            sample_windows=sample_windows,
         )
         entries = manifest.get(subject, [])
 
@@ -1101,6 +1137,67 @@ def run_orchestrator(
     return summary
 
 
+def _csv_values(raw: Any) -> list[str]:
+    """Separa una lista CLI por comas, sin vacíos."""
+    return [item.strip() for item in str(raw or "").split(",") if item.strip()]
+
+
+def _parse_control_conditions(raw: Any) -> list[str]:
+    """Condiciones de ``run_phase2``; ``none`` omite C0."""
+    values = _csv_values(raw)
+    if not values:
+        return [CONDITION_CLEAN]
+    if len(values) == 1 and values[0].lower() == "none":
+        return []
+    return values
+
+
+def _parse_control_prompt_variants(raw: Any) -> list[str]:
+    """Una sola política de abstención para el piloto de controles."""
+    policy = str(raw or "").strip()
+    if not policy:
+        return [PROMPT_VARIANT_BASE]
+    if policy not in ALL_POLICIES:
+        raise ValidationError(
+            f"política de abstención no válida: {policy!r}; "
+            f"valores permitidos: {ALL_POLICIES}",
+            where="orchestrator.run_phase2",
+        )
+    return [policy]
+
+
+def _parse_control_negative_controls(raw: Any) -> list[str]:
+    """Controles negativos de ``run_phase2``; por defecto, los cuatro."""
+    if raw is None or not str(raw).strip():
+        return [NC_SHUFFLED, NC_ZERO, NC_NAN, NC_ABSENT]
+    values = _csv_values(raw)
+    if len(values) == 1 and values[0].lower() == "none":
+        return []
+    invalid = [value for value in values if value not in ALL_NEGATIVE_CONTROLS]
+    if invalid:
+        raise ValidationError(
+            f"controles negativos no válidos: {invalid}; "
+            f"valores permitidos: {ALL_NEGATIVE_CONTROLS}",
+            where="orchestrator.run_phase2",
+        )
+    return list(dict.fromkeys(values))
+
+
+def _parse_control_representations(raw: Any) -> list[str]:
+    """Representaciones LLM de ``run_phase2``; por defecto, numérica y textual."""
+    if raw is None or not str(raw).strip():
+        return [REPRESENTATION_NUMERIC, REPRESENTATION_TEXT]
+    values = _csv_values(raw)
+    allowed = (REPRESENTATION_NUMERIC, REPRESENTATION_TEXT)
+    invalid = [value for value in values if value not in allowed]
+    if invalid:
+        raise ValidationError(
+            f"representaciones no válidas: {invalid}; valores permitidos: {allowed}",
+            where="orchestrator.run_phase2",
+        )
+    return list(dict.fromkeys(values))
+
+
 def run_phase2() -> None:
     """Punto de entrada para la Fase 2 desde ``main.py --proc PHASE2``.
 
@@ -1209,10 +1306,17 @@ def run_phase2() -> None:
         consistency_gate = False
     gate_tolerance_scale = float(llm_defaults.get("consistency_tolerance_scale", 1.0))
 
-    representations = [REPRESENTATION_NUMERIC, REPRESENTATION_TEXT]
-    prompt_variants = [PROMPT_VARIANT_BASE]
-    condition_ids = [CONDITION_CLEAN]
-    negative_controls = [NC_SHUFFLED, NC_ZERO, NC_NAN, NC_ABSENT]
+    representations = _parse_control_representations(
+        getattr(args, "representations", None)
+    )
+    prompt_variants = _parse_control_prompt_variants(
+        getattr(args, "prompt_policy", None)
+    )
+    condition_ids = _parse_control_conditions(getattr(args, "conditions", None))
+    negative_controls = _parse_control_negative_controls(
+        getattr(args, "negative_controls", None)
+    )
+    sample_windows = getattr(args, "sample_windows", None)
 
     writeLog(
         "info",
@@ -1220,6 +1324,7 @@ def run_phase2() -> None:
         f"[PHASE2] Sujetos: {subjects}, representaciones: {representations}, "
         f"variantes: {prompt_variants}, condiciones: {condition_ids}, "
         f"controles negativos: {negative_controls}, "
+        f"muestra por sujeto: {sample_windows or 'todas'}, "
         f"repeticiones: {repetitions}, semillas: {seeds}, "
         f"compuerta de consistencia: {'on' if consistency_gate else 'off'} "
         f"(tolerance_scale={gate_tolerance_scale})",
@@ -1266,6 +1371,7 @@ def run_phase2() -> None:
             force=force,
             consistency_gate=consistency_gate,
             gate_tolerance_scale=gate_tolerance_scale,
+            sample_windows=sample_windows,
         )
 
         subj_summary = summary["subjects"].get(subject, {})

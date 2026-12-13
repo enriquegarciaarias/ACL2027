@@ -39,6 +39,9 @@ def _args(**overrides) -> SimpleNamespace:
         noGate=False,
         nonstress_variant=None,
         prompt_policy=None,
+        negative_controls=None,
+        representations=None,
+        sample_windows=None,
         temperature=None,
         coherence_set=None,
         hierarchy=False,
@@ -323,6 +326,23 @@ def test_dry_run_plan_estimates_calls(monkeypatch):
     assert plan["experiment"] == "controls"
     assert plan["estimated_llm_calls"] == 10 * 5 * 2  # ventanas × condiciones × reps
     assert plan["runner"].endswith("run_phase2")
+
+
+def test_controls_estimate_nc_absent_pilot(monkeypatch):
+    """El plan de PHASE2 respeta condiciones none, NC_absent y muestra."""
+    monkeypatch.setattr(pipelines, "_n_windows", lambda subject: 10)
+    calls = pipelines._estimate_calls(
+        "controls",
+        ["S5", "S6"],
+        _args(
+            conditions="none",
+            negative_controls="NC_absent",
+            representations="numeric",
+            sample_windows=2,
+        ),
+    )
+    # 2 sujetos × 2 ventanas muestreadas × 1 NC × 1 representación.
+    assert calls == 4
 
 
 def test_dry_run_plan_evaluate_uses_compare_runner(monkeypatch):

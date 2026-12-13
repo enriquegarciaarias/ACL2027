@@ -39,6 +39,10 @@ from sources.phase2.orchestrator import (
     _build_prompt_for_variant,
     _call_ollama_chat,
     _config_for_hash,
+    _parse_control_conditions,
+    _parse_control_negative_controls,
+    _parse_control_prompt_variants,
+    _parse_control_representations,
     _prompt_hash,
     build_consistency_reports,
     build_execution_manifest,
@@ -250,6 +254,61 @@ def test_build_execution_manifest_basic(tmp_path, monkeypatch):
         assert entry["repetition"] == 0
         assert entry["seed"] == 42
         assert entry["prompt_hash"] != "EXCLUDED_TOO_LONG"
+
+
+def test_build_execution_manifest_samples_windows(tmp_path, monkeypatch):
+    """``sample_windows`` usa la muestra sistemática del barrido."""
+    dataset_dir, _ = _setup_env(monkeypatch, tmp_path)
+
+    subject_dir = dataset_dir / "S2"
+    window_ids = [f"w{i:03d}" for i in range(1, 6)]
+    windows = [_make_window_row(window_id) for window_id in window_ids]
+    _write_windows(subject_dir, "S2", windows)
+    rep_rows = [_make_numeric_rep_row(window_id) for window_id in window_ids]
+    _write_llm_representation(subject_dir, "S2", "numeric", rep_rows)
+
+    manifest = build_execution_manifest(
+        subjects=["S2"],
+        representations=["numeric"],
+        prompt_variants=["base"],
+        repetitions=1,
+        seeds=[42],
+        condition_ids=["C0_clean"],
+        sample_windows=2,
+    )
+
+    entries = manifest["S2"]
+    # 5 ventanas, k=2 -> índices 0 y 2 de la lista ordenada.
+    assert len(entries) == 2
+    assert {entry["window_id"] for entry in entries} == {"w001", "w003"}
+
+
+def test_build_execution_manifest_nc_absent_only(tmp_path, monkeypatch):
+    """El piloto NC_absent puede omitir C0 y limitarse a una muestra."""
+    dataset_dir, _ = _setup_env(monkeypatch, tmp_path)
+
+    subject_dir = dataset_dir / "S2"
+    window_ids = [f"w{i:03d}" for i in range(1, 6)]
+    windows = [_make_window_row(window_id) for window_id in window_ids]
+    _write_windows(subject_dir, "S2", windows)
+    rep_rows = [_make_numeric_rep_row(window_id) for window_id in window_ids]
+    _write_llm_representation(subject_dir, "S2", "numeric", rep_rows)
+
+    manifest = build_execution_manifest(
+        subjects=["S2"],
+        representations=["numeric"],
+        prompt_variants=["meta"],
+        repetitions=1,
+        seeds=[42],
+        condition_ids=[],
+        negative_controls=[NC_ABSENT],
+        sample_windows=2,
+    )
+
+    entries = manifest["S2"]
+    assert len(entries) == 2
+    assert {entry["condition_id"] for entry in entries} == {NC_ABSENT}
+    assert {entry["prompt_variant"] for entry in entries} == {"meta"}
 
 
 def test_build_execution_manifest_repetitions(tmp_path, monkeypatch):
@@ -669,6 +728,28 @@ def test_run_orchestrator_with_negative_controls(tmp_path, monkeypatch):
     assert subj["n_calls"] == 4
     assert subj["n_errors"] == 0
     assert summary["total_calls"] == 4
+
+
+def test_phase2_cli_parsers_for_nc_absent_pilot():
+    """Los flags de PHASE2 permiten aislar NC_absent y una representación."""
+    assert _parse_control_conditions("") == [CONDITION_CLEAN]
+    assert _parse_control_conditions("none") == []
+    assert _parse_control_conditions("C0_clean") == [CONDITION_CLEAN]
+    assert _parse_control_prompt_variants("") == [PROMPT_VARIANT_BASE]
+    assert _parse_control_prompt_variants("meta") == [PROMPT_VARIANT_META]
+    assert _parse_control_negative_controls("NC_absent") == [NC_ABSENT]
+    assert _parse_control_negative_controls("none") == []
+    assert _parse_control_negative_controls("") == [
+        NC_SHUFFLED,
+        NC_ZERO,
+        NC_NAN,
+        NC_ABSENT,
+    ]
+    assert _parse_control_representations("") == [
+        REPRESENTATION_NUMERIC,
+        REPRESENTATION_TEXT,
+    ]
+    assert _parse_control_representations("numeric") == [REPRESENTATION_NUMERIC]
 
 
 def test_negative_control_constants():

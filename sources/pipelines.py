@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from sources.common.common import logger, processControl, writeLog
+from sources.phase2.negative_controls import ALL_NEGATIVE_CONTROLS
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -44,8 +45,6 @@ EXPERIMENTS: tuple[str, ...] = (
 )
 DEFAULT_EXPERIMENT = "controls"
 
-#: Condiciones del experimento ``controls`` (C0 + controles negativos).
-CONTROL_CONDITIONS: int = 5
 #: Condiciones efectivas del barrido de degradación.
 DEGRADATION_CONDITIONS: int = 5
 #: Representaciones LLM por defecto en ``controls``.
@@ -797,6 +796,30 @@ def _estimate_calls(experiment: str, subjects: Sequence[str], args: Any) -> int 
         else None
     )
     if experiment == "controls":
+        # ``run_phase2`` permite aislar NC_absent (sin C0), elegir una
+        # representación y limitar la muestra. El plan debe reflejarlo para no
+        # estimar 5 condiciones y 2 vistas cuando el piloto hace 1 y 1.
+        if conditions_arg:
+            n_conditions = (
+                0
+                if conditions_arg.strip().lower() == "none"
+                else len([c for c in conditions_arg.split(",") if c.strip()])
+            )
+        else:
+            n_conditions = 1
+        nc_arg = str(getattr(args, "negative_controls", "") or "").strip()
+        if not nc_arg:
+            n_negative = len(ALL_NEGATIVE_CONTROLS)
+        elif nc_arg.lower() == "none":
+            n_negative = 0
+        else:
+            n_negative = len([c for c in nc_arg.split(",") if c.strip()])
+        reps_arg = str(getattr(args, "representations", "") or "").strip()
+        n_representations = (
+            len([r for r in reps_arg.split(",") if r.strip()])
+            if reps_arg
+            else CONTROLS_REPRESENTATIONS
+        )
         n_reps = int(
             ((processControl.defaults or {}).get("llm", {}) or {}).get(
                 "repetitions", 1
@@ -804,8 +827,8 @@ def _estimate_calls(experiment: str, subjects: Sequence[str], args: Any) -> int 
         )
         return (
             total_windows
-            * (n_conditions or CONTROL_CONDITIONS)
-            * CONTROLS_REPRESENTATIONS
+            * (n_conditions + n_negative)
+            * n_representations
             * max(n_reps, 1)
         )
     if experiment == "degradation":

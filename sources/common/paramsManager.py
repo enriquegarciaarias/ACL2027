@@ -160,7 +160,9 @@ def manageArgs():
         '--conditions',
         type=str,
         default='',
-        help="Condiciones separadas por comas (p. ej. 'C0_clean,C4_total_eda').",
+        help="Condiciones separadas por comas (p. ej. 'C0_clean,C4_total_eda'). "
+             "En el experimento 'controls', 'none' omite C0 y deja solo los "
+             "controles negativos.",
     )
     parser.add_argument(
         '--decision-mode',
@@ -185,10 +187,25 @@ def manageArgs():
         type=str,
         default=None,
         choices=list(ALL_POLICIES),
-        help="GENERATE degradation: política de abstención. base es la primaria "
-             "y no cambia el corpus; meta permite abstenerse solo por juicio "
-             "del modelo; no_abstain fuerza una decisión. Las variantes se "
-             "escriben en un directorio separado.",
+        help="GENERATE degradation/controls: política de abstención. base es la "
+             "primaria y no cambia el corpus; meta permite abstenerse solo por "
+             "juicio del modelo; no_abstain fuerza una decisión. En degradation "
+             "las variantes se escriben en un directorio separado.",
+    )
+    parser.add_argument(
+        '--negative-controls',
+        type=str,
+        default=None,
+        help="PHASE2/controls: controles negativos separados por comas "
+             "(NC_shuffled, NC_zero, NC_nan, NC_absent). Sin la bandera se "
+             "ejecutan los cuatro; 'none' los omite.",
+    )
+    parser.add_argument(
+        '--representations',
+        type=str,
+        default=None,
+        help="PHASE2/controls: representaciones LLM separadas por comas "
+             "(numeric, text). Sin la bandera se ejecutan ambas.",
     )
     parser.add_argument(
         '--temperature',
@@ -261,7 +278,8 @@ def manageArgs():
         type=int,
         default=None,
         help="Pilotos: K ventanas por sujeto repartidas por todo el registro "
-             "(muestra sistemática, ciega a las etiquetas).",
+             "(muestra sistemática, ciega a las etiquetas). Se aplica a "
+             "degradation y a PHASE2/controls.",
     )
     parser.add_argument(
         '--repetitions',

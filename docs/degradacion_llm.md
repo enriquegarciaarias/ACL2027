@@ -305,24 +305,49 @@ primaria es `base` y **no se toca**:
 | `meta` | abstenerse solo si el modelo no puede defender ninguna etiqueta; los valores ausentes no bastan por sí solos; la confianza baja no equivale a abstención | `{modelo}_meta` |
 | `no_abstain` | fuerza una decisión | `{modelo}_no_abstain` |
 
-El piloto compara `base` y `meta` en `C0_clean`, `C4_missing_eda` y
-`C5_missing_both` con una muestra sistemática de ventanas. `no_abstain` sirve
-como cota superior de cobertura, no como variante publicable. Ejemplo de
-lanzamiento (servidor, 14b; sustituir `--model` por el 7b para replicar):
+El piloto compara `base`, `meta` y `no_abstain` en `C0_clean`,
+`C4_missing_eda` y `C5_missing_both` con una muestra sistemática de ventanas
+(piloto corto: S5–S8, 20 ventanas por sujeto). `no_abstain` sirve como cota
+superior de cobertura y como control de manipulación, no como variante
+publicable. El piloto usa el diseño primario (`schmidt`, sin temperatura).
+Ejemplo de lanzamiento (servidor, 14b primario `qwen3:14b`; sustituir
+`--model` por `qwen2.5:7b` para replicar):
 
 ```bash
-~/data/launch_lsi.sh --proc run_ACL.sh --time 02:00:00 -- --proc GENERATE --experiment degradation --subject WESAD --model qwen2.5:14b --decision-mode binary --conditions C0_clean,C4_missing_eda,C5_missing_both --sample-windows 40 --prompt-policy meta
+~/data/launch_lsi.sh --proc run_ACL.sh --time 01:00:00 -- --proc GENERATE --experiment degradation --subject WESAD --model qwen3:14b --decision-mode binary --nonstress-variant schmidt --temperature exclude --conditions C0_clean,C4_missing_eda,C5_missing_both --sample-windows 20 --subjects S5,S6,S7,S8 --prompt-policy meta
 ```
 
 El control de manipulación `NC_absent` (todas las features ausentes) se ejecuta
-aparte en el orquestador de controles negativos con
-`prompt_variants=["base", "meta"]`: si `meta` decide en ese control, se comporta
-como `no_abstain` y la política no es defendible. El barrido de degradación no
-genera `NC_absent` y no debe usarse para esa comprobación.
+aparte en el orquestador de controles negativos. Si `meta` decide en ese
+control, se comporta como `no_abstain` y la política no es defendible. El
+barrido de degradación no genera `NC_absent` y no debe usarse para esa
+comprobación.
 
-El analizador no resuelve por sí solo el sufijo `_meta`; para el piloto hay que
-pasar el directorio explícito:
+El piloto de `NC_absent` usa una sola representación (numérica), omite C0 y
+limita la muestra por sujeto. Se lanza una vez por política (los registros
+quedan separados por `prompt_variant`):
 
 ```bash
-srun --partition=A5000 --gres=gpu:1 --cpus-per-task=4 --mem=8G --time=00:15:00 bash -lc 'cd ~/data/proyectos/ACL2027 && source .venv/bin/activate && python scripts/analyze_degradation.py --degradation-dir results/output/WESAD/PHASE2/degradation_binary_schmidt/qwen2.5_14b_meta --decision-mode binary --conditions C0_clean,C4_missing_eda,C5_missing_both'
+~/data/launch_lsi.sh --proc run_ACL.sh --time 00:40:00 -- --proc GENERATE --experiment controls --subject WESAD --subjects S5,S6,S7,S8 --conditions none --negative-controls NC_absent --representations numeric --sample-windows 20 --prompt-policy meta --model qwen3:14b --noGate
+```
+
+Repetir con `--prompt-policy no_abstain`. `--noGate` aísla la política del
+prompt: la compuerta de consistencia también puede forzar abstención en
+`NC_absent` y ocultaría si el modelo decidió. Sin `--noGate`, leer
+`decision_llm` en lugar de `decision`. No se debe usar `--conditions none`
+fuera de `controls`.
+
+El piloto de 14b (S5–S8, 20 ventanas) mostró cobertura 1,0 en `C4`/`C5` tanto
+para `meta` como para `no_abstain`, sin una ventaja consistente de `meta`:
+acc 0,839/0,855 frente a 0,855/0,855; ECE 0,282/0,228 frente a 0,161/0,136.
+El piloto no es representativo (P0 9/12 en la muestra de cuatro sujetos) y no
+cambia H1/H5; la comparación válida es `meta` frente a `no_abstain` en las
+mismas 240 ventanas.
+
+El analizador no resuelve por sí solo el sufijo `_meta`; para el piloto hay que
+pasar el directorio explícito (repetir con `qwen3_14b` para `base`,
+`qwen3_14b_no_abstain` para la cota y el slug del 7b para replicar):
+
+```bash
+srun --partition=A5000 --gres=gpu:1 --cpus-per-task=4 --mem=8G --time=00:15:00 bash -lc 'cd ~/data/proyectos/ACL2027 && source .venv/bin/activate && python scripts/analyze_degradation.py --degradation-dir results/output/WESAD/PHASE2/degradation_binary_schmidt_notemp/qwen3_14b_meta --decision-mode binary --nonstress-variant schmidt --temperature exclude --conditions C0_clean,C4_missing_eda,C5_missing_both'
 ```

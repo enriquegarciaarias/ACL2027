@@ -332,10 +332,11 @@ con todas las features ausentes (`NC_absent`), se comporta como `no_abstain` y
 falla el test de manipulación. La evaluación de esta política se diseña aparte
 (piloto `C0` / `C4_missing` / `NC_absent`) y no modifica H1 ni H5.
 
-En el barrido de degradación se selecciona con `--prompt-policy`; en el
-orquestador factorial, con `prompt_variants=["meta"]`. En ambos casos la
-política `base` es la única que sostiene el corpus publicado y las variantes se
-escriben en directorios separados.
+En el barrido de degradación se selecciona con `--prompt-policy` y las
+variantes se escriben en directorios separados. En el orquestador factorial de
+controles también se usa `--prompt-policy`; los registros de cada política
+quedan separados por `prompt_variant`, no por directorio. En ambos casos la
+política `base` es la única que sostiene el corpus publicado.
 
 ### 1.6. Variantes del endpoint binario
 

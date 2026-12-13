@@ -14,6 +14,7 @@ Patrón común heredado de PSRI y SLIP, con mejoras propuestas incorporadas.
 """
 from sources.common.common import processControl, logger, writeLog
 from sources.common.utils import configLoader, dbTimestamp
+from sources.phase2.abstention_policy import ALL_POLICIES
 from sources.phase2.binary_variants import NONSTRESS_VARIANTS
 
 import argparse
@@ -178,6 +179,16 @@ def manageArgs():
         help="Clases de WESAD que forman non-stress en el prompt binario. "
              "schmidt (default) = baseline + amusement; baseline, no_amusement "
              "y all son sensibilidades declaradas.",
+    )
+    parser.add_argument(
+        '--prompt-policy',
+        type=str,
+        default=None,
+        choices=list(ALL_POLICIES),
+        help="GENERATE degradation: política de abstención. base es la primaria "
+             "y no cambia el corpus; meta permite abstenerse solo por juicio "
+             "del modelo; no_abstain fuerza una decisión. Las variantes se "
+             "escriben en un directorio separado.",
     )
     parser.add_argument(
         '--temperature',

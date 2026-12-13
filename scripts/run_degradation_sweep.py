@@ -60,6 +60,11 @@ from sources.phase2.development_split import (
     TEST_SUBJECTS,
     split_warning,
 )
+from sources.phase2.abstention_policy import (
+    ALL_POLICIES,
+    POLICY_BASE,
+    apply_abstention_policy,
+)
 from sources.phase2.binary_variants import (
     DEFAULT_NONSTRESS_VARIANT,
     NONSTRESS_VARIANTS,
@@ -113,7 +118,10 @@ def repetition_seeds(base_seed: int, repetitions: int) -> list[int]:
     return [int(base_seed) + r for r in range(int(repetitions))]
 
 
-def existing_pairs(path: Path) -> tuple[set[tuple[str, str, int]], int]:
+def existing_pairs(
+    path: Path,
+    prompt_policy: str = POLICY_BASE,
+) -> tuple[set[tuple[str, str, int]], int]:
     """Ternas ``(ventana, condición, repetición)`` ya respondidas.
 
     Devuelve también cuántas respuestas con ``timeout`` se reintentarán. Un
@@ -123,6 +131,10 @@ def existing_pairs(path: Path) -> tuple[set[tuple[str, str, int]], int]:
 
     Los corpus anteriores a las repeticiones no tienen el campo
     ``repetition``: se interpretan como repetición 0 (la del ``--seed`` base).
+    Los corpus anteriores a las políticas de abstención no tienen
+    ``prompt_policy``: se interpretan como ``base``. Al reanudar con otra
+    política no se reutilizan respuestas de la anterior, aunque compartan
+    ``--output-dir``.
     """
     existing: set[tuple[str, str, int]] = set()
     n_retry = 0
@@ -135,6 +147,8 @@ def existing_pairs(path: Path) -> tuple[set[tuple[str, str, int]], int]:
         try:
             record = json.loads(line)
         except json.JSONDecodeError:      # línea a medio escribir
+            continue
+        if (record.get("prompt_policy") or POLICY_BASE) != prompt_policy:
             continue
         if record.get("status") == "timeout":
             n_retry += 1
@@ -191,6 +205,7 @@ def output_directory(
     nonstress_variant: str = DEFAULT_NONSTRESS_VARIANT,
     temperature_mode: str = "include",
     repetitions: int = 1,
+    prompt_policy: str = POLICY_BASE,
 ) -> Path:
     """Directorio de salida: representación × tarea × variante × modelo × R.
 
@@ -203,8 +218,17 @@ def output_directory(
     temperatura invalidaría cualquier comparación. Las repeticiones añaden
     ``_rep{R}``: el corpus de una sola pasada es el que sostiene las cifras
     publicadas y no debe mezclarse con el de repeticiones.
+
+    Las políticas de abstención distintas de ``base`` añaden un sufijo al
+    directorio del modelo. Así un piloto ``meta`` no reutiliza ni sobrescribe
+    las respuestas del corpus primario.
     """
-    return degradation_output_dir(
+    if prompt_policy not in ALL_POLICIES:
+        raise ValueError(
+            f"política de abstención no válida: {prompt_policy!r}; "
+            f"valores permitidos: {ALL_POLICIES}"
+        )
+    path = degradation_output_dir(
         OUTPUT_DIR.parent,
         model,
         representation=representation,
@@ -213,6 +237,9 @@ def output_directory(
         temperature_mode=temperature_mode,
         repetitions=repetitions,
     )
+    if prompt_policy != POLICY_BASE:
+        path = path.parent / f"{path.name}_{prompt_policy}"
+    return path
 
 
 def load_windows(subject: str) -> dict[str, dict[str, Any]]:
@@ -237,12 +264,13 @@ def run_subject(
     nonstress_variant: str = DEFAULT_NONSTRESS_VARIANT,
     include_temperature: bool = True,
     sample_windows: int | None = None,
+    prompt_policy: str = POLICY_BASE,
 ) -> dict[str, Any]:
     responses_path = output_dir / f"{subject}.responses.jsonl"
     output_dir.mkdir(parents=True, exist_ok=True)
     classes = variant_classes(nonstress_variant)
 
-    existing, n_retry = existing_pairs(responses_path)
+    existing, n_retry = existing_pairs(responses_path, prompt_policy)
     if n_retry:
         print(
             f"[DEG] {subject}: {n_retry} respuestas con timeout se reintentarán "
@@ -335,6 +363,7 @@ def run_subject(
                     decision_mode=decision_mode,
                     nonstress_classes=classes,
                 )
+            prompt = apply_abstention_policy(prompt, prompt_policy)
             assert_no_leakage(prompt)
 
             for repetition, seed in pending:
@@ -363,6 +392,7 @@ def run_subject(
                     "decision_mode": decision_mode,
                     "nonstress_variant": nonstress_variant,
                     "nonstress_classes": list(classes),
+                    "prompt_policy": prompt_policy,
                     "include_temperature": include_temperature,
                     "window_id": window_id,
                     "window_id_opaque": _opaque_window_id(window_id),
@@ -470,6 +500,15 @@ def main(argv: list[str] | None = None) -> None:
         "(default: schmidt = baseline + amusement). Las demás son sensibilidades.",
     )
     parser.add_argument(
+        "--prompt-policy",
+        choices=list(ALL_POLICIES),
+        default=POLICY_BASE,
+        help="Política de abstención del prompt. 'base' es la primaria y no "
+        "cambia el corpus; 'meta' permite abstenerse solo por juicio del "
+        "modelo; 'no_abstain' fuerza una decisión. Las políticas distintas de "
+        "'base' escriben en un directorio separado.",
+    )
+    parser.add_argument(
         "--temperature",
         choices=["include", "exclude"],
         default="include",
@@ -531,6 +570,7 @@ def main(argv: list[str] | None = None) -> None:
             args.nonstress_variant,
             args.temperature,
             repetitions=len(seeds),
+            prompt_policy=args.prompt_policy,
         )
 
     ensure_model_available(config.model)
@@ -568,6 +608,7 @@ def main(argv: list[str] | None = None) -> None:
                 "representation": args.representation,
                 "decision_mode": args.decision_mode,
                 "nonstress_variant": args.nonstress_variant,
+                "prompt_policy": args.prompt_policy,
                 "temperature_mode": args.temperature,
                 "repetitions": len(seeds),
                 "seeds": seeds,
@@ -586,7 +627,8 @@ def main(argv: list[str] | None = None) -> None:
     print(
         f"Barrido de degradación | sujetos={subjects} | condiciones={conditions} | "
         f"representación={args.representation} | tarea={args.decision_mode} | "
-        f"variante={args.nonstress_variant} | temperatura={args.temperature} | "
+        f"variante={args.nonstress_variant} | política={args.prompt_policy} | "
+        f"temperatura={args.temperature} | "
         f"modelo={config.model} | repeticiones={len(seeds)} (semillas={seeds}) | "
         f"think={config.think} | few_shot={not args.no_few_shot} | "
         f"salida={output_dir}"
@@ -602,6 +644,7 @@ def main(argv: list[str] | None = None) -> None:
         "decision_mode": args.decision_mode,
         "nonstress_variant": args.nonstress_variant,
         "nonstress_classes": list(variant_classes(args.nonstress_variant)),
+        "prompt_policy": args.prompt_policy,
         "temperature_mode": args.temperature,
         "include_temperature": args.temperature == "include",
         "repetitions": len(seeds),
@@ -625,6 +668,7 @@ def main(argv: list[str] | None = None) -> None:
             nonstress_variant=args.nonstress_variant,
             include_temperature=args.temperature == "include",
             sample_windows=args.sample_windows,
+            prompt_policy=args.prompt_policy,
         )
         summary["subjects"][subject] = result
         for key in total:

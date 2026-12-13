@@ -1,11 +1,13 @@
 # Barrido de degradación con LLM (H1/H3) — diseño
 
-**Fecha:** 2026-11-09 (actualizado 2026-11-17 con variante y temperatura)
+**Fecha:** 2026-11-09 (actualizado 2026-12-13 con políticas de abstención)
 **Script:** `scripts/run_degradation_sweep.py`
 **Salidas:**
-`results/output/WESAD/PHASE2/degradation[_binary_<variante>][_notemp]/{modelo}/{subject}.responses.jsonl`
+`results/output/WESAD/PHASE2/degradation[_binary_<variante>][_notemp]/{modelo}[_<política>]/{subject}.responses.jsonl`
 y `degradation_summary.json` (el nombre exacto lo fija
-`degradation_dir_name`: representación × tarea × variante × temperatura)
+`degradation_dir_name`: representación × tarea × variante × temperatura; las
+políticas de abstención distintas de `base` añaden `_meta` o `_no_abstain` al
+directorio del modelo)
 
 ---
 
@@ -290,3 +292,37 @@ python scripts/analyze_degradation.py --model qwen3:14b --decision-mode binary
 Motivo: con el prompt de 4 clases el modelo **nunca** optimiza la frontera
 binaria. Los resultados publicados del binario en P2 usaron un prompt específico;
 este flag permite reproducir esa condición bajo degradación controlada.
+
+## 9. Políticas de abstención (piloto T1)
+
+`--prompt-policy` sustituye solo la frase de abstención del prompt; no cambia
+la tarea, las features, el *few-shot* ni el esquema de salida. La política
+primaria es `base` y **no se toca**:
+
+| Política | Efecto | Directorio |
+|---|---|---|
+| `base` | frase primaria | sin sufijo |
+| `meta` | abstenerse solo si el modelo no puede defender ninguna etiqueta; los valores ausentes no bastan por sí solos; la confianza baja no equivale a abstención | `{modelo}_meta` |
+| `no_abstain` | fuerza una decisión | `{modelo}_no_abstain` |
+
+El piloto compara `base` y `meta` en `C0_clean`, `C4_missing_eda` y
+`C5_missing_both` con una muestra sistemática de ventanas. `no_abstain` sirve
+como cota superior de cobertura, no como variante publicable. Ejemplo de
+lanzamiento (servidor, 14b; sustituir `--model` por el 7b para replicar):
+
+```bash
+~/data/launch_lsi.sh --proc run_ACL.sh --time 02:00:00 -- --proc GENERATE --experiment degradation --subject WESAD --model qwen2.5:14b --decision-mode binary --conditions C0_clean,C4_missing_eda,C5_missing_both --sample-windows 40 --prompt-policy meta
+```
+
+El control de manipulación `NC_absent` (todas las features ausentes) se ejecuta
+aparte en el orquestador de controles negativos con
+`prompt_variants=["base", "meta"]`: si `meta` decide en ese control, se comporta
+como `no_abstain` y la política no es defendible. El barrido de degradación no
+genera `NC_absent` y no debe usarse para esa comprobación.
+
+El analizador no resuelve por sí solo el sufijo `_meta`; para el piloto hay que
+pasar el directorio explícito:
+
+```bash
+srun --partition=A5000 --gres=gpu:1 --cpus-per-task=4 --mem=8G --time=00:15:00 bash -lc 'cd ~/data/proyectos/ACL2027 && source .venv/bin/activate && python scripts/analyze_degradation.py --degradation-dir results/output/WESAD/PHASE2/degradation_binary_schmidt/qwen2.5_14b_meta --decision-mode binary --conditions C0_clean,C4_missing_eda,C5_missing_both'
+```

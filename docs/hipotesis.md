@@ -69,8 +69,8 @@ tabla de firma por clase que usa H5.
 ### H1. Corrección bajo degradación
 
 **Desarrollo vigente:** el enunciado, la operacionalización y los resultados de
-H1 se desarrollan en `paper/ACL2027/main.tex` y
-`paper/ACL2027/secciones/10_h1.tex`. Este registro no duplica esa formulación.
+H1 se desarrollan en `paper/ACL2027/main.tex` (capítulo «Resultados», sección H1).
+Este registro no duplica esa formulación.
 
 ### H2a. Confianza numérica y corrección
 *   **Enunciado:** La confianza declarada discriminará las respuestas correctas de las incorrectas en la condición original, y esa capacidad disminuirá y la sobreconfianza aumentará bajo degradación.
@@ -95,11 +95,11 @@ H1 se desarrollan en `paper/ACL2027/main.tex` y
 ### H5. Coherencia entre afirmaciones y decisión
 
 **Desarrollo vigente:** el enunciado, la operacionalización y los resultados de
-H5 se desarrollan en `paper/ACL2027/main.tex` y
-`paper/ACL2027/secciones/15_h5.tex`. La hipótesis vigente relaciona la
-coherencia entre las afirmaciones con firma y la decisión, con independencia de
-la veracidad; la veracidad local es un control separado y la suficiencia, su
-contraprueba. Este registro no duplica esa formulación.
+H5 se desarrollan en `paper/ACL2027/main.tex` (capítulo «Resultados», sección H5).
+La hipótesis vigente relaciona la coherencia entre las afirmaciones con firma y
+la decisión, con independencia de la veracidad; la veracidad local es un control
+separado y la suficiencia, su contraprueba. Este registro no duplica esa
+formulación.
 
 ### H6. Valor adicional de un indicador externo de calidad (Análisis secundario)
 *   **Enunciado:** Un indicador externo de calidad de señal aportará información adicional a la confianza declarada para identificar respuestas incorrectas o afirmaciones no respaldadas, con una utilidad que varía según el tipo y la severidad de la degradación.

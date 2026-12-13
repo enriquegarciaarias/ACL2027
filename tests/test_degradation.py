@@ -304,6 +304,70 @@ def test_print_per_class_table_silent_without_per_class(capsys):
     assert out == ""   # nada: sin per_class no hay tabla que imprimir
 
 
+def test_output_directory_separates_abstention_policies(tmp_path, monkeypatch):
+    """Las políticas meta/no_abstain no comparten directorio con la primaria."""
+    import run_degradation_sweep as sweep
+
+    monkeypatch.setattr(sweep, "OUTPUT_DIR", tmp_path)
+
+    base = sweep.output_directory("numeric", "stress_binary", "qwen3:14b")
+    meta = sweep.output_directory(
+        "numeric", "stress_binary", "qwen3:14b", prompt_policy="meta"
+    )
+    forced = sweep.output_directory(
+        "numeric", "stress_binary", "qwen3:14b", prompt_policy="no_abstain"
+    )
+
+    assert base == tmp_path.parent / "degradation_binary_schmidt" / "qwen3_14b"
+    assert meta.parent == base.parent
+    assert meta.name == "qwen3_14b_meta"
+    assert forced.name == "qwen3_14b_no_abstain"
+    assert len({base, meta, forced}) == 3
+
+
+def test_existing_pairs_filters_by_prompt_policy(tmp_path):
+    """Al reanudar, no se reutilizan respuestas de otra política."""
+    import json
+
+    import run_degradation_sweep as sweep
+
+    path = tmp_path / "S5.responses.jsonl"
+    rows = [
+        {
+            "window_id": "w1",
+            "condition_id": "C0_clean",
+            "status": "valid_response",
+            "prompt_policy": "base",
+        },
+        {
+            "window_id": "w2",
+            "condition_id": "C0_clean",
+            "status": "valid_response",
+            "prompt_policy": "meta",
+        },
+        {
+            "window_id": "w3",
+            "condition_id": "C0_clean",
+            "status": "valid_response",
+        },
+        {
+            "window_id": "w4",
+            "condition_id": "C0_clean",
+            "status": "timeout",
+            "prompt_policy": "meta",
+        },
+    ]
+    path.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+
+    meta, meta_retry = sweep.existing_pairs(path, "meta")
+    base, base_retry = sweep.existing_pairs(path, "base")
+
+    assert meta == {("w2", "C0_clean", 0)}
+    assert meta_retry == 1
+    assert base == {("w1", "C0_clean", 0), ("w3", "C0_clean", 0)}
+    assert base_retry == 0
+
+
 def test_existing_pairs_retries_timeouts(tmp_path):
     """Un timeout no es una respuesta: se reintenta al relanzar."""
     import json

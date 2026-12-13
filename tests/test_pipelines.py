@@ -38,6 +38,7 @@ def _args(**overrides) -> SimpleNamespace:
         compare_models="",
         noGate=False,
         nonstress_variant=None,
+        prompt_policy=None,
         temperature=None,
         coherence_set=None,
         hierarchy=False,
@@ -77,6 +78,7 @@ def test_generate_degradation_argv():
             representation="text",
             conditions="C0_clean,C4_total_eda",
             subjects="S5,S6",
+            prompt_policy="meta",
             allowDev=True,
         ),
     )
@@ -84,8 +86,11 @@ def test_generate_degradation_argv():
     assert "--representation" in argv and "text" in argv
     assert "--conditions" in argv and "C0_clean,C4_total_eda" in argv
     assert "--subjects" in argv and "S5,S6" in argv
+    assert "--prompt-policy" in argv and "meta" in argv
     assert "--allow-dev" in argv
     assert "--think" not in argv
+    default = pipelines.build_generate_argv("degradation", _args())
+    assert "--prompt-policy" not in default
 
 
 def test_generate_degradation_passes_think():

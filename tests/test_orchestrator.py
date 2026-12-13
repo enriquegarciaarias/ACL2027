@@ -11,6 +11,10 @@ import pytest
 from sources.common.common import processControl
 from sources.common.paths import atomic_write_jsonl
 from sources.ingestion import represent, window
+from sources.phase2.abstention_policy import (
+    BASE_ABSTENTION_RULE,
+    META_ABSTENTION_RULE,
+)
 from sources.phase2.consistency import should_abstain
 from sources.phase2.llm_config import LlmExperimentConfig
 from sources.phase2.negative_controls import (
@@ -26,11 +30,13 @@ from sources.phase2.negative_controls import (
 from sources.phase2.orchestrator import (
     CONDITION_CLEAN,
     PROMPT_VARIANT_BASE,
+    PROMPT_VARIANT_META,
     PROMPT_VARIANT_NO_ABSTAIN,
     PROMPT_VARIANT_PARAPHRASE,
     REPRESENTATION_NUMERIC,
     REPRESENTATION_TEXT,
     _build_manifest_entry,
+    _build_prompt_for_variant,
     _call_ollama_chat,
     _config_for_hash,
     _prompt_hash,
@@ -685,8 +691,33 @@ def test_constant_values():
     assert PROMPT_VARIANT_BASE == "base"
     assert PROMPT_VARIANT_PARAPHRASE == "paraphrase"
     assert PROMPT_VARIANT_NO_ABSTAIN == "no_abstain"
+    assert PROMPT_VARIANT_META == "meta"
     assert REPRESENTATION_NUMERIC == "numeric"
     assert REPRESENTATION_TEXT == "text"
+
+
+def test_meta_variant_replaces_abstention_rule_and_keeps_schema():
+    """La variante meta cambia la política, no el esquema de decisión."""
+    text = "Subject reference: EDA mean 2.4 uS; HR mean 72 bpm."
+    base_prompt = _build_prompt_for_variant(
+        {}, text, "w001", 60.0, 32768, PROMPT_VARIANT_BASE
+    )
+    meta_prompt = _build_prompt_for_variant(
+        {}, text, "w001", 60.0, 32768, PROMPT_VARIANT_META
+    )
+
+    assert BASE_ABSTENTION_RULE in base_prompt
+    assert META_ABSTENTION_RULE not in base_prompt
+    assert BASE_ABSTENTION_RULE not in meta_prompt
+    assert META_ABSTENTION_RULE in meta_prompt
+    assert (
+        '"decision": "baseline" | "stress" | "amusement" | '
+        '"meditation" | "abstain"'
+    ) in meta_prompt
+    assert (
+        meta_prompt.replace(META_ABSTENTION_RULE, BASE_ABSTENTION_RULE, 1)
+        == base_prompt
+    )
 
 
 def _make_chat_config(max_retries: int = 0) -> LlmExperimentConfig:

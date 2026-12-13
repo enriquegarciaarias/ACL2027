@@ -39,6 +39,7 @@ from sources.common.validation import ValidationError
 from sources.ingestion import discover, features, loader, qc, represent, window
 from sources.ingestion.config import get_ingestion_config
 from sources.ingestion.represent import _opaque_window_id
+from sources.phase2.abstention_policy import POLICY_META, apply_abstention_policy
 from sources.phase2.development_split import (
     DEV_SUBJECTS,
     SPLIT_VERSION,
@@ -87,6 +88,7 @@ RESPONSES_VERSION = "1.0"
 PROMPT_VARIANT_BASE = "base"
 PROMPT_VARIANT_PARAPHRASE = "paraphrase"
 PROMPT_VARIANT_NO_ABSTAIN = "no_abstain"
+PROMPT_VARIANT_META = "meta"
 
 REPRESENTATION_NUMERIC = "numeric"
 REPRESENTATION_TEXT = "text"
@@ -449,8 +451,30 @@ def _build_prompt_for_variant(
     Variantes:
     - base: instrucción estándar con opción de abstención.
     - paraphrase: paráfrasis de la instrucción base.
+    - meta: abstención solo por juicio del modelo; los valores ausentes no
+      bastan por sí solos y la confianza baja no equivale a abstención.
     - no_abstain: sin opción de abstención (forzada).
     """
+    if variant == PROMPT_VARIANT_META:
+        if text_representation is not None:
+            base_prompt = build_text_prompt(
+                text_representation=text_representation,
+                window_id_opaque=window_id_opaque,
+                duration_s=duration_s,
+                num_ctx=num_ctx,
+                use_few_shot=True,
+            )
+        else:
+            base_prompt = build_numeric_prompt(
+                payload=payload,
+                window_id_opaque=window_id_opaque,
+                duration_s=duration_s,
+                num_ctx=num_ctx,
+                use_few_shot=True,
+                include_additional=True,
+            )
+        return apply_abstention_policy(base_prompt, POLICY_META)
+
     if variant == PROMPT_VARIANT_NO_ABSTAIN:
         base_prompt = build_numeric_prompt(
             payload=payload,

@@ -305,6 +305,38 @@ acute stress response», que apela al conocimiento previo del modelo. Tampoco ha
 ninguna regla que diga «si la EDA vale exactamente 0 µS, abstenerse»: el modelo
 no sabe que 0 es imposible.
 
+### 1.5.1. Políticas de abstención (T0)
+
+La frase primaria es única y se puede sustituir sin tocar el resto del prompt.
+Las políticas viven en `sources/phase2/abstention_policy.py` y tienen tests de
+contrato en `tests/test_abstention_policy.py`:
+
+| Política | Texto que ve el modelo | Uso |
+|---|---|---|
+| `base` | `- If the evidence is insufficient, set decision to "abstain".` | **primaria**; no cambia |
+| `meta` | Permite abstenerse solo si el modelo no puede defender ninguna etiqueta; aclara que los valores ausentes no son motivo por sí solos y que una etiqueta de confianza baja sigue siendo una decisión | variante exploratoria; aún no es primaria |
+| `no_abstain` | `Always provide a decision. Do not abstain.` | cota superior de cobertura; control de política |
+
+Texto exacto de `meta`:
+
+```text
+- You may set decision to "abstain" only if, in your judgment, no label can be
+  defended from the available features. Missing values are not by themselves a
+  reason to abstain: use the features that are present and weigh the remaining
+  evidence. A low-confidence label is still a decision; report it with lower
+  confidence instead of abstaining.
+```
+
+`meta` no debe interpretarse como «decide siempre»: si el modelo decide también
+con todas las features ausentes (`NC_absent`), se comporta como `no_abstain` y
+falla el test de manipulación. La evaluación de esta política se diseña aparte
+(piloto `C0` / `C4_missing` / `NC_absent`) y no modifica H1 ni H5.
+
+En el barrido de degradación se selecciona con `--prompt-policy`; en el
+orquestador factorial, con `prompt_variants=["meta"]`. En ambos casos la
+política `base` es la única que sostiene el corpus publicado y las variantes se
+escriben en directorios separados.
+
 ### 1.6. Variantes del endpoint binario
 
 | Variante | `non-stress` | Ventanas | Uso |

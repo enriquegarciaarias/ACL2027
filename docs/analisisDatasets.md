@@ -1009,6 +1009,62 @@ features, sin LLM) y la validación humana.
 llama `C4` numérico 0,523, llama `C4` textual 0,000— y **no deben citarse**; la
 tabla de §7.6 deja la diferencia declarada.
 
+#### 7.4.6 Kumar et al. (2026): por qué sus cifras de DREAMT y WESAD no son comparables (2026-12-14)
+
+El sistema de Kumar y Kafle (2026) —`healthMonitoring2026`, un *spatio-temporal
+graph attention* multimodal— reporta **88,00 %** de accuracy en etapas de sueño
+sobre DREAMT (F1 **0,89** para REM) y **95,26 %** de accuracy en detección de
+estrés sobre WESAD, con EDA+BVP y el ajuste BAA. Son cifras altas, pero **no
+miden lo mismo que esta tesis** y no deben leerse como una fila de «ellos 88 %,
+nosotros 30 %».
+
+| Eje | Kumar y Kafle (2026) | Esta tesis |
+|---|---|---|
+| Modelo | Graph attention supervisado, entrenado con etiquetas | LLM zero/few-shot sobre 19 características estandarizadas |
+| DREAMT | Clasificación de etapas de sueño con el modelo profundo; 88,00 % de accuracy; F1 0,89 **solo de REM** | 12 sujetos, 60 s, E4 sin HRV, LOSO, cuatro clases; `acc*` en limpio 0,298–0,315 y referencia 0,408 accuracy / 0,362 balanced |
+| WESAD | Binario baseline vs estrés, EDA+BVP y BAA; 95,26 % de accuracy; no declara LOSO | Estrés vs baseline+amusement, 424 ventanas, 12 sujetos, LOSO; referencia 0,894 balanced |
+| Métrica | Accuracy y F1 por clase | `balanced`/`bal*`/`acc*`; `F1*` añade abstención, salida inválida y `timeout` en el registro completo |
+
+**No es un LLM.** Es un modelo supervisado especializado en señales, entrenado
+con las etiquetas del dataset. Puede aprender morfología, patrones por sujeto y
+fronteras entre clases. Nuestro modelo recibe 19 características estandarizadas
+y decide con un *prompt*, sin entrenamiento supervisado.
+
+**La tarea de DREAMT no es la misma.** El 88,00 % es clasificación de etapas de
+sueño con un modelo profundo; nosotros usamos ventanas de 60 s, solo E4, sin HRV,
+12 sujetos y LOSO. El F1 0,89 es de REM, no el macro-F1 global; el paper no deja
+claro el macro-F1 de las cuatro clases. Nuestro «88 %» no es su «88 %».
+
+**Nuestra referencia es un suelo, no un SOTA.** El LR/RF con las características
+disponibles, LOSO y sin PSG en inferencia da **0,408 de accuracy / 0,362
+balanced** en la cohorte de escala; el azar es 0,250. No es un *sleep stager*
+competitivo: es un **suelo** para medir el mecanismo de degradación. Comparar ese
+suelo con un graph attention entrenado no es like-for-like.
+
+**WESAD cambia el contraste y el protocolo.** El 95,26 % es binario **baseline vs
+estrés**, con EDA+BVP y BAA. Nuestro H1 primario es **estrés vs
+baseline+amusement**, 424 ventanas, 12 sujetos, LOSO, y reporta
+`balanced`/`bal*`, no accuracy bruta. Kumar **no declara LOSO**; sin eso, el
+95,26 % no se puede poner al lado de nuestra referencia 0,894.
+
+**Accuracy no es balanced accuracy.** Con clases desbalanceadas, un 88,00 % o un
+95,26 % puede convivir con un recall pobre de la clase minoritaria. Nosotros
+contamos abstención y salida inválida como error en `bal*` y reportamos
+cobertura.
+
+**Qué se concluye.** Kumar sirve como **prueba de existencia de señal**: DREAMT y
+WESAD contienen información aprendible por modelos supervisados. **No** es un
+benchmark de LLM ni una validación de H1, y no contradice que el LLM pierda más
+que la referencia cuando se degrada la evidencia. En el paper queda como
+**contexto y límite de comparabilidad**, no como una fila de rendimiento. Si se
+quisiera una comparación justa, habría que entrenar un modelo supervisado con
+**nuestros mismos splits, ventanas y features**, o replicar su arquitectura; eso
+ya es otro experimento, no el que sostiene H1/H5.
+
+**Referencia.** Kumar, C. J. y Kafle (2026). *Multimodal Health State Monitoring
+System Using Wearable Sensor and Spatio-Temporal Graph Attention*. ITU
+Kaleidoscope 2026.
+
 ### 7.5 Datasets externos ya probados: PhysioNet 2017 y K-EmoCon (controles externos, no alternativas a WESAD)
 
 PhysioNet/CinC 2017 y K-EmoCon **no son alternativas a WESAD**: responden a una

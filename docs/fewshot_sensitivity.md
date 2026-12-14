@@ -1,9 +1,11 @@
 # Sensibilidad del *few-shot* a la elección de sujetos
 
-**Fecha:** 2026-12-12
-**Script:** `scripts/run_fewshot_sensitivity.py`
+**Fecha:** 2026-12-12 (extensión H5: 2026-12-14)
+**Script E16:** `scripts/run_fewshot_sensitivity.py`
+**Script extensión H5:** `scripts/run_fewshot_h5_sensitivity.py`
 **Informe de estadísticos:** `results/output/WESAD/PHASE2/fewshot_sensitivity/fewshot_exemplar_audit.json`
 **Informe del piloto:** `results/output/WESAD/PHASE2/fewshot_sensitivity/qwen2_5_7b/fewshot_report.json`
+**Informe H5:** `results/output/WESAD/PHASE2/fewshot_h5_sensitivity/qwen2_5_7b/{numeric,text}/fewshot_h5_report.json`
 
 ## 1. Pregunta
 
@@ -158,3 +160,135 @@ saltan y los `timeout` se reintentan.
   exploratoria y no se usa para reestimar el veredicto.
 - La auditoría de estadísticos mide el prompt, no la política del modelo. Las
   dos piezas se reportan por separado.
+
+## 7. Extensión H5: coherencia y degradación (2026-12-14, exploratoria)
+
+### 7.1. Diseño
+
+El piloto E16 medía decisiones en `C0` numérico. Como H5 mira la coherencia
+entre afirmaciones y decisión a lo largo de `C0 → C4 → C5`, se añade
+`scripts/run_fewshot_h5_sensitivity.py` con el mismo muestreo determinista de
+120 ventanas y el mismo modelo local `qwen2.5:7b`:
+
+- **Condiciones:** `C0_clean`, `C4_total_eda` y `C5_total_both`.
+- **Representaciones:** numérica y textual.
+- **Brazo base:** S2–S4 **publicado** (no se regenera); el `export` reconstruye
+  el prompt y comprueba que coincide byte a byte con el publicado en las 3
+  condiciones y las 2 representaciones (`prompt_invariant_pass`, 360/360 en
+  cada representación). En texto se restaura la frase «same chest features» del
+  corpus publicado para que la única diferencia entre brazos sea el bloque
+  *few-shot*.
+- **Brazo diagnóstico nuevo:** `random_a` (S15, S8, S9), el peor brazo de E16:
+  su ejemplo de estrés tiene SCR 0 y HR $z=0{,}72$. Para numérico se reutiliza
+  el `C0` de E16 y se generan `C4`/`C5`; para texto se generan las 3
+  condiciones (360 llamadas). Total de llamadas nuevas: **600** (no se incluye
+  el `C0` numérico ya existente).
+- **Métricas por brazo y condición:** decisión (`balanced`, cobertura,
+  abstenciones) y H5: tasa de coherencia
+  `coherentes / (coherentes + contrarias)` con la firma primaria, tasa de
+  afirmaciones verdaderas (`supported`), proporción de contrarias verdaderas y
+  trayectoria `C0 → C4` y `C0 → C5` con bootstrap por sujeto (2.000
+  remuestreos, semilla `20261212`). La comparación de trayectorias usa la
+  interacción `Δ_alt − Δ_base` sobre las mismas 120 ventanas.
+
+Los brazos diagnósticos siguen sin ser un split válido; el corpus primario,
+H1/H5, el prompt, la firma, las condiciones y `config.json` no se tocan.
+Los valores base de estas 120 ventanas difieren de los del corpus completo
+(por ejemplo, coherencia `C0` textual 0,759 frente a 0,691; numérica 0,703
+frente a 0,631) porque la muestra estratifica 40 % de estrés; la comparación
+válida es siempre pareada dentro de las mismas 120 ventanas.
+
+### 7.2. Resultados (7b, textual)
+
+La tabla rápida para `random_a` frente a S2–S4 en las mismas 120 ventanas:
+
+| Condición | Decisión `bal` alt / base | Coherencia alt / base | $\Delta$coherencia [IC 95 %] | `supported` alt / base |
+|---|---:|---:|---:|---:|
+| `C0_clean` | 0,660 / 0,861 | 0,694 / 0,759 | **−0,064** [−0,121; −0,007] | 0,747 / 0,832 |
+| `C4_total_eda` | 0,528 / 0,538 | 0,453 / 0,472 | −0,018 [−0,053; +0,011] | 0,797 / 0,832 |
+| `C5_total_both` | 0,521 / 0,510 | 0,542 / 0,376 | **+0,166** [+0,118; +0,223] | 0,706 / 0,816 |
+
+En limpio, `random_a` desplaza la política textual: el `balanced` baja
+**−0,201** [−0,271; −0,132] y la coherencia **−0,064**; el número de
+afirmaciones baja (574 frente a 659) y las verdaderas caen de 0,832 a 0,747.
+En las métricas de decisión, las salidas `invalid_output` cuentan como error
+(1 en `C0` de `random_a`; 19 en la línea base `C4`), igual que la abstención;
+la coherencia de H5 se calcula sobre las afirmaciones con firma, como en el
+análisis primario.
+En degradación la trayectoria sigue siendo negativa, pero se atenúa:
+
+| Trayectoria (120 ventanas) | $\Delta$ base | $\Delta$ `random_a` | Interacción alt − base [IC 95 %] |
+|---|---:|---:|---:|
+| Coherencia `C0→C4` | −0,287 [−0,361; −0,206] | −0,241 [−0,280; −0,199] | +0,046 [−0,032; +0,116] |
+| Coherencia `C0→C5` | **−0,383** [−0,444; −0,326] | **−0,153** [−0,188; −0,111] | **+0,230** [+0,168; +0,292] |
+| `balanced` `C0→C5` | −0,351 | −0,139 | **+0,212** [+0,142; +0,281] |
+
+Lectura: la dirección de H5 —la coherencia del 7b textual cae al destruir la
+señal— **se mantiene** con el peor ejemplar; su magnitud en `C5` **no es
+invariante al prompt** (la caída se reduce ~60 %). El brazo `random_a` además
+introduce 5 y 10 abstenciones en `C4`/`C5` y una tasa de verdaderas menor; la
+coherencia de `C5` sube respecto al base porque la decisión y las afirmaciones
+cambian de composición, no porque el modelo degrade mejor. La cifra primaria
+del paper no se reestima: el corpus primario sigue congelado y esta extensión
+es exploratoria.
+
+### 7.3. Resultados (7b, numérico)
+
+En numérico el ejemplar débil también desplaza la decisión en limpio, pero
+menos que en texto, y **no** cambia la trayectoria plana de H5:
+
+| Condición | Decisión `bal` alt / base | Cobertura alt / base | Coherencia alt / base | $\Delta$coherencia [IC 95 %] | `supported` alt / base |
+|---|---:|---:|---:|---:|---:|
+| `C0_clean` | 0,774 / 0,892 | 1,000 / 1,000 | 0,735 / 0,703 | +0,032 [−0,021; +0,095] | 0,711 / 0,806 |
+| `C4_total_eda` | 0,604 / 0,642 | 0,892 / 1,000 | 0,524 / 0,572 | −0,048 [−0,115; +0,011] | 0,816 / 0,825 |
+| `C5_total_both` | 0,573 / 0,715 | 0,758 / 1,000 | 0,650 / 0,611 | +0,039 [−0,044; +0,125] | 0,742 / 0,841 |
+
+En limpio, `random_a` da $\Delta$\emph{balanced} **−0,118** [−0,184; −0,056]
+(22/120 ventanas no-estrés→estrés) y $\Delta$coherencia +0,032, no
+significativo; las afirmaciones bajan de 710 a 526. En `C4` y `C5` aparecen
+12 y 29 abstenciones (cobertura 0,892 y 0,758) y la tasa de verdaderas cae
+0,04–0,10; la decisión `C5` también baja (−0,142 [−0,229; −0,045]).
+
+| Trayectoria (120 ventanas) | $\Delta$ base | $\Delta$ `random_a` | Interacción alt − base [IC 95 %] |
+|---|---:|---:|---:|
+| Coherencia `C0→C4` | −0,131 [−0,232; −0,026] | −0,211 [−0,251; −0,168] | −0,080 [−0,177; +0,011] |
+| Coherencia `C0→C5` | −0,092 [−0,189; +0,005] | −0,085 [−0,134; −0,026] | +0,007 [−0,097; +0,112] |
+| `balanced` `C0→C5` | −0,177 | −0,201 | −0,024 [−0,132; +0,083] |
+
+Lectura: la interacción de coherencia no es significativa en `C4` ni en `C5`,
+y la trayectoria numérica sigue siendo plana o ligeramente negativa frente a
+la caída textual del base; el patrón de H5 —dependencia de la representación—
+**se conserva**. El coste del ejemplar débil aparece sobre todo en la
+cobertura de `C4`/`C5` (12 y 29 abstenciones) y en la tasa de verdaderas, no
+en una interacción de coherencia.
+
+### 7.4. Comandos de la extensión
+
+```bash
+python scripts/run_fewshot_h5_sensitivity.py --phase export --representation text
+python scripts/run_fewshot_h5_sensitivity.py --phase generate --representation text --arms random_a
+python scripts/run_fewshot_h5_sensitivity.py --phase evaluate --representation text --arms random_a
+python scripts/run_fewshot_h5_sensitivity.py --phase export --representation numeric
+python scripts/run_fewshot_h5_sensitivity.py --phase generate --representation numeric --arms random_a
+python scripts/run_fewshot_h5_sensitivity.py --phase evaluate --representation numeric --arms random_a
+```
+
+La generación es reanudable: las ventanas ya respondidas se saltan y los
+`timeout` se reintentan; `--arms` acepta una lista separada por comas.
+
+En el servidor el experimento se lanza con el lanzador habitual
+(`--experiment fewshot_h5`), una representación por job. Para `qwen3:14b` son
+dos generaciones de 360 llamadas (720 en total) y dos evaluaciones:
+
+```bash
+~/data/launch_lsi.sh --proc run_ACL.sh --time 12:00:00 -- --proc GENERATE --experiment fewshot_h5 --subject WESAD --model qwen3:14b --representation text
+~/data/launch_lsi.sh --proc run_ACL.sh --time 12:00:00 -- --proc GENERATE --experiment fewshot_h5 --subject WESAD --model qwen3:14b --representation numeric
+~/data/launch_lsi.sh --proc run_ACL.sh -- --proc EVALUATE --experiment fewshot_h5 --subject WESAD --model qwen3:14b --representation text
+~/data/launch_lsi.sh --proc run_ACL.sh -- --proc EVALUATE --experiment fewshot_h5 --subject WESAD --model qwen3:14b --representation numeric
+```
+
+En la ejecución local, una reanudación concurrente duplicó 207 líneas del
+brazo numérico; se deduplicaron por `(condición, ventana)` conservando la
+última respuesta y el informe se recalculó sobre 360 respuestas únicas. El
+`14b` no está instalado en local; queda pendiente en el servidor, igual que el
+piloto E16 original.

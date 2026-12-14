@@ -133,13 +133,15 @@ def manageArgs():
         choices=[
             'controls', 'degradation', 'centering', 'physionet', 'kemocon',
             'dreamt', 'ubfc', 'sufficiency', 'claims_only', 'order',
+            'fewshot_h5',
         ],
         help="Experimento para GENERATE/EVALUATE: controls (C0 + controles "
              "negativos), degradation (C0–C5), centering (E12), physionet, "
              "kemocon, dreamt (estadios de sueño), ubfc (brazo externo de "
-             "estrés con EDA/BVP), sufficiency (contraprueba de H5) o "
-             "claims_only (piloto de claims sin decisión, E14) u order "
-             "(contraste claims→decision, E15). Por defecto: controls.",
+             "estrés con EDA/BVP), sufficiency (contraprueba de H5), "
+             "claims_only (piloto de claims sin decisión, E14), order "
+             "(contraste claims→decision, E15) o fewshot_h5 (sensibilidad "
+             "few-shot de H5, E17). Por defecto: controls.",
     )
     parser.add_argument(
         '--compare-models',
@@ -380,9 +382,10 @@ def manageArgs():
         '--output-dir',
         type=str,
         default=None,
-        help="GENERATE/EVALUATE dreamt y ubfc: carpeta de trabajo alternativa. "
-             "En DREAMT sirve para un humo aislado; en UBFC-Phys separa el "
-             "piloto del artefacto de la fase 0 (results/output/UBFC/PHASE2/...).",
+        help="GENERATE/EVALUATE dreamt, ubfc y fewshot_h5: carpeta de trabajo "
+             "alternativa. En DREAMT sirve para un humo aislado; en UBFC-Phys "
+             "separa el piloto del artefacto de la fase 0; en fewshot_h5 "
+             "aísla una ejecución de la carpeta predeterminada.",
     )
     parser.add_argument(
         '--views',

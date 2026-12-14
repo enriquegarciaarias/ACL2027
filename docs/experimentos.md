@@ -710,6 +710,7 @@ de desarrollo). La definición operativa de las métricas y su jerarquía está 
 | **E14** | **Claims sin decisión: ¿contienen la decisión?** | ¿Los claims, leídos con una regla fija, reconstruyen la decisión publicada, o la decisión se desacopla de ellos bajo degradación? | Mismo input y tarea que el corpus primario; se elimina `decision` del esquema y se piden solo `claims`. Brazos `R` (regla sobre claims publicados), `S` (claims nuevos) y `N` (permutación por sujeto) | 424 ventanas × 3 condiciones (`C0`/`C4`/`C5`) en el 7b = **1.272** de techo; 424 × 2 (`C0`/`C4`) en el 14b = **848**; total de techo **2.120**. Elegibles confirmadas por `--dry-run`: **2.058** (1.271 + 787) | `bal_fid` de la reconstrucción contra la decisión publicada, `gap_bal` frente al nulo, coherencia `S`/`R`, cobertura e inválidas | **Ejecutado (2026-12-08; 2.058/2.058 llamadas).** `H_desacopla` sostenida: `S(C0)` 0,737/0,811 y `S(C4)` 0,579/0,490; `gap` +0,244/+0,325 en `C0` y +0,101/−0,006 en `C4`; P3 pasa por margen estrecho en el 7b (0,579 frente a 0,60) y concluyente en el 14b (0,490). `H_contiene` y `H_posthoc` no; F1–F5 sin activar. Los claims son diversos y aun así no reconstruyen; E15 contrasta el orden con decisión | **Ejecutado** | [`h5_claims_only.md`](h5_claims_only.md) · [`h5_order.md`](h5_order.md) |
 | **E15** | **Contraste de orden claims → decisión** | ¿Cambian la decisión, su acierto o la coherencia si las afirmaciones se emiten antes de la decisión? | Mismo prompt publicado byte a byte; solo se reordena el bloque de salida. 7b y 14b, `C0`/`C4`, 12 sujetos eval., numérico | **1.634** llamadas (847 + 787); 840 + 787 filas válidas | Decisión, `bal`, cobertura, cambios de lado, coherencia propia/cruzada, reconstrucción, bootstrap por sujeto | **Ejecutado (2026-12-12).** P0 mecánico y de manipulación 1.000. 7b: cambios 202/840 (24,0 %), Δ`bal` +0,049 [−0,001; +0,098], Δaccuracy +0,095 [0,043; +0,151], Δcoherencia +0,052 [0,031; +0,072]; concentrado en `C4` (146 estrés→no-estrés y 11 al revés). 14b: cambios 16/787 (2,0 %), Δ`bal` +0,005 [−0,015; +0,026], Δcoherencia +0,027 [0,010; +0,044]. No confirma ni refuta la «racionalización posterior»; no cambia el veredicto de H5 | **Ejecutado · exploratorio** | [`h5_order.md`](h5_order.md) |
 | **E16** | **Sensibilidad del *few-shot*** | ¿Cambia el contenido del prompt y la decisión si los tres ejemplos salen de otros sujetos? | Auditoría de los 455 triples (sin LLM); piloto 7b, `C0` numérico, 120 ventanas pareadas, cuatro conjuntos: S2–S4, S5–S7 y dos triples aleatorios. Brazos con sujetos de evaluación **diagnósticos**, no un split válido | **480** llamadas (120 × 4) | Rango de los ejemplares, separación estrés/no estrés, acuerdo, Δ`bal`, Δcobertura, cambios de lado y bootstrap por sujeto | Auditoría: HR 0,41–3,00; EDA 0,26–2,54; SCR 0–3; 74/455 triples con SCR cero. **Piloto (7b):** S2–S4 reproduce 119/120; S5–S7 acuerdo 0,975 y Δ`bal` −0,003 [−0,028; +0,024]; aleatorio A 0,825 y −0,111 [−0,174; −0,052], con 21 no-estrés→estrés; aleatorio B 0,983 y 0,000 [−0,021; +0,021] | **Exploratorio · 7b ejecutado** | [`fewshot_sensitivity.md`](fewshot_sensitivity.md) |
+| **E17** | **Extensión H5 de la sensibilidad del *few-shot*** | ¿El ejemplar débil cambia la trayectoria de coherencia `C0→C4→C5` y el patrón textual vs numérico de H5? | Mismo muestreo de 120 ventanas y `qwen2.5:7b`; brazo `random_a` frente a S2–S4 **publicado**, en `C0`/`C4`/`C5` y representación numérica/textual. P0 byte a byte 360/360 por representación. Brazos diagnósticos | **600** llamadas nuevas previstas (240 numéricas + 360 textuales; `C0` numérico reutilizado) | Coherencia normativa, `supported`, decisión/cobertura, trayectorias `C0→C4`/`C0→C5`, interacción `Δ_alt−Δ_base` con bootstrap por sujeto | **Texto:** en limpio `random_a` baja `bal` −0,201 y coherencia −0,064; la caída `C0→C5` se atenúa de −0,383 a −0,153 (interacción +0,230 [+0,168; +0,292]) pero sigue siendo negativa; aparecen 5/10 abstenciones. **Numérico:** limpio `bal` −0,118; coherencia sin cambio (+0,032); interacciones `C4` −0,080 [−0,177; +0,011] y `C5` +0,007 [−0,097; +0,112]; 12/29 abstenciones en `C4`/`C5`. El patrón de H5 se conserva; la magnitud textual en `C5` depende del *few-shot* | **Exploratorio · 7b ejecutado; 14b pendiente en servidor** | [`fewshot_sensitivity.md`](fewshot_sensitivity.md) §7 |
 
 ### Ejecución y comparación por modelo
 
@@ -1651,6 +1652,47 @@ subida del 14b son sobre todo electrodérmicas; el agregado primario mezcla
 direcciones opuestas. El P0 de desarrollo no es confirmación independiente.
 Detalle, tablas por modalidad y reproducción en
 [`h5_signature_sensitivity.md`](h5_signature_sensitivity.md).
+
+## 3.18 E17 — Extensión H5 de la sensibilidad del *few-shot* (exploratorio, 2026-12-14)
+
+**Pregunta.** El piloto E16 variaba los tres ejemplos en `C0` numérico. ¿La
+elección de ejemplos también altera la trayectoria de coherencia de H5 entre
+condiciones y representaciones?
+
+**Diseño.** `scripts/run_fewshot_h5_sensitivity.py`, `qwen2.5:7b`, 120
+ventanas estratificadas y brazo diagnóstico `random_a` (S15, S8, S9) frente al
+S2–S4 publicado, en `C0_clean`, `C4_total_eda`, `C5_total_both` y en numérico y
+texto. El `export` comprueba que el prompt S2–S4 se reconstruye byte a byte en
+360/360 ventanas-condición por representación. Se reutiliza el `C0` numérico
+de E16; se prevén 600 llamadas nuevas (240 numéricas y 360 textuales). Las
+trayectorias se comparan con bootstrap por sujeto (2.000 remuestreos) y la
+interacción `Δ_alt − Δ_base`. El corpus primario no se toca.
+
+**Resultado.** Con el peor ejemplar, la dirección de H5 se mantiene pero el
+grado de la caída textual cambia:
+
+- **Textual:** en `C0`, `random_a` baja `balanced` −0,201 [−0,271; −0,132] y
+  coherencia −0,064 [−0,121; −0,007]; la caída `C0→C4` apenas cambia
+  (−0,287→−0,241; interacción +0,046 [−0,032; +0,116]); la caída `C0→C5` sigue
+  siendo negativa pero se reduce de −0,383 a −0,153 (interacción **+0,230**
+  [+0,168; +0,292]); aparecen 5/10 abstenciones en `C4`/`C5` y `supported` baja
+  en todas las condiciones.
+- **Numérico:** en limpio `balanced` baja −0,118 [−0,184; −0,056] y la
+  coherencia no cambia (+0,032 [−0,021; +0,095]); las interacciones son
+  −0,080 [−0,177; +0,011] en `C4` y +0,007 [−0,097; +0,112] en `C5`; la
+  trayectoria sigue plana/ligeramente negativa y aparecen 12 y 29 abstenciones
+  en `C4`/`C5` (cobertura 0,892 y 0,758).
+- **Patrón:** la heterogeneidad de H5 (el 7b textual cae y el numérico no) se
+  conserva con el peor ejemplar; lo que no es invariante es la magnitud exacta
+  de la caída textual en `C5`. El coste de `random_a` se ve sobre todo en
+  cobertura y tasa de verdaderas, no en una interacción de coherencia.
+
+**Lectura y límite.** H5 no cambia y el corpus primario sigue congelado; la
+extensión es exploratoria, con brazos diagnósticos (no un split válido) y solo
+7b local. Una reanudación local concurrente duplicó 207 líneas numéricas; se
+deduplicaron conservando la última respuesta por ventana. El 14b y la
+verificación en servidor quedan pendientes. Detalle en
+[`fewshot_sensitivity.md`](fewshot_sensitivity.md) §7.
 
 ---
 

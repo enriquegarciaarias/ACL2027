@@ -42,6 +42,7 @@ EXPERIMENTS: tuple[str, ...] = (
     "sufficiency",
     "claims_only",
     "order",
+    "fewshot_h5",
 )
 DEFAULT_EXPERIMENT = "controls"
 
@@ -298,6 +299,17 @@ def build_generate_argv(
             argv.append("--allow-dev")
         if getattr(args, "allow_engine_change", False):
             argv.append("--allow-engine-change")
+    elif experiment == "fewshot_h5":
+        # Sensibilidad few-shot de H5 (docs/fewshot_sensitivity.md §7): runner
+        # con fases. ``--arms`` no se expone en el CLI porque el diseño fija
+        # ``random_a`` para generar y evalúa los brazos presentes.
+        argv.insert(0, "generate")
+        argv.insert(0, "--phase")
+        _append_flag(argv, "--representation", getattr(args, "representation", None))
+        _append_flag(argv, "--conditions", getattr(args, "conditions", None))
+        _append_flag(argv, "--output-dir", getattr(args, "output_dir", None))
+        if getattr(args, "think", False):
+            argv.append("--think")
     return argv
 
 
@@ -312,6 +324,7 @@ def _script_for_generate(experiment: str) -> str | None:
         "sufficiency": "run_h5_sufficiency",
         "claims_only": "run_h5_claims_only",
         "order": "run_h5_order",
+        "fewshot_h5": "run_fewshot_h5_sensitivity",
     }.get(experiment)
 
 
@@ -543,6 +556,25 @@ def build_evaluate_argv(experiment: str, args: Any) -> list[str]:
         _append_flag(argv, "--subjects", getattr(args, "subjects", None))
         _append_flag(argv, "--temperature", getattr(args, "temperature", None))
         _append_flag(argv, "--output-dir", output)
+    elif experiment == "fewshot_h5":
+        if repetitions > 1:
+            raise SystemExit(
+                "[EVALUATE] La sensibilidad few-shot de H5 no admite "
+                "--repetitions: es de una pasada por ventana "
+                "(docs/fewshot_sensitivity.md §7)."
+            )
+        argv.extend(["--phase", "evaluate"])
+        _append_flag(
+            argv,
+            "--model",
+            getattr(args, "model", None)
+            or ((processControl.defaults or {}).get("llm", {}) or {}).get(
+                "primary_model"
+            ),
+        )
+        _append_flag(argv, "--representation", getattr(args, "representation", None))
+        _append_flag(argv, "--conditions", getattr(args, "conditions", None))
+        _append_flag(argv, "--output-dir", getattr(args, "output_dir", None))
     return argv
 
 
@@ -558,6 +590,7 @@ def _script_for_evaluate(experiment: str) -> str:
         "sufficiency": "run_h5_sufficiency",
         "claims_only": "run_h5_claims_only",
         "order": "run_h5_order",
+        "fewshot_h5": "run_fewshot_h5_sensitivity",
     }[experiment]
 
 
@@ -743,6 +776,16 @@ def _estimate_calls(experiment: str, subjects: Sequence[str], args: Any) -> int 
                 len([c for c in requested if c in allowed]) if requested else len(allowed)
             )
         return total
+
+    if experiment == "fewshot_h5":
+        # Muestra fija E17: 120 ventanas estratificadas por brazo y condición.
+        conditions_arg = str(getattr(args, "conditions", "") or "")
+        n_conditions = (
+            len([c for c in conditions_arg.split(",") if c.strip()])
+            if conditions_arg
+            else 3
+        )
+        return 120 * n_conditions
 
     if experiment == "order":
         # Una llamada por ventana elegible y condición. No depende del conteo
@@ -983,6 +1026,7 @@ def _paths_info(experiment: str, args: Any) -> dict[str, Any]:
         "sufficiency",
         "claims_only",
         "order",
+        "fewshot_h5",
     ):
         dataset = str(getattr(args, "subject", None) or "default")
         dataset_dir = Path(env.get("input") or "", dataset)
@@ -1076,6 +1120,14 @@ def _plan(phase: str) -> dict[str, Any]:
                 module = _load_script("run_h5_order")
                 _, _, resolved_conditions = module.resolve_arm(None, model, None)
                 plan["conditions"] = list(resolved_conditions)
+            except Exception:  # noqa: BLE001 - plan best-effort
+                pass
+    if experiment == "fewshot_h5":
+        plan["representation"] = getattr(args, "representation", None) or "numeric"
+        if not getattr(args, "conditions", None):
+            try:
+                module = _load_script("run_fewshot_h5_sensitivity")
+                plan["conditions"] = list(module.DEFAULT_CONDITIONS)
             except Exception:  # noqa: BLE001 - plan best-effort
                 pass
     if phase == "generate":

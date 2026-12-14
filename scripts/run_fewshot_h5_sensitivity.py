@@ -948,6 +948,185 @@ def _trajectory(
     }
 
 
+def _reference_subset_report(
+    conditions: Sequence[str],
+    selected_ids: Sequence[str],
+    labels: Mapping[str, str],
+) -> dict[str, Any]:
+    """Referencia supervisada sobre las mismas 120 ventanas del piloto.
+
+    Replica la referencia LOSO del corpus primario (regresión logística sobre
+    las 19 features sin temperatura, variante binaria Schmidt) y evalúa sus
+    predicciones en el subconjunto estratificado de E16/E17. Es determinista
+    y no llama al LLM; sirve para expresar la sensibilidad de H1 como exceso
+    sobre la referencia, no solo como Δ frente a S2--S4.
+    """
+    import numpy as np
+    from sklearn.impute import SimpleImputer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.model_selection import LeaveOneGroupOut
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    from sources.phase3.degradation import condition_matrix, load_features
+
+    selected = [str(window_id) for window_id in selected_ids]
+    subjects = sorted({_subject_from_window(window_id) for window_id in selected})
+    if not subjects:
+        return {}
+    feature_names = sorted(
+        {
+            name
+            for window in load_features(
+                INGEST_DIR, "C0_clean", subjects[0], include_temperature=False
+            ).values()
+            for name in window
+        }
+    )
+    allowed = {STRESS, *NONSTRESS_CLASSES}
+    report: dict[str, Any] = {}
+    for condition in conditions:
+        matrix, groups, window_ids = condition_matrix(
+            INGEST_DIR,
+            condition,
+            subjects,
+            feature_names,
+            include_temperature=False,
+        )
+        y4 = np.array([labels.get(window_id, "UNKNOWN") for window_id in window_ids])
+        keep = np.array([label in allowed for label in y4])
+        matrix = matrix[keep]
+        groups = [group for group, flag in zip(groups, keep) if flag]
+        window_ids = [wid for wid, flag in zip(window_ids, keep) if flag]
+        y4 = y4[keep]
+        y2 = np.array([1 if label == STRESS else 0 for label in y4])
+        predictions: dict[str, int] = {}
+        splitter = LeaveOneGroupOut()
+        if len(set(groups)) >= 2:
+            for train_idx, test_idx in splitter.split(matrix, y2, groups):
+                if len(set(y2[train_idx])) < 2 or len(set(y2[test_idx])) < 2:
+                    continue
+                model = make_pipeline(
+                    SimpleImputer(strategy="median"),
+                    StandardScaler(),
+                    LogisticRegression(max_iter=1000, class_weight="balanced"),
+                )
+                model.fit(matrix[train_idx], y2[train_idx])
+                for idx, predicted in zip(test_idx, model.predict(matrix[test_idx])):
+                    predictions[str(window_ids[idx])] = int(predicted)
+        rows = []
+        for window_id in selected:
+            truth = _truth_side(labels.get(window_id))
+            predicted = predictions.get(window_id)
+            if truth is None or predicted is None:
+                continue
+            rows.append(
+                {
+                    "subject": _subject_from_window(window_id),
+                    "window_id": window_id,
+                    "truth_side": truth,
+                    "ref_side": STRESS if predicted == 1 else NON_STRESS,
+                }
+            )
+        report[condition] = {
+            "n": len(rows),
+            "n_subjects": len({row["subject"] for row in rows}),
+            "balanced": _balanced_paired(rows, "ref_side") if rows else float("nan"),
+        }
+    base_balanced = (report.get("C0_clean") or {}).get("balanced")
+    for block in report.values():
+        balanced = block.get("balanced")
+        if (
+            base_balanced is None
+            or balanced is None
+            or not math.isfinite(base_balanced)
+            or not math.isfinite(balanced)
+        ):
+            block["loss_vs_C0"] = None
+        else:
+            block["loss_vs_C0"] = base_balanced - balanced
+    return report
+
+
+def _h1_excess_report(
+    baseline_report: Mapping[str, Any],
+    arms_report: Mapping[str, Any],
+    reference_report: Mapping[str, Any],
+    conditions: Sequence[str],
+) -> dict[str, Any] | None:
+    """Exceso de pérdida de cada brazo frente a la referencia en 120 ventanas."""
+    base_condition = "C0_clean"
+    targets = [condition for condition in conditions if condition != base_condition]
+    if base_condition not in reference_report or not targets:
+        return None
+
+    def _decision_balanced(block: Mapping[str, Any] | None) -> float | None:
+        if not block:
+            return None
+        value = (block.get("decision") or {}).get("balanced")
+        return float(value) if value is not None else None
+
+    ref0 = (reference_report.get(base_condition) or {}).get("balanced")
+    base0 = _decision_balanced(baseline_report.get(base_condition))
+    if ref0 is None or base0 is None or not math.isfinite(ref0) or not math.isfinite(base0):
+        return None
+    out: dict[str, Any] = {
+        "definition": (
+            "exceso = (bal(C0)-bal(C)) - (bal_ref(C0)-bal_ref(C)); "
+            "positivo indica que el brazo pierde más que la referencia"
+        ),
+        "base_condition": base_condition,
+        "reference": {},
+        "base_excess": {},
+        "arms": {},
+    }
+    for condition in targets:
+        ref_condition = (reference_report.get(condition) or {}).get("balanced")
+        base_condition_bal = _decision_balanced(
+            (baseline_report.get(condition) or {})
+        )
+        if (
+            ref_condition is None
+            or base_condition_bal is None
+            or not math.isfinite(ref_condition)
+            or not math.isfinite(base_condition_bal)
+        ):
+            continue
+        loss_ref = ref0 - ref_condition
+        loss_base = base0 - base_condition_bal
+        excess_base = loss_base - loss_ref
+        out["reference"][condition] = {
+            "balanced": ref_condition,
+            "loss_vs_C0": loss_ref,
+        }
+        out["base_excess"][condition] = {
+            "loss": loss_base,
+            "excess": excess_base,
+        }
+        for arm, arm_data in arms_report.items():
+            condition_block = (arm_data.get("conditions") or {}).get(condition)
+            base_arm_block = (arm_data.get("conditions") or {}).get(base_condition)
+            alt_condition = _decision_balanced(
+                (condition_block or {}).get("alt")
+            )
+            alt_base = _decision_balanced((base_arm_block or {}).get("alt"))
+            if (
+                alt_condition is None
+                or alt_base is None
+                or not math.isfinite(alt_condition)
+                or not math.isfinite(alt_base)
+            ):
+                continue
+            loss_alt = alt_base - alt_condition
+            excess_alt = loss_alt - loss_ref
+            out["arms"].setdefault(arm, {})[condition] = {
+                "loss": loss_alt,
+                "excess": excess_alt,
+                "delta_excess_vs_base": excess_alt - excess_base,
+            }
+    return out
+
+
 def evaluate_phase(
     model: str,
     representation: str,
@@ -1083,6 +1262,7 @@ def evaluate_phase(
         }
         for condition in conditions
     }
+    reference_report = _reference_subset_report(conditions, selected_ids, labels)
     summary = {
         "experiment": "fewshot_h5_sensitivity",
         "phase": "evaluate",
@@ -1097,6 +1277,13 @@ def evaluate_phase(
             "source": "published_s2_s4",
             "conditions": baseline_report,
         },
+        "reference": {
+            "source": "logistic_loso_subset_120",
+            "conditions": reference_report,
+        },
+        "h1_reduced": _h1_excess_report(
+            baseline_report, report_arms, reference_report, conditions
+        ),
         "arms": report_arms,
         "note": (
             "Los brazos distintos de S2--S4 son diagnósticos: usan sujetos de "

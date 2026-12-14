@@ -8,6 +8,7 @@ from scripts.run_fewshot_h5_sensitivity import (
     _balanced_paired,
     _condition_block,
     _decision_summary,
+    _h1_excess_report,
     _h5_rate_from_rows,
     _h5_summary,
     _parse_arms,
@@ -159,6 +160,44 @@ def test_cli_parsers():
     assert _parse_arms("s5_s7,random_a") == ("s5_s7", "random_a")
 
 
+def test_h1_excess_is_loss_over_reference():
+    baseline = {
+        "C0_clean": {"decision": {"balanced": 0.90}},
+        "C4_total_eda": {"decision": {"balanced": 0.60}},
+        "C5_total_both": {"decision": {"balanced": 0.70}},
+    }
+    arms = {
+        "s5_s7": {
+            "conditions": {
+                "C0_clean": {"alt": {"decision": {"balanced": 0.80}}},
+                "C4_total_eda": {"alt": {"decision": {"balanced": 0.50}}},
+                "C5_total_both": {"alt": {"decision": {"balanced": 0.45}}},
+            }
+        }
+    }
+    reference = {
+        "C0_clean": {"balanced": 0.90},
+        "C4_total_eda": {"balanced": 0.88},
+        "C5_total_both": {"balanced": 0.89},
+    }
+    report = _h1_excess_report(
+        baseline,
+        arms,
+        reference,
+        ("C0_clean", "C4_total_eda", "C5_total_both"),
+    )
+    assert report is not None
+    # C4: pérdida base 0,30; ref 0,02; exceso base 0,28.
+    assert report["base_excess"]["C4_total_eda"]["excess"] == pytest.approx(0.28)
+    # C4 alt: pérdida 0,30; exceso 0,28; mismo exceso que base.
+    assert report["arms"]["s5_s7"]["C4_total_eda"]["excess"] == pytest.approx(0.28)
+    # C5 alt: pérdida 0,35; exceso 0,34; +0,15 sobre base (exceso base 0,19).
+    assert report["arms"]["s5_s7"]["C5_total_both"]["excess"] == pytest.approx(0.34)
+    assert report["arms"]["s5_s7"]["C5_total_both"][
+        "delta_excess_vs_base"
+    ] == pytest.approx(0.15)
+
+
 def test_pipelines_register_fewshot_h5():
     from types import SimpleNamespace
 
@@ -176,6 +215,7 @@ def test_pipelines_register_fewshot_h5():
         model="qwen3:14b",
         representation="text",
         conditions="",
+        arms=None,
         output_dir=None,
         think=False,
         repetitions=1,
@@ -190,3 +230,11 @@ def test_pipelines_register_fewshot_h5():
     assert evaluate[evaluate.index("--model") + 1] == "qwen3:14b"
     assert evaluate[evaluate.index("--representation") + 1] == "text"
     assert pipelines._estimate_calls("fewshot_h5", [], args) == 360
+
+    args_arms = SimpleNamespace(**{**vars(args), "arms": "s5_s7,random_b"})
+    generate_arms = pipelines.build_generate_argv("fewshot_h5", args_arms)
+    assert generate_arms[generate_arms.index("--arms") + 1] == "s5_s7,random_b"
+    assert pipelines._estimate_calls("fewshot_h5", [], args_arms) == 720
+    # EVALUATE no filtra por --arms: el runner evalúa todos los brazos presentes.
+    evaluate_arms = pipelines.build_evaluate_argv("fewshot_h5", args_arms)
+    assert "--arms" not in evaluate_arms

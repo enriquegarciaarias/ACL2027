@@ -167,6 +167,13 @@ def manageArgs():
              "controles negativos.",
     )
     parser.add_argument(
+        '--arms',
+        type=str,
+        default=None,
+        help="Experimento fewshot_h5 (E17): brazos few-shot separados por comas "
+             "(p. ej. 's5_s7,random_b'). Sin la bandera se usa random_a.",
+    )
+    parser.add_argument(
         '--decision-mode',
         type=str,
         default=None,

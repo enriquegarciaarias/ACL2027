@@ -301,12 +301,14 @@ def build_generate_argv(
             argv.append("--allow-engine-change")
     elif experiment == "fewshot_h5":
         # Sensibilidad few-shot de H5 (docs/fewshot_sensitivity.md §7): runner
-        # con fases. ``--arms`` no se expone en el CLI porque el diseño fija
-        # ``random_a`` para generar y evalúa los brazos presentes.
+        # con fases. Por defecto genera ``random_a``; ``--arms`` permite otros
+        # diagnósticos de E16 (p. ej. ``s5_s7,random_b``). La evaluación lee
+        # todos los brazos presentes para no perder comparaciones anteriores.
         argv.insert(0, "generate")
         argv.insert(0, "--phase")
         _append_flag(argv, "--representation", getattr(args, "representation", None))
         _append_flag(argv, "--conditions", getattr(args, "conditions", None))
+        _append_flag(argv, "--arms", getattr(args, "arms", None))
         _append_flag(argv, "--output-dir", getattr(args, "output_dir", None))
         if getattr(args, "think", False):
             argv.append("--think")
@@ -785,7 +787,9 @@ def _estimate_calls(experiment: str, subjects: Sequence[str], args: Any) -> int 
             if conditions_arg
             else 3
         )
-        return 120 * n_conditions
+        arms_arg = str(getattr(args, "arms", "") or "")
+        n_arms = len([a for a in arms_arg.split(",") if a.strip()]) if arms_arg else 1
+        return 120 * n_conditions * n_arms
 
     if experiment == "order":
         # Una llamada por ventana elegible y condición. No depende del conteo
@@ -1124,6 +1128,7 @@ def _plan(phase: str) -> dict[str, Any]:
                 pass
     if experiment == "fewshot_h5":
         plan["representation"] = getattr(args, "representation", None) or "numeric"
+        plan["arms"] = getattr(args, "arms", None) or "random_a"
         if not getattr(args, "conditions", None):
             try:
                 module = _load_script("run_fewshot_h5_sensitivity")

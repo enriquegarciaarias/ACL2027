@@ -334,9 +334,15 @@ falla el test de manipulación. La evaluación de esta política se diseña apar
 
 En el barrido de degradación se selecciona con `--prompt-policy` y las
 variantes se escriben en directorios separados. En el orquestador factorial de
-controles también se usa `--prompt-policy`; los registros de cada política
-quedan separados por `prompt_variant`, no por directorio. En ambos casos la
-política `base` es la única que sostiene el corpus publicado.
+controles también se usa `--prompt-policy`; dentro de un mismo archivo los
+registros se distinguen por `prompt_variant`, pero cada ejecución reescribe el
+JSONL del sujeto y no fusiona ejecuciones. Para comparar políticas en
+controles hay que copiar el JSONL de cada una a una carpeta de respaldo (o
+aislarlas por ejecución). El full 14b (12 sujetos) mostró que `meta` cubre el
+100 % de `C4`/`C5` **missing** y reduce el exceso de H1 **en esa condición de
+ausencia declarada** de 0,901/0,872 a 0,133/0,082, pero no lo elimina; la H1
+primaria (ceros) no se tocó y sigue en 0,373/0,385. Por eso `base` sigue siendo
+la política primaria.
 
 ### 1.6. Variantes del endpoint binario
 

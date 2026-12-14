@@ -442,13 +442,13 @@ abiertos y reproducible; un frontera cerrado es **exploratorio** por definición
 
 ### 7.5 Tercera familia para H1 (pendiente, 2026-12-12)
 
-El diseño primario de H1 descansa en dos modelos **Qwen 2.5** (7b y 14b). El
-control `llama3.1:8b` es de otra familia, pero queda 1,9 puntos por debajo de la
-referencia ya en limpio (0,875 frente a 0,894), de modo que su exceso bajo
-degradación no separa el efecto de la capacidad inicial. Para poder decir «los
-LLM» hace falta al menos un tercer modelo de familia distinta que **alcance
-paridad puntual en limpio**; mientras no se mida, H1 se formula como una
-propiedad de Qwen 2.5 en WESAD.
+El diseño primario de H1 descansa en dos modelos **Qwen**
+(`qwen2.5:7b` y `qwen3:14b`). El control `llama3.1:8b` es de otra familia, pero
+queda 1,9 puntos por debajo de la referencia ya en limpio (0,875 frente a 0,894),
+de modo que su exceso bajo degradación no separa el efecto de la capacidad
+inicial. Para poder decir «los LLM» hace falta al menos un tercer modelo de
+familia distinta que **alcance paridad puntual en limpio**; mientras no se mida,
+H1 se formula como una propiedad de la familia Qwen en WESAD.
 
 **Candidato:** `gemma2:27b` (Gemma 2, 27B, Q4_K_M), familia distinta y tamaño que
 cabe en una A5000 de 24 GB. `llama3.1:70b` no es viable por memoria y
@@ -461,8 +461,8 @@ llamadas); solo si hay paridad puntual en limpio se generan `C4_total_eda` y
 `bal_LLM − bal_ref` en `C0` no es inferior a −0,02 y el TOST con δ=0,05 no
 rechaza equivalencia; se reportan ambos y no se afirma paridad con un margen más
 laxo que el del cribado (δ=0,10). Si hay paridad y exceso, H1 se extiende a
-Gemma 2; si hay paridad sin exceso, H1 queda como propiedad de Qwen 2.5; si no
-hay paridad, el brazo es un control negativo más, no un test de H1.
+Gemma 2; si hay paridad sin exceso, H1 queda como propiedad de la familia Qwen;
+si no hay paridad, el brazo es un control negativo más, no un test de H1.
 
 **Ejecución (servidor; una línea por comando):**
 

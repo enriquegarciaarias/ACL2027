@@ -764,5 +764,20 @@ paper no generaliza y declara el límite.
   pendiente.
 - **Sin cambios:** H1, sus cifras, el prompt, la firma, las condiciones y
   `config.json`. Sin llamadas nuevas al LLM.
-- **Paper:** recompilado; **45 páginas**, 0 *Overfull*/0 *Underfull*, 0
-  referencias sin resolver.
+- **Corrección (2026-12-13):** el 14b primario es `qwen3:14b`, no
+  `qwen2.5:14b`. El argumento de familia se mantiene —dos modelos Qwen, uno de
+  cada generación—, pero la formulación correcta es «Qwen 2.5 7b y Qwen 3 14b»,
+  no «dos Qwen 2.5». Se corrige el abstract, la conclusión, §4.1 y la
+  metodología del paper, y las conclusiones vigentes de `conclusiones.md` y
+  `modelos.md` §7.5.
+- **Paper:** recompilado; **46 páginas** tras integrar `meta`, 0
+  *Overfull*/0 *Underfull*, 0 referencias sin resolver.
+- **Corrección (2026-12-13, encuadre de PhysioNet):** PhysioNet no es un tercer
+  límite de H1; es el control externo del instrumento de H5. Se separa de
+  DREAMT/UBFC en el abstract, §3.1 y §4.1 («Dos límites de H1 y un control
+  externo del instrumento») y se explicita su aporte: 0/103 abstenciones en
+  `noisy` y veracidad local que no ordena el acierto (0,572 en aciertos frente
+  a 0,602 en fallos; AUROC 0,475). «El modelo describe los números» significa
+  que sus afirmaciones locales son verdaderas contra el valor recibido, pero
+  esa corrección local no garantiza la decisión global. Paper **47 páginas**,
+  0 *Overfull*/0 *Underfull*, 0 referencias sin resolver.

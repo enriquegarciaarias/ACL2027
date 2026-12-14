@@ -1196,4 +1196,73 @@ dataset dominante comparable al caso WESAD/MIMIC-III de §7.7. Por tipo de dato:
 investigación es real; la literatura ACL con la que dialoga esta tesis aporta
 los ejes metodológicos (H2, H4, H5), no datasets fisiológicos de pecho.
 
+### 7.9 CLAS: revisión de utilidad y techo de referencia (2026-12-14)
+
+CLAS no forma parte del corpus SLIP ni de la tabla consolidada: se revisó como
+**posible dataset externo** para una extensión de degradación y coherencia
+afirmaciones/decisión. La copia local está en
+`results/input/CLAS/CLAS_DATASET.zip`.
+
+**Qué contiene.** 60 carpetas de participante; 59 tienen `Block_details` y
+`Answers` utilizables (`Part4` no tiene metadatos). Cada participante tiene 37
+bloques y señales a ~256 Hz: ECG, PPG, EDA/GSR y ACC. **No hay respiración ni
+temperatura.** Las señales son crudas y no calibradas. El protocolo incluye
+baseline de 60 s, Math Test (~168 s), bloques neutrales de 20–30 s, Stroop
+(~181 s), IQ Test (~300 s), vídeos, imágenes y bloques de respuesta.
+
+**Etiquetas.** La etiqueta de carga cognitiva es **de protocolo**, no
+autoinformada: alta carga = Math + IQ; baja carga = baseline + neutral. El
+autoinforme `tag` es disperso y desigual (59 `yes`, 103 `no`, 15 vacíos; Stroop
+solo 5/60 `yes`), y `StimTag` tiene 8 `Stress=yes` que coinciden exactamente con
+HANV. No hay una etiqueta limpia de estrés social comparable a WESAD.
+
+**Chequeo rápido de techo.** Tarea: alta carga cognitiva (Math + IQ) frente a
+baja (baseline + neutral). Ventanas de 30 s, 59 sujetos, 1.487 ventanas.
+Referencia: Random Forest con validación **leave-one-subject-out** y z-score por
+sujeto. Features simples de EDA, ECG, PPG y ACC; no es un resultado
+preregistrado ni una referencia definitiva.
+
+| Features | Balanced accuracy | AUC |
+|---|---:|---:|
+| Todas (EDA + ECG + PPG + ACC) | **0,750** | 0,829 |
+| Sin ECG | 0,729 | 0,805 |
+| EDA + PPG | 0,692 | 0,749 |
+| Solo EDA | 0,666 | 0,708 |
+
+Sin residualizar tendencia temporal: 0,760. Residualizando tendencia cuadrática
+por sujeto: **0,750**. El techo no es bajo y no desaparece al controlar de forma
+simple la fase/orden. El paper de CLAS reporta además 74,2–78,2 % en detección
+de concentración alta/baja con SVM por persona, lo que es coherente con este
+chequeo (aunque su protocolo es distinto y más laxo).
+
+**Lectura.** CLAS **sí puede sostener un estudio de degradación y coherencia
+afirmaciones/decisión**, pero como tarea de **carga cognitiva/afecto**, no como
+réplica de H1-estrés. No hace falta replicar `C0–C5`: se puede definir un
+factorial propio de modalidades:
+
+- `C0`: EDA + ECG + PPG.
+- `C_eda`: EDA a cero.
+- `C_cardio`: ECG + PPG a cero.
+- `C_all`: todo a cero (abstención).
+- Alternativa más limpia: 2×2 EDA presente/ausente × cardiovascular
+  presente/ausente.
+
+La relación afirmaciones/conclusión no depende de que los support vectors sean
+los de WESAD; exige una **firma declarada para la tarea**. Para carga cognitiva
+se puede preregistrar EDA↑, HR↑, HRV↓ y usar la misma lógica de `claims.py` para
+juzgar coherencia.
+
+**Límites.** No hay respiración ni temperatura, así que no se puede reproducir
+`C5`; el factorial de modalidades es la alternativa. La etiqueta está ligada a
+la tarea y al orden: hay que residualizar fase/tiempo y evitar que el modelo use
+el tipo de bloque. Las señales son crudas y sin calibrar; hay que filtrar
+calidad y montar un adaptador de ingesta. Son 59 sujetos utilizables, no 62.
+
+**Veredicto.** No es una validación externa de H1/H5 en el paper actual. Sí es
+un candidato serio para un paper aparte o una extensión: degradación de
+evidencia y coherencia afirmaciones/decisión en carga cognitiva, con CLAS como
+corpus principal. El siguiente paso razonable sería un piloto preregistrado con
+12 sujetos (6 de buena calidad, 6 de control), las cuatro condiciones anteriores,
+referencia LOSO con las mismas features y `qwen2.5:7b`; después, los 59 sujetos.
+
 ---

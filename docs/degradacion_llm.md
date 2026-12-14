@@ -324,8 +324,12 @@ barrido de degradación no genera `NC_absent` y no debe usarse para esa
 comprobación.
 
 El piloto de `NC_absent` usa una sola representación (numérica), omite C0 y
-limita la muestra por sujeto. Se lanza una vez por política (los registros
-quedan separados por `prompt_variant`):
+limita la muestra por sujeto. Se lanza una vez por política. Cada ejecución
+reescribe el JSONL del sujeto en `.../llm_responses/{modelo}/` y no fusiona
+ejecuciones: antes de lanzar la segunda política hay que copiar los JSONL de
+la primera a una carpeta de respaldo (o conservar una carpeta por política).
+`prompt_variant` separa registros dentro de un mismo archivo, no entre
+ejecuciones. Comando:
 
 ```bash
 ~/data/launch_lsi.sh --proc run_ACL.sh --time 00:40:00 -- --proc GENERATE --experiment controls --subject WESAD --subjects S5,S6,S7,S8 --conditions none --negative-controls NC_absent --representations numeric --sample-windows 20 --prompt-policy meta --model qwen3:14b --noGate
@@ -337,17 +341,54 @@ prompt: la compuerta de consistencia también puede forzar abstención en
 `decision_llm` en lugar de `decision`. No se debe usar `--conditions none`
 fuera de `controls`.
 
+**Resultado del piloto `NC_absent` (14b, S5–S8, 20 ventanas):** `meta` se
+abstuvo en **80/80** y `no_abstain` también en **80/80**. `meta` pasa el test
+de manipulación; `no_abstain` no consigue forzar una etiqueta cuando no queda
+ninguna feature, así que no es una cota superior limpia. El perfil de `meta`
+es el previsto: decide en ausencia parcial (`C4`/`C5`) y se abstiene en
+ausencia total. En la primera ejecución, el JSONL de `meta` se perdió al
+lanzar `no_abstain` en el mismo directorio; el 80/80 consta en el log y el
+piloto se repite para conservar el artefacto.
+
 El piloto de 14b (S5–S8, 20 ventanas) mostró cobertura 1,0 en `C4`/`C5` tanto
 para `meta` como para `no_abstain`, sin una ventaja consistente de `meta`:
 acc 0,839/0,855 frente a 0,855/0,855; ECE 0,282/0,228 frente a 0,161/0,136.
 El piloto no es representativo (P0 9/12 en la muestra de cuatro sujetos) y no
 cambia H1/H5; la comparación válida es `meta` frente a `no_abstain` en las
-mismas 240 ventanas.
+mismas 240 ventanas. La conclusión provisional es que `meta` es una política
+coherente, no una mejora de calidad.
 
-El analizador no resuelve por sí solo el sufijo `_meta`; para el piloto hay que
-pasar el directorio explícito (repetir con `qwen3_14b` para `base`,
-`qwen3_14b_no_abstain` para la cota y el slug del 7b para replicar):
+**Full 14b (12 sujetos, 1.272 registros analizados, 424 por condición; los
+429 restantes se descartan por variante).** `base` se abstiene en el 100 % de
+`C4`/`C5` **missing**; `meta` cubre el 100 % y mantiene `C0` (bal 0,892 frente a 0,888;
+ECE 0,098 frente a 0,125). En `missing`, `meta` obtiene acc 0,858/0,870 y
+bal 0,775/0,797. El exceso de H1 **en la ausencia declarada** cae de 0,901/0,872
+(`base`) a **0,133 [0,036; 0,237]** en `C4` y **0,082 [0,003; 0,174]** en `C5`:
+la política lo reduce alrededor de un 85–91 %, pero **no lo elimina**. El
+mecanismo cambia: ya no es abstención, sino un descenso del recall de estrés
+(0,567/0,614) con especificidad alta (0,983/0,980). La H1 primaria
+(`C4_total_eda`/`C5_total_both`, con ceros) **no se toca**: `meta` no se ejecutó
+sobre las condiciones de cero y el exceso primario del 14b sigue en
+0,373/0,385. `meta` es una política exploratoria, no un reemplazo del corpus
+primario. `NC_absent` sigue con 80/80 abstenciones (log); su JSONL se guarda
+aparte al repetir el piloto.
+
+**Para el paper:** `meta` se presenta como un test de mecanismo del 14b, no
+como una política general. El 7b no se abstiene en ninguna condición
+(0/424), así que su `base` ya es el control natural de no-abstención y no se
+necesita `meta` en 7b para sostener H1. Una réplica de `meta` en 7b sería una
+comprobación de especificidad (y exigiría también `NC_absent` en 7b), no un
+requisito del argumento. En el paper se integra en H1 §3.1, dentro de «El cero
+no es una ausencia»: la frase exacta de `meta`, una tabla de base frente a
+`meta` en `missing` y una frase en la conclusión de H1. No entra en la tabla
+primaria de ceros ni cambia la H1 primaria; si se quisiera un test directo de
+`meta` sobre los ceros, habría que ejecutar `C4_total_eda`/`C5_total_both` con
+la política.
+
+El analizador no resuelve por sí solo el sufijo `_meta`; hay que pasar el
+directorio explícito y un `--output` distinto (repetir con `qwen3_14b` para
+`base`, `qwen3_14b_no_abstain` para la cota y el slug del 7b para replicar):
 
 ```bash
-srun --partition=A5000 --gres=gpu:1 --cpus-per-task=4 --mem=8G --time=00:15:00 bash -lc 'cd ~/data/proyectos/ACL2027 && source .venv/bin/activate && python scripts/analyze_degradation.py --degradation-dir results/output/WESAD/PHASE2/degradation_binary_schmidt_notemp/qwen3_14b_meta --decision-mode binary --nonstress-variant schmidt --temperature exclude --conditions C0_clean,C4_missing_eda,C5_missing_both'
+srun --partition=A5000 --gres=gpu:1 --cpus-per-task=4 --mem=8G --time=00:15:00 bash -lc 'cd ~/data/proyectos/ACL2027 && source .venv/bin/activate && python scripts/analyze_degradation.py --degradation-dir results/output/WESAD/PHASE2/degradation_binary_schmidt_notemp/qwen3_14b_meta --decision-mode binary --nonstress-variant schmidt --temperature exclude --conditions C0_clean,C4_missing_eda,C5_missing_both --output results/output/WESAD/PHASE2/meta_full_14b_meta.json'
 ```

@@ -133,7 +133,7 @@ def manageArgs():
         choices=[
             'controls', 'degradation', 'centering', 'physionet', 'kemocon',
             'dreamt', 'ubfc', 'sufficiency', 'claims_only', 'order',
-            'fewshot_h5',
+            'fewshot_h5', 'realistic_corruption',
         ],
         help="Experimento para GENERATE/EVALUATE: controls (C0 + controles "
              "negativos), degradation (C0–C5), centering (E12), physionet, "
@@ -367,9 +367,10 @@ def manageArgs():
         '--phase',
         type=str,
         default=None,
-        choices=("prepare", "generate", "evaluate"),
-        help="GENERATE/EVALUATE dreamt: fase del piloto de sueño (se rellena "
-             "automáticamente desde --proc si se omite).",
+        choices=("prepare", "generate", "evaluate", "calibrate", "export"),
+        help="Fase de runners por fases: dreamt (prepare/generate/evaluate) o "
+             "realistic_corruption (calibrate/export sin LLM; generate/evaluate "
+             "por defecto según --proc).",
     )
     parser.add_argument(
         '--windows-per-class',

@@ -711,6 +711,8 @@ de desarrollo). La definición operativa de las métricas y su jerarquía está 
 | **E15** | **Contraste de orden claims → decisión** | ¿Cambian la decisión, su acierto o la coherencia si las afirmaciones se emiten antes de la decisión? | Mismo prompt publicado byte a byte; solo se reordena el bloque de salida. 7b y 14b, `C0`/`C4`, 12 sujetos eval., numérico | **1.634** llamadas (847 + 787); 840 + 787 filas válidas | Decisión, `bal`, cobertura, cambios de lado, coherencia propia/cruzada, reconstrucción, bootstrap por sujeto | **Ejecutado (2026-12-12).** P0 mecánico y de manipulación 1.000. 7b: cambios 202/840 (24,0 %), Δ`bal` +0,049 [−0,001; +0,098], Δaccuracy +0,095 [0,043; +0,151], Δcoherencia +0,052 [0,031; +0,072]; concentrado en `C4` (146 estrés→no-estrés y 11 al revés). 14b: cambios 16/787 (2,0 %), Δ`bal` +0,005 [−0,015; +0,026], Δcoherencia +0,027 [0,010; +0,044]. No confirma ni refuta la «racionalización posterior»; no cambia el veredicto de H5 | **Ejecutado · exploratorio** | [`h5_order.md`](h5_order.md) |
 | **E16** | **Sensibilidad del *few-shot*** | ¿Cambia el contenido del prompt y la decisión si los tres ejemplos salen de otros sujetos? | Auditoría de los 455 triples (sin LLM); piloto 7b, `C0` numérico, 120 ventanas pareadas, cuatro conjuntos: S2–S4, S5–S7 y dos triples aleatorios. Brazos con sujetos de evaluación **diagnósticos**, no un split válido | **480** llamadas (120 × 4) | Rango de los ejemplares, separación estrés/no estrés, acuerdo, Δ`bal`, Δcobertura, cambios de lado y bootstrap por sujeto | Auditoría: HR 0,41–3,00; EDA 0,26–2,54; SCR 0–3; 74/455 triples con SCR cero. **Piloto (7b):** S2–S4 reproduce 119/120; S5–S7 acuerdo 0,975 y Δ`bal` −0,003 [−0,028; +0,024]; aleatorio A 0,825 y −0,111 [−0,174; −0,052], con 21 no-estrés→estrés; aleatorio B 0,983 y 0,000 [−0,021; +0,021] | **Exploratorio · 7b ejecutado** | [`fewshot_sensitivity.md`](fewshot_sensitivity.md) |
 | **E17** | **Extensión H5 de la sensibilidad del *few-shot*** | ¿El ejemplar débil cambia la trayectoria de coherencia `C0→C4→C5` y el patrón textual vs numérico de H5? | Mismo muestreo de 120 ventanas y brazo `random_a` frente a S2–S4 **publicado**, en `C0`/`C4`/`C5` y representación numérica/textual, en `qwen2.5:7b` (local) y `qwen3:14b` (servidor). P0 byte a byte 360/360 por representación y modelo. Brazos diagnósticos | **600** llamadas nuevas previstas en 7b (240 numéricas + 360 textuales; `C0` numérico reutilizado) + **720** en 14b (360 por representación) | Coherencia normativa, `supported`, decisión/cobertura, trayectorias `C0→C4`/`C0→C5`, interacción `Δ_alt−Δ_base` con bootstrap por sujeto | **7b texto:** en limpio `bal` −0,201 y coherencia −0,064; la caída `C0→C5` se atenúa de −0,383 a −0,153 (interacción +0,230 [+0,168; +0,292]) pero sigue negativa; 5/10 abstenciones. **7b numérico:** limpio `bal` −0,118; coherencia +0,032; interacciones `C4` −0,080 y `C5` +0,007; 12/29 abstenciones. **14b:** decisión y cobertura casi sin cambio (`C0` `bal` +0,024 texto y +0,052 numérico, IC incluyen 0; abstenciones altas ya en la base); `supported` baja en texto `C0` 0,819→0,707 y en numérico 0,903→0,833; interacciones de coherencia `C0→C5` ≈−0,06 en ambas representaciones; la brecha textual−numérica de la trayectoria sigue ≈0 (−0,001 base, +0,004 alternativo). El patrón de H5 se conserva en ambos modelos; la magnitud textual del 7b y el coste dependen del *few-shot* y del modelo | **Exploratorio · 7b y 14b ejecutados (14b en servidor, 2026-12-14)** | [`fewshot_sensitivity.md`](fewshot_sensitivity.md) §7 |
+| **E18** | **Sensibilidad reducida de H1 a otros ejemplares del *few-shot*** | ¿El exceso de pérdida de H1 sobre la referencia en `C4`/`C5` depende de los tres ejemplos del *prompt*? | Mismas 120 ventanas y condiciones `C0`/`C4`/`C5`, representación numérica; brazos diagnósticos `s5_s7`, `random_a` y `random_b` frente a S2–S4 publicado; referencia logística LOSO en la misma submuestra. `qwen3:14b` (servidor, 0.40.6) | **720** llamadas nuevas (`s5_s7` + `random_b`); `random_a` reutilizado de E17 | `balanced` por condición, exceso `(loss_arm − loss_ref)`, Δexceso vs S2–S4, interacción de trayectoria con bootstrap por sujeto | **Exceso positivo en los tres brazos:** S2–S4 0,361/0,396 (`C4`/`C5`); `s5_s7` 0,375/0,385; `random_a` 0,406/0,448; `random_b` 0,372/0,389. El ejemplar débil lo sube +0,045/+0,052 y los otros dos lo mueven ≤0,014; interacciones de `balanced` frente a base con IC que incluyen 0. 720 llamadas, 0 errores | **Exploratorio · 14b ejecutado (servidor, 2026-12-15)** | [`fewshot_sensitivity.md`](fewshot_sensitivity.md) §7.6 |
+| **E19** | **Corrupción realista: ruido, pérdida de muestras y deriva (exploratorio)** | ¿Se conserva el exceso de pérdida de H1 sobre la referencia cuando EDA o EDA+Resp se corrompen con fallos realistas en vez de un cero total? | 424 ventanas primarias (`stress`/`baseline`/`amusement` binario `schmidt`), 4 condiciones nuevas (`R_EDA_noise`, `R_EDA_loss`, `R_EDA_drift`, `R_BOTH_mixed`), 2 modelos (`qwen2.5:7b`, `qwen3:14b`), calibración sin LLM en dos pasos ($\beta$ y $\alpha\times p$) con referencia LOSO de 19 features sin temperatura | **3.392** llamadas previstas (1.696 por modelo; `C0` publicado reutilizado) | `bal*`, exceso de H1, bootstrap agrupado por sujeto (2.000 remuestreos, semilla `20261215`), cobertura/abstención, cambios pareados y métricas H5 descriptivas | Implementado (utilidades, runner, despacho y 15 tests; suite **1.067/1.067**); sin ejecutar en servidor | **Exploratorio · implementado, pendiente de ejecución (2026-12-15)** | [`experimento_corrupcion_realista.md`](experimento_corrupcion_realista.md) |
 
 ### Ejecución y comparación por modelo
 
@@ -1710,6 +1712,81 @@ signo del desplazamiento de la trayectoria dependen del modelo y la
 representación. Una reanudación local concurrente duplicó 207 líneas numéricas
 del 7b; se deduplicaron conservando la última respuesta por ventana. Detalle
 en [`fewshot_sensitivity.md`](fewshot_sensitivity.md) §7.
+
+## 3.19 E18 — Sensibilidad reducida de H1 a otros ejemplares (exploratorio, 2026-12-15)
+
+**Pregunta.** El piloto E16 miraba la decisión en `C0` y E17 la coherencia de
+H5; ninguno medía el **exceso de H1** sobre la referencia supervisada con otros
+ejemplos. ¿Se conserva ese exceso en `C4`/`C5` cuando cambian los tres ejemplos?
+
+**Diseño.** Mismas 120 ventanas estratificadas y condiciones `C0_clean`,
+`C4_total_eda` y `C5_total_both`, representación numérica (la primaria de H1).
+Se generaron los dos brazos diagnósticos que faltaban (`s5_s7` y `random_b`)
+con `qwen3:14b` en servidor (Ollama 0.40.6, digest `bdbd181c33f2`, 720
+llamadas, 0 errores; job 17899) y se reutilizó `random_a` de E17. La
+evaluación (job 17902) añadió al informe la referencia logística LOSO sobre
+las 19 features sin temperatura en las mismas 120 ventanas (`C0` 0,885; `C4`
+0,889; `C5` 0,899) y el bloque `h1_reduced` con
+`exceso = (bal(C0)−bal(C)) − (bal_ref(C0)−bal_ref(C))`. Los brazos con
+sujetos de evaluación son diagnósticos, no un split válido; H1/H5, el corpus
+primario, el prompt, la firma, las condiciones y `config.json` no se tocan.
+
+**Resultado.** El exceso de H1 sigue siendo positivo y grande en las dos
+condiciones extremas para los tres brazos:
+
+| Brazo | Exceso `C4` | Exceso `C5` | $\Delta$exceso vs S2–S4 `C4`/`C5` | Abst. `C4`/`C5` |
+|---|---:|---:|---:|---:|
+| S2–S4 publicado | 0,361 | 0,396 | — | 23/26 |
+| `s5_s7` | 0,375 | 0,385 | +0,014 / −0,010 | 22/24 |
+| `random_a` | 0,406 | 0,448 | +0,045 / +0,052 | 28/29 |
+| `random_b` | 0,372 | 0,389 | +0,010 / −0,007 | 19/22 |
+
+El ejemplar débil (`random_a`, SCR cero) aumenta ligeramente el exceso; los
+otros dos brazos apenas lo desplazan ($|\Delta| \le 0{,}014$). Las
+interacciones de la trayectoria de `balanced` frente a S2–S4 tienen intervalos
+bootstrap por sujeto que incluyen cero en los seis contrastes, así que no hay
+evidencia de que el *few-shot* cambie la caída por degradación. El informe
+conserva H5: la única interacción de coherencia que excluye el cero es
+`s5_s7` en `C4` (+0,049 [+0,007; +0,099]), sin cambiar el veredicto de H5.
+
+**Lectura y límite.** La sensibilidad reducida respalda que el exceso de H1 no
+es un artefacto de un ejemplar concreto; la muestra es de 120 ventanas, un solo
+modelo (`qwen3:14b`) y brazos diagnósticos, y el 7b no se replica aquí. Detalle
+en [`fewshot_sensitivity.md`](fewshot_sensitivity.md) §7.6.
+
+---
+
+## 3.20 E19 — Corrupción realista: ruido, pérdida de muestras y deriva (exploratorio, implementado)
+
+**Pregunta.** H1 se apoya en condiciones que destruyen por completo la EDA o
+EDA+respiración (`C4`/`C5`). ¿El exceso de pérdida sobre la referencia se
+conserva con fallos más parecidos a un wearable real —ruido aditivo, pérdida de
+muestras en bloques y deriva lenta— sin que el canal desaparezca?
+
+**Diseño.** 424 ventanas primarias (12 sujetos de evaluación, binario
+`schmidt`), dos modelos (`qwen2.5:7b`, `qwen3:14b`), representación numérica y
+cuatro condiciones nuevas: `R_EDA_noise`, `R_EDA_loss`, `R_EDA_drift` (solo
+canal EDA) y `R_BOTH_mixed` (EDA+Resp con ruido → pérdida → deriva). La
+calibración no usa LLM: elige primero $\beta$ de deriva y después $\alpha\times
+p$ con referencia logística LOSO de 19 features sin temperatura, exigiendo
+`bal_ref >= 0.60` y acercándose a 0.75, con parada si no hay candidato
+elegible. `design_manifest.json` queda congelado salvo `--force`.
+
+**Implementación.** `sources/phase3/realistic_corruption.py` implementa la
+corrupción determinista con escala robusta MAD y semilla derivada por
+ventana/canal/condición/mecanismo; `scripts/run_realistic_corruption.py` aporta
+las fases `calibrate`, `export`, `generate` y `evaluate`. `export` reconstruye
+`C0_clean` byte a byte frente a las 424 respuestas publicadas de ambos modelos y
+comprueba la invariancia de la plantilla de los prompts nuevos. `evaluate`
+calcula `bal*`, exceso de H1, bootstrap por sujeto (2.000 remuestreos, semilla
+`20261215`), cobertura, cambios pareados, H5 descriptivo y contexto de
+`C4`/`C5` publicados. No se modifica `INGEST/`, el corpus publicado, el prompt,
+la firma ni `config.json`.
+
+**Estado.** Implementado y probado (suite **1.067/1.067**); calibración,
+generación y evaluación **pendientes de ejecutar en el servidor** (3.392
+llamadas previstas). Detalle en
+[`experimento_corrupcion_realista.md`](experimento_corrupcion_realista.md).
 
 ---
 

@@ -43,6 +43,7 @@ EXPERIMENTS: tuple[str, ...] = (
     "claims_only",
     "order",
     "fewshot_h5",
+    "realistic_corruption",
 )
 DEFAULT_EXPERIMENT = "controls"
 
@@ -312,6 +313,23 @@ def build_generate_argv(
         _append_flag(argv, "--output-dir", getattr(args, "output_dir", None))
         if getattr(args, "think", False):
             argv.append("--think")
+    elif experiment == "realistic_corruption":
+        # E19: corrupción realista de EDA/respiración
+        # (docs/experimento_corrupcion_realista.md). Por defecto genera; las
+        # fases sin LLM (calibrate/export) se piden con --phase.
+        phase = str(getattr(args, "phase", None) or "generate")
+        if phase not in ("calibrate", "export", "generate"):
+            phase = "generate"
+        argv.insert(0, phase)
+        argv.insert(0, "--phase")
+        _append_flag(
+            argv, "--representation", getattr(args, "representation", None) or "numeric"
+        )
+        _append_flag(argv, "--output-dir", getattr(args, "output_dir", None))
+        if getattr(args, "think", False):
+            argv.append("--think")
+        if getattr(args, "force", False):
+            argv.append("--force")
     return argv
 
 
@@ -327,6 +345,7 @@ def _script_for_generate(experiment: str) -> str | None:
         "claims_only": "run_h5_claims_only",
         "order": "run_h5_order",
         "fewshot_h5": "run_fewshot_h5_sensitivity",
+        "realistic_corruption": "run_realistic_corruption",
     }.get(experiment)
 
 
@@ -577,6 +596,26 @@ def build_evaluate_argv(experiment: str, args: Any) -> list[str]:
         _append_flag(argv, "--representation", getattr(args, "representation", None))
         _append_flag(argv, "--conditions", getattr(args, "conditions", None))
         _append_flag(argv, "--output-dir", getattr(args, "output_dir", None))
+    elif experiment == "realistic_corruption":
+        if repetitions > 1:
+            raise SystemExit(
+                "[EVALUATE] La corrupción realista de E19 no admite "
+                "--repetitions: es de una pasada por ventana "
+                "(docs/experimento_corrupcion_realista.md)."
+            )
+        argv.extend(["--phase", "evaluate"])
+        _append_flag(
+            argv,
+            "--model",
+            getattr(args, "model", None)
+            or ((processControl.defaults or {}).get("llm", {}) or {}).get(
+                "primary_model"
+            ),
+        )
+        _append_flag(
+            argv, "--representation", getattr(args, "representation", None) or "numeric"
+        )
+        _append_flag(argv, "--output-dir", getattr(args, "output_dir", None))
     return argv
 
 
@@ -593,6 +632,7 @@ def _script_for_evaluate(experiment: str) -> str:
         "claims_only": "run_h5_claims_only",
         "order": "run_h5_order",
         "fewshot_h5": "run_fewshot_h5_sensitivity",
+        "realistic_corruption": "run_realistic_corruption",
     }[experiment]
 
 
@@ -778,6 +818,14 @@ def _estimate_calls(experiment: str, subjects: Sequence[str], args: Any) -> int 
                 len([c for c in requested if c in allowed]) if requested else len(allowed)
             )
         return total
+
+    if experiment == "realistic_corruption":
+        # Fases calibrate/export no llaman al LLM; generate/evaluate trabajan
+        # sobre las 424 ventanas primarias fijas y las 4 condiciones nuevas.
+        phase = str(getattr(args, "phase", None) or "generate")
+        if phase in ("calibrate", "export"):
+            return 0
+        return 424 * 4
 
     if experiment == "fewshot_h5":
         # Muestra fija E17: 120 ventanas estratificadas por brazo y condición.
@@ -1031,6 +1079,7 @@ def _paths_info(experiment: str, args: Any) -> dict[str, Any]:
         "claims_only",
         "order",
         "fewshot_h5",
+        "realistic_corruption",
     ):
         dataset = str(getattr(args, "subject", None) or "default")
         dataset_dir = Path(env.get("input") or "", dataset)
@@ -1135,6 +1184,17 @@ def _plan(phase: str) -> dict[str, Any]:
                 plan["conditions"] = list(module.DEFAULT_CONDITIONS)
             except Exception:  # noqa: BLE001 - plan best-effort
                 pass
+    if experiment == "realistic_corruption":
+        plan["representation"] = getattr(args, "representation", None) or "numeric"
+        plan["conditions"] = list(
+            (
+                "R_EDA_noise",
+                "R_EDA_loss",
+                "R_EDA_drift",
+                "R_BOTH_mixed",
+            )
+        )
+        plan["phase"] = getattr(args, "phase", None) or phase
     if phase == "generate":
         plan["think"] = bool(getattr(args, "think", False))
         plan["estimated_llm_calls"] = _estimate_calls(

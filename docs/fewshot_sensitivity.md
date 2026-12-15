@@ -348,37 +348,59 @@ brazo numérico; se deduplicaron por `(condición, ventana)` conservando la
 720 llamadas, 0 errores) y sus artefactos están en
 `results/output/WESAD/PHASE2/fewshot_h5_sensitivity/qwen3_14b/`.
 
-### 7.6. Sensibilidad reducida de H1 a otros ejemplares (pendiente de ejecución)
+### 7.6. Sensibilidad reducida de H1 a otros ejemplares (14b, 2026-12-15)
 
 H1 mide el exceso de pérdida de `bal*` respecto a la referencia supervisada en
 `C4`/`C5`, no solo el cambio frente a S2–S4. Para comprobar si ese exceso
-depende del *few-shot* sin reabrir el corpus primario se prepara una extensión
+depende del *few-shot* sin reabrir el corpus primario se ejecutó una extensión
 reducida sobre las mismas 120 ventanas de E16/E17:
 
 - **Representación:** numérica, que es la primaria de H1.
 - **Condiciones:** `C0_clean`, `C4_total_eda`, `C5_total_both`.
-- **Brazos faltantes:** `s5_s7` y `random_b` (diagnósticos, igual que en E16);
-  `random_a` ya existe en E17. El brazo base sigue siendo S2–S4 publicado.
-- **Referencia:** se añade al informe `reference` la regresión logística LOSO
-  sobre las 19 features sin temperatura, evaluada en las mismas 120 ventanas
-  (`C0` 0,885; `C4` 0,889; `C5` 0,899 en la muestra reducida), y
-  `h1_reduced` con la pérdida y el exceso de cada brazo:
-  `exceso = (bal(C0)−bal(C)) − (bal_ref(C0)−bal_ref(C))`. El bloque
-  `delta_excess_vs_base` compara cada brazo diagnóstico con S2–S4 publicado.
-- **Alcance mínimo recomendado:** `qwen3:14b` en servidor, 720 llamadas nuevas
-  (2 brazos × 3 condiciones × 120 ventanas). El 7b queda como opción de
-  contraste: E16 ya tiene `s5_s7`/`random_b` en `C0` local 0.30.7 y faltarían
-  `C4`/`C5` (480 llamadas si se reutiliza ese `C0`; hacerlo en servidor con
-  0.40.6 mezclaría motores con E17 7b local). Los brazos diagnósticos no son
-  un split válido y el resultado no cambia H1/H5 ni las cifras primarias.
+- **Brazos:** `s5_s7`, `random_a` y `random_b` (diagnósticos, igual que en
+  E16) frente a S2–S4 publicado. Se generaron los dos brazos que faltaban
+  (`s5_s7` y `random_b`) con `--arms`; `random_a` ya estaba en E17.
+- **Referencia:** regresión logística LOSO sobre las 19 features sin
+  temperatura, evaluada en las mismas 120 ventanas: `C0` 0,885; `C4` 0,889;
+  `C5` 0,899. La pérdida de la referencia respecto a `C0` es −0,003 en `C4` y
+  −0,014 en `C5` (la muestra estratificada no empeora la referencia).
+- **Métrica de H1:** `exceso = (bal(C0)−bal(C)) − (bal_ref(C0)−bal_ref(C))`;
+  positivo indica que el brazo pierde más que la referencia. El bloque
+  `h1_reduced` del informe guarda la pérdida y el exceso por brazo, y
+  `delta_excess_vs_base` la diferencia frente a S2–S4.
+- **Ejecución:** `qwen3:14b` en servidor (Ollama 0.40.6, digest `bdbd181c33f2`):
+  **720** llamadas nuevas (2 brazos × 3 condiciones × 120 ventanas), 0
+  errores; job 17899. El `EVALUATE` posterior (job 17902, 25 s) añade
+  `reference` y `h1_reduced` al informe sin llamadas al LLM.
 
-El CLI y el pipeline ya aceptan `--arms` para `GENERATE` y el informe
-`EVALUATE` evalúa todos los brazos presentes. El código debe estar desplegado
-en el servidor antes de lanzar:
+| Brazo | `C0` `bal` | `C4` `bal` | `C5` `bal` | Exceso `C4` | Exceso `C5` | $\Delta$exceso vs base `C4`/`C5` | Abst. `C4`/`C5` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| S2–S4 publicado | 0,868 | 0,510 | 0,486 | **0,361** | **0,396** | — | 23/26 |
+| `s5_s7` | 0,865 | 0,493 | 0,493 | **0,375** | **0,385** | +0,014 / −0,010 | 22/24 |
+| `random_a` | 0,920 | 0,517 | 0,486 | **0,406** | **0,448** | +0,045 / +0,052 | 28/29 |
+| `random_b` | 0,861 | 0,493 | 0,486 | **0,372** | **0,389** | +0,010 / −0,007 | 19/22 |
+
+En los tres brazos el exceso de H1 sigue siendo positivo y grande en `C4` y
+`C5` (rango 0,371–0,448): el ejemplar débil `random_a` lo aumenta ligeramente
+(+0,045/+0,052) y `s5_s7`/`random_b` apenas lo mueven respecto a S2–S4
+($|\Delta| \le 0{,}014$). Las interacciones de la trayectoria de `balanced`
+frente a S2–S4 tienen intervalos bootstrap por sujeto que incluyen cero en los
+seis contrastes (p. ej. `s5_s7` `C4` −0,014 [−0,056; +0,021]; `random_b`
+`C5` +0,007 [−0,000; +0,021]), así que no hay evidencia de que el *few-shot*
+cambie la caída por degradación; el exceso sobre la referencia se conserva.
+Las abstenciones en `C4`/`C5` (19–29 de 120) son coherentes con E17 y no
+borran el efecto.
+
+El informe conserva también las métricas H5 de estos brazos; la única
+interacción de coherencia que excluye el cero es `s5_s7` en `C4` (+0,049
+[+0,007; +0,099]), sin relación con el endpoint de H1 y sin cambiar el
+veredicto de H5. Límites: muestra reducida de 120 ventanas, un solo modelo
+(`qwen3:14b`), brazos diagnósticos con sujetos de evaluación (no un split
+válido) y sin réplica en 7b; el corpus primario, H1/H5, prompt, firma,
+condiciones y `config.json` no se tocan. Los comandos de reproducción son los
+de §7.5 con `--arms s5_s7,random_b` y `--representation numeric`:
 
 ```bash
 ~/data/launch_lsi.sh --proc run_ACL.sh --time 02:00:00 -- --proc GENERATE --experiment fewshot_h5 --subject WESAD --model qwen3:14b --representation numeric --arms s5_s7,random_b --conditions C0_clean,C4_total_eda,C5_total_both
 ~/data/launch_lsi.sh --proc run_ACL.sh -- --proc EVALUATE --experiment fewshot_h5 --subject WESAD --model qwen3:14b --representation numeric --conditions C0_clean,C4_total_eda,C5_total_both
 ```
-
-Estado: **preparado, sin ejecutar**; no hay resultados nuevos de H1 todavía.

@@ -712,7 +712,7 @@ de desarrollo). La definición operativa de las métricas y su jerarquía está 
 | **E16** | **Sensibilidad del *few-shot*** | ¿Cambia el contenido del prompt y la decisión si los tres ejemplos salen de otros sujetos? | Auditoría de los 455 triples (sin LLM); piloto 7b, `C0` numérico, 120 ventanas pareadas, cuatro conjuntos: S2–S4, S5–S7 y dos triples aleatorios. Brazos con sujetos de evaluación **diagnósticos**, no un split válido | **480** llamadas (120 × 4) | Rango de los ejemplares, separación estrés/no estrés, acuerdo, Δ`bal`, Δcobertura, cambios de lado y bootstrap por sujeto | Auditoría: HR 0,41–3,00; EDA 0,26–2,54; SCR 0–3; 74/455 triples con SCR cero. **Piloto (7b):** S2–S4 reproduce 119/120; S5–S7 acuerdo 0,975 y Δ`bal` −0,003 [−0,028; +0,024]; aleatorio A 0,825 y −0,111 [−0,174; −0,052], con 21 no-estrés→estrés; aleatorio B 0,983 y 0,000 [−0,021; +0,021] | **Exploratorio · 7b ejecutado** | [`fewshot_sensitivity.md`](fewshot_sensitivity.md) |
 | **E17** | **Extensión H5 de la sensibilidad del *few-shot*** | ¿El ejemplar débil cambia la trayectoria de coherencia `C0→C4→C5` y el patrón textual vs numérico de H5? | Mismo muestreo de 120 ventanas y brazo `random_a` frente a S2–S4 **publicado**, en `C0`/`C4`/`C5` y representación numérica/textual, en `qwen2.5:7b` (local) y `qwen3:14b` (servidor). P0 byte a byte 360/360 por representación y modelo. Brazos diagnósticos | **600** llamadas nuevas previstas en 7b (240 numéricas + 360 textuales; `C0` numérico reutilizado) + **720** en 14b (360 por representación) | Coherencia normativa, `supported`, decisión/cobertura, trayectorias `C0→C4`/`C0→C5`, interacción `Δ_alt−Δ_base` con bootstrap por sujeto | **7b texto:** en limpio `bal` −0,201 y coherencia −0,064; la caída `C0→C5` se atenúa de −0,383 a −0,153 (interacción +0,230 [+0,168; +0,292]) pero sigue negativa; 5/10 abstenciones. **7b numérico:** limpio `bal` −0,118; coherencia +0,032; interacciones `C4` −0,080 y `C5` +0,007; 12/29 abstenciones. **14b:** decisión y cobertura casi sin cambio (`C0` `bal` +0,024 texto y +0,052 numérico, IC incluyen 0; abstenciones altas ya en la base); `supported` baja en texto `C0` 0,819→0,707 y en numérico 0,903→0,833; interacciones de coherencia `C0→C5` ≈−0,06 en ambas representaciones; la brecha textual−numérica de la trayectoria sigue ≈0 (−0,001 base, +0,004 alternativo). El patrón de H5 se conserva en ambos modelos; la magnitud textual del 7b y el coste dependen del *few-shot* y del modelo | **Exploratorio · 7b y 14b ejecutados (14b en servidor, 2026-12-14)** | [`fewshot_sensitivity.md`](fewshot_sensitivity.md) §7 |
 | **E18** | **Sensibilidad reducida de H1 a otros ejemplares del *few-shot*** | ¿El exceso de pérdida de H1 sobre la referencia en `C4`/`C5` depende de los tres ejemplos del *prompt*? | Mismas 120 ventanas y condiciones `C0`/`C4`/`C5`, representación numérica; brazos diagnósticos `s5_s7`, `random_a` y `random_b` frente a S2–S4 publicado; referencia logística LOSO en la misma submuestra. `qwen3:14b` (servidor, 0.40.6) | **720** llamadas nuevas (`s5_s7` + `random_b`); `random_a` reutilizado de E17 | `balanced` por condición, exceso `(loss_arm − loss_ref)`, Δexceso vs S2–S4, interacción de trayectoria con bootstrap por sujeto | **Exceso positivo en los tres brazos:** S2–S4 0,361/0,396 (`C4`/`C5`); `s5_s7` 0,375/0,385; `random_a` 0,406/0,448; `random_b` 0,372/0,389. El ejemplar débil lo sube +0,045/+0,052 y los otros dos lo mueven ≤0,014; interacciones de `balanced` frente a base con IC que incluyen 0. 720 llamadas, 0 errores | **Exploratorio · 14b ejecutado (servidor, 2026-12-15)** | [`fewshot_sensitivity.md`](fewshot_sensitivity.md) §7.6 |
-| **E19** | **Corrupción realista: ruido, pérdida de muestras y deriva (exploratorio)** | ¿Se conserva el exceso de pérdida de H1 sobre la referencia cuando EDA o EDA+Resp se corrompen con fallos realistas en vez de un cero total? | 424 ventanas primarias (`stress`/`baseline`/`amusement` binario `schmidt`), 4 condiciones nuevas (`R_EDA_noise`, `R_EDA_loss`, `R_EDA_drift`, `R_BOTH_mixed`), 2 modelos (`qwen2.5:7b`, `qwen3:14b`), calibración sin LLM en dos pasos ($\beta$ y $\alpha\times p$) con referencia LOSO de 19 features sin temperatura | **3.392** llamadas previstas (1.696 por modelo; `C0` publicado reutilizado) | `bal*`, exceso de H1, bootstrap agrupado por sujeto (2.000 remuestreos, semilla `20261215`), cobertura/abstención, cambios pareados y métricas H5 descriptivas | Implementado (utilidades, runner, despacho y 15 tests; suite **1.067/1.067**); sin ejecutar en servidor | **Exploratorio · implementado, pendiente de ejecución (2026-12-15)** | [`experimento_corrupcion_realista.md`](experimento_corrupcion_realista.md) |
+| **E19** | **Corrupción realista: ruido, pérdida de muestras y deriva (exploratorio)** | ¿Se conserva el exceso de pérdida de H1 sobre la referencia cuando EDA o EDA+Resp se corrompen con fallos realistas en vez de un cero total? | 424 ventanas primarias (`stress`/`baseline`/`amusement` binario `schmidt`), 4 condiciones nuevas (`R_EDA_noise`, `R_EDA_loss`, `R_EDA_drift`, `R_BOTH_mixed`), 2 modelos (`qwen2.5:7b`, `qwen3:14b`), calibración sin LLM en dos pasos ($\beta$ y $\alpha\times p$) con referencia LOSO de 19 features sin temperatura | **3.392** llamadas nuevas (1.696 por modelo; 0 errores; `C0` publicado reutilizado) | `bal*`, exceso de H1, bootstrap agrupado por sujeto (2.000 remuestreos, semilla `20261215`), cobertura/abstención, cambios pareados y métricas H5 descriptivas | Calibración: $\alpha=0.25$, $p=0.10$, $\beta=0.50$; referencias `C0` 0,8932 → ruido 0,9303, pérdida 0,8853, deriva 0,9157, mixta 0,8814 (objetivo 0,75 no alcanzado). Exceso 7b: **+0,303/+0,003/+0,036/+0,320**; 14b: **+0,275/−0,003/+0,011/+0,311** (ruido/pérdida/deriva/mixta). IC excluyen 0 en ruido y mixta en ambos modelos (y deriva 7b); en pérdida y deriva 14b los IC incluyen 0. Lectura literal: 7b `apoyo_direccion`, 14b `limite_alcance` por el signo ~0 de pérdida; el 14b sí tiene exceso en ruido/mixta. Cobertura 7b 1,000; 14b 0,988/1,000/0,998/0,936. Ambos colapsan a estrés en ruido/mixta; H5 descriptivo sube con el colapso. H1/H5 primarios sin cambios | **Exploratorio · 7b y 14b ejecutados (servidor, 2026-12-15)** | [`experimento_corrupcion_realista.md`](experimento_corrupcion_realista.md) |
 
 ### Ejecución y comparación por modelo
 
@@ -1756,7 +1756,7 @@ en [`fewshot_sensitivity.md`](fewshot_sensitivity.md) §7.6.
 
 ---
 
-## 3.20 E19 — Corrupción realista: ruido, pérdida de muestras y deriva (exploratorio, implementado)
+## 3.20 E19 — Corrupción realista: ruido, pérdida de muestras y deriva (exploratorio, ejecutado)
 
 **Pregunta.** H1 se apoya en condiciones que destruyen por completo la EDA o
 EDA+respiración (`C4`/`C5`). ¿El exceso de pérdida sobre la referencia se
@@ -1783,10 +1783,31 @@ calcula `bal*`, exceso de H1, bootstrap por sujeto (2.000 remuestreos, semilla
 `C4`/`C5` publicados. No se modifica `INGEST/`, el corpus publicado, el prompt,
 la firma ni `config.json`.
 
-**Estado.** Implementado y probado (suite **1.067/1.067**); calibración,
-generación y evaluación **pendientes de ejecutar en el servidor** (3.392
-llamadas previstas). Detalle en
-[`experimento_corrupcion_realista.md`](experimento_corrupcion_realista.md).
+**Resultado (servidor, 2026-12-15).** Manifiesto `371dfa86…`; calibración job
+17906 (sin LLM, 39 matrices) selecciona $\alpha=0.25$, $p=0.10$, $\beta=0.50$
+con referencias 0,9303/0,8853/0,9157/0,8814 (la referencia no llega al objetivo
+0,75; el ruido en EDA incluso la sube a 0,9303 y la mixta la deja en 0,8814).
+Generación: 1.696 llamadas nuevas por modelo, 0 errores y 0 caché (7b
+1.696/1.696 válidas; 14b 1.663 válidas + 33 abstenciones, 27 de ellas en
+mixta); export con 1.696 prompts, 848/848 reconstrucciones `C0` byte a byte y
+plantilla 3.392/3.392. Evaluación (`complete=true`, 0 ausentes): el exceso de
+H1 es **+0,3030** [0,1990; 0,4017] en `R_EDA_noise`, +0,0028
+[−0,0102; 0,0174] en `R_EDA_loss`, +0,0360 [0,0113; 0,0748] en `R_EDA_drift` y
+**+0,3198** [0,2241; 0,4071] en `R_BOTH_mixed` para 7b; y **+0,2749**
+[0,1777; 0,3683], −0,0028 [−0,0114; 0,0051], +0,0112 [−0,0125; 0,0452] y
+**+0,3113** [0,2211; 0,4015] para 14b. La lectura literal es
+`apoyo_direccion` (7b) y `limite_alcance` (14b) porque la regla detecta el
+signo negativo ~0 de pérdida en 14b; el 14b sí muestra exceso positivo con IC
+que excluye 0 en ruido y mixta, así que la etiqueta no debe interpretarse como
+ausencia de exceso en corrupción realista. La lectura sustantiva es apoyo
+robusto en ruido y mixta, nulo en pérdida del 10 % y pequeño/heterogéneo en
+deriva $\beta=0.5$. En ruido/mixta ambos modelos colapsan hacia `stress`
+(cobertura 7b 1,000; 14b 0,988 y 0,936), mientras H5 descriptivo sube con el
+colapso (coherencia 7b 0,701/0,823 y 14b 0,758/0,864). Diagnóstico: el ruido
+genera SCR espurios (conteo medio 1,0 → 32,0/min; z +34 DE), satura el prompt
+recortado a ±3 y el SQI EDA permanece en 1,0; la calibración no logra una curva
+de severidad graduada. Detalle completo en
+[`experimento_corrupcion_realista.md`](experimento_corrupcion_realista.md) §4.4.
 
 ---
 
@@ -1859,6 +1880,13 @@ llamadas previstas). Detalle en
   EDA: el 7b textual pasa de −0,306 a +0,032 sin EDA y el 14b numérico de
   +0,120 a −0,066. Detalle en
   [`h5_signature_sensitivity.md`](h5_signature_sensitivity.md).
+- **E19 · corrupción realista (exploratorio, 2026-12-15)**: ruido, pérdida de
+  muestras y deriva sobre EDA/Resp. El exceso de H1 reaparece con claridad en
+  ruido EDA y mixta EDA+Resp (IC excluyen 0 en ambos modelos), es nulo en
+  pérdida del 10 % y pequeño/heterogéneo en deriva $\beta=0,5$; la calibración
+  no alcanza el objetivo 0,75 y el ruido produce SCR espurios que saturan el
+  prompt. No cambia H1/H5 primarios ni las cifras publicadas. Detalle en
+  [`experimento_corrupcion_realista.md`](experimento_corrupcion_realista.md).
 
 ## Negativo documentado
 

@@ -61,6 +61,13 @@ Lectura:
 - Los IC publicados no cambian. La prueba confirmatoria es la permutación
   pareada con Holm, no el IC.
 
+**Extensión `gemma2:27b` (fuera de la familia primaria).** En `C4_total_eda` el
+exceso es 0,220, LOSO [0,199; 0,249], `p=0,00195`, MDE 80 % 0,149; en
+`C5_total_both`, 0,258, LOSO [0,233; 0,293], `p=0,00146`, MDE 80 % 0,145.
+Si se ajusta Holm sobre los seis excesos (cuatro Qwen más dos Gemma 2),
+`p_Holm ≤ 0,003`. La paridad en limpio da `d = +0,0102`, IC90 [−0,030; +0,056],
+TOST δ=0,05 `p=0,092` (no equivalente) y δ=0,10 `p=0,004` (equivalente).
+
 ## 4. Resultados de H5 (familia de interacciones)
 
 | Modelo | Métrica | Interacción | p | p Holm |

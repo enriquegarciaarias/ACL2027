@@ -440,7 +440,7 @@ Referencias de escala: el **corpus numérico completo** (2.835 llamadas) sale
 abiertos y reproducible; un frontera cerrado es **exploratorio** por definición
 (§8.2).
 
-### 7.5 Tercera familia para H1 (pendiente, 2026-12-12)
+### 7.5 Tercera familia para H1 (ejecutada, 2026-12-16)
 
 El diseño primario de H1 descansa en dos modelos **Qwen**
 (`qwen2.5:7b` y `qwen3:14b`). El control `llama3.1:8b` es de otra familia, pero
@@ -450,7 +450,7 @@ inicial. Para poder decir «los LLM» hace falta al menos un tercer modelo de
 familia distinta que **alcance paridad puntual en limpio**; mientras no se mida,
 H1 se formula como una propiedad de la familia Qwen en WESAD.
 
-**Candidato:** `gemma2:27b` (Gemma 2, 27B, Q4_K_M), familia distinta y tamaño que
+**Candidato:** `gemma2:27b` (Gemma 2, 27B, Q4_0), familia distinta y tamaño que
 cabe en una A5000 de 24 GB. `llama3.1:70b` no es viable por memoria y
 `mistral-large` no está disponible en Ollama; no se usan como sustituto.
 
@@ -477,6 +477,57 @@ Si la paridad se cumple, repetir `GENERATE` y `EVALUATE` con
 `--conditions C4_total_eda,C5_total_both` y analizar con
 `scripts/analyze_degradation.py`. El resultado se integra solo después de
 verificar digest, motor y cobertura; no se toca `config.json`.
+
+**Resultado (2026-12-16).** Ejecutado con Ollama 0.40.6, digest
+`53261bc9…c58abfe` (Gemma 2 27.2B Q4_0), 12 sujetos, 424 ventanas por condición
+tras filtrar la variante `schmidt`. Jobs: C0 17980 (smoke), 17981 (GENERATE) y
+17992 (EVALUATE); C4/C5 17993 (GENERATE) y 17995 (EVALUATE). En C4/C5 se
+realizaron 1.134 llamadas (567 por condición), con 3 salidas inválidas
+recuperadas y 0 ventanas perdidas tras el filtro.
+
+- **C0_clean:** cobertura 0,988 (5 abstenciones), `acc*` 0,892, `bal*` 0,902
+  agrupado (0,904 media por sujeto) frente a referencia 0,894 (brecha agregada
+  +0,009; diferencia emparejada +0,010), `bal` decidido 0,914 frente a 0,894
+  (+0,020). Paridad puntual cumplida. TOST con δ=0,05: p=0,092, IC 90 %
+  [−0,030; +0,056], **no** demuestra equivalencia estricta; con δ=0,10:
+  p=0,004, equivalente. Es el mismo patrón que `qwen2.5:7b`; se reportan ambos
+  márgenes y no se afirma paridad con el margen laxo.
+- **H1 en C4/C5:** exceso de `bal*` **+0,220** [0,126; 0,309] en `C4_total_eda`
+  y **+0,258** [0,165; 0,341] en `C5_total_both`. Por clase, el exceso de
+  `recall*` de estrés es +0,490/+0,607 y el de no-estrés −0,050/−0,090:
+  abandono de la clase positiva con especificidad alta y abstenciones del
+  13,9 %/12,0 %, el mismo modo de fallo que el 14b. La referencia apenas se
+  mueve (0,886/0,887). Cumple el criterio puntual preregistrado y muestra
+  exceso; con la salvedad del TOST δ=0,05, el brazo permite extender RQ1 a
+  Gemma 2. El paper ya incorpora este brazo (PDF de **68 páginas**, 0
+  *Overfull*/0 *Underfull*, 0 referencias sin resolver); revisión visual y commit
+  manual pendientes.
+- **RQ2 descriptivo (numérico):** P0 pasa 11/12 (falla `resp_rate_bpm`, como en
+  Qwen); la coherencia agregada va de 0,782 (`C0`) a 0,741 (`C4`) y 0,820
+  (`C5`), con caída en el lado estrés (0,943→0,639→0,570) y subida en
+  no-estrés (0,646→0,761→0,853); la tasa de contrarias verdaderas es
+  0,174→0,250→0,177 y la veracidad 0,963→0,989→0,997. P2 en C4 estrés queda
+  en 0,361 (<0,40). Es un solo brazo numérico, fuera de la familia confirmatoria
+  de RQ2.
+
+Informe completo con C0 incluido:
+`results/output/WESAD/PHASE2/degradation_report_gemma2_27b.json`; respuestas en
+`results/output/WESAD/PHASE2/degradation_binary_schmidt_notemp/gemma2_27b/`.
+El `degradation_report.json` copiado del servidor solo incluyó C4/C5; por eso
+su `signature_check` sale sin datos de C0 y `class_excess` vacío. El informe
+local citado recalcula C0+C4+C5 sobre las mismas respuestas.
+
+### 7.6 Extensión de `gemma2:27b` a RQ2 (preregistrada, 2026-12-17)
+
+La familia confirmatoria de RQ2 (cuatro interacciones representación ×
+condición) también descansa solo en Qwen. Se preregistra la extensión a
+`gemma2:27b` en [`h5_rq2_gemma.md`](h5_rq2_gemma.md): la rama numérica ya está
+generada para RQ1 y se genera la textual en `C0`/`C4`/`C5` (1.701 llamadas
+nuevas, mismo prompt, motor, digest y configuración). El contraste principal es
+`(textual_C5 − textual_C0) − (numérico_C5 − numérico_C0)` por sujeto para
+coherencia y contrarias, con Holm de dos contrastes; se declara el
+desenmascaramiento parcial de la rama numérica y la extensión no altera el
+veredicto primario de RQ2.
 
 ---
 

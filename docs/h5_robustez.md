@@ -343,3 +343,8 @@ que H5 mide.
 El script no llama al LLM y no modifica los informes publicados. Los corpus de
 entrada son los del diseño primario (`degradation_binary_schmidt_notemp` y
 `degradation_text_binary_schmidt_notemp`) más los `rep3` de C5.
+
+La extensión de RQ2 a una segunda familia (`gemma2:27b`) usa el mismo
+instrumento con `--extension gemma2:27b` y escribe
+`h5_robustness_gemma2_27b.json`; su preregistro está en
+[`h5_rq2_gemma.md`](h5_rq2_gemma.md).

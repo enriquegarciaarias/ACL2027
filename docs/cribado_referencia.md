@@ -126,12 +126,16 @@ referencia. El `bal*` agrupado publicado puede diferir en menos de 0,003.
 | 14b numérico | 0,8905 | −0,0032 | [−0,038; 0,037] | 0,040 | Sí |
 | 7b textual | 0,8721 | −0,0216 | [−0,072; 0,031] | 0,204 | No |
 | 14b textual | 0,8791 | −0,0146 | [−0,059; 0,032] | 0,125 | No |
+| `gemma2:27b` numérico (tercera familia) | 0,9039 | +0,0102 | [−0,030; 0,056] | 0,092 | No (sí con 0,10) |
 
-Las cuatro estimaciones puntuales están dentro de ±0,05, pero **tres de los
-cuatro brazos fallan la equivalencia al 0,05** porque la desviación de las
-diferencias emparejadas es 0,08–0,11. Con un margen de 0,10 los cuatro pasan.
-Es decir: el margen de 0,05 no es realista con 12 sujetos; no es que WESAD no
-esté a la par, es que el IC es demasiado ancho para demostrarlo con ese margen.
+Las cuatro estimaciones puntuales primarias están dentro de ±0,05, pero **tres
+de los cuatro brazos fallan la equivalencia al 0,05** porque la desviación de
+las diferencias emparejadas es 0,08–0,11. Con un margen de 0,10 los cuatro
+pasan. La tercera familia `gemma2:27b` repite el patrón del 7b (`p=0,092` a
+δ=0,05; `p=0,004` a δ=0,10): paridad puntual cumplida, pero sin equivalencia
+estricta a ±0,05. Es decir: el margen de 0,05 no es realista con 12 sujetos; no
+es que WESAD no esté a la par, es que el IC es demasiado ancho para demostrarlo
+con ese margen.
 
 ### 3.3. UBFC-Phys: referencia y redundancia
 

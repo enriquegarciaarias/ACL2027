@@ -102,6 +102,51 @@ def _default_arms() -> list[dict[str, Any]]:
     ]
 
 
+#: Condiciones de la extensión de RQ2 a una segunda familia. La rama
+#: numérica ya existe para RQ1; la textual se genera para cerrar la interacción.
+EXTENSION_CONDITIONS: tuple[str, ...] = (
+    "C0_clean",
+    "C4_total_eda",
+    "C5_total_both",
+)
+
+#: Brazos de la extensión (modelo -> (id numérico, id textual)).
+EXTENSION_MODEL_ARMS: dict[str, tuple[str, str]] = {
+    "gemma2:27b": ("gemma2_27b-num", "gemma2_27b-text"),
+}
+
+#: Modelos de la familia confirmatoria primaria de RQ2.
+PRIMARY_MODEL_ARMS: dict[str, tuple[str, str]] = {
+    "qwen2.5:7b": ("7b-num", "7b-text"),
+    "qwen3:14b": ("14b-num", "14b-text"),
+}
+
+
+def _extension_arms(model: str) -> list[dict[str, Any]]:
+    """Brazos numérico y textual de la extensión de RQ2 (``gemma2:27b``)."""
+    if model not in EXTENSION_MODEL_ARMS:
+        raise ValueError(
+            f"Extensión de RQ2 desconocida: {model!r}. "
+            f"Disponibles: {sorted(EXTENSION_MODEL_ARMS)}"
+        )
+    slug = model.replace(":", "_").replace(".", "_")
+    num_id, text_id = EXTENSION_MODEL_ARMS[model]
+    return [
+        {
+            "id": num_id,
+            "model": model,
+            "representation": "numeric",
+            "dir": BINARY_DIR / slug,
+        },
+        {
+            "id": text_id,
+            "model": model,
+            "representation": "text",
+            "dir": TEXT_DIR / slug,
+        },
+    ]
+
+
 def _default_repetition_arms() -> list[dict[str, Any]]:
     """Corpus ``rep3`` de C5 para 7b (numérico y textual)."""
     specs = [
@@ -1162,6 +1207,8 @@ def run(
     repetition_arms: Sequence[Mapping[str, Any]],
     sufficiency_reports: Mapping[str, Path],
     seed: int,
+    interaction_models: Mapping[str, tuple[str, str]] | None = None,
+    extension: str | None = None,
 ) -> dict[str, Any]:
     report: dict[str, Any] = {
         "kind": "h5_robustness/1.0",
@@ -1170,6 +1217,8 @@ def run(
             "Blindaje de H5: constructo del no-estres, interaccion formal, "
             "nulo de firma, cotas de suficiencia y estabilidad por repeticion."
         ),
+        "scope": "extension" if extension else "primary",
+        "extension": extension,
         "conditions": list(conditions),
         "permutations": int(permutations),
         "seed": int(seed),
@@ -1194,10 +1243,11 @@ def run(
         rows_by_arm[block["id"]] = rows
 
     # Interacciones representación × condición dentro de cada modelo.
-    model_arms = {
-        "qwen2.5:7b": ("7b-num", "7b-text"),
-        "qwen3:14b": ("14b-num", "14b-text"),
-    }
+    model_arms = dict(
+        interaction_models
+        if interaction_models is not None
+        else PRIMARY_MODEL_ARMS
+    )
     for model, (num_id, text_id) in model_arms.items():
         if num_id not in rows_by_arm or text_id not in rows_by_arm:
             continue
@@ -1325,8 +1375,20 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--output",
-        default=str(PHASE2 / "h5_robustness.json"),
-        help="JSON de salida.",
+        default=None,
+        help=(
+            "JSON de salida. Por defecto h5_robustness.json en el análisis "
+            "primario y h5_robustness_gemma2_27b.json en la extensión."
+        ),
+    )
+    parser.add_argument(
+        "--extension",
+        choices=("gemma2:27b",),
+        default=None,
+        help=(
+            "Análisis de la extensión de RQ2 a una segunda familia: solo "
+            "gemma2:27b (numérico/textual) en C0/C4/C5."
+        ),
     )
     parser.add_argument(
         "--permutations",
@@ -1346,16 +1408,34 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
     labels = load_labels()
+    if args.extension:
+        arms = _extension_arms(args.extension)
+        model_arms = {args.extension: EXTENSION_MODEL_ARMS[args.extension]}
+        conditions = EXTENSION_CONDITIONS
+        repetition_arms: Sequence[Mapping[str, Any]] = []
+        sufficiency_reports: Mapping[str, Path] = {}
+    else:
+        arms = _default_arms()
+        model_arms = None
+        conditions = DEFAULT_CONDITIONS
+        repetition_arms = (
+            [] if args.skip_repetitions else _default_repetition_arms()
+        )
+        sufficiency_reports = SUFFICIENCY_REPORTS
     report = run(
-        arms=_default_arms(),
+        arms=arms,
         labels=labels,
-        conditions=DEFAULT_CONDITIONS,
+        conditions=conditions,
         permutations=args.permutations,
-        repetition_arms=[] if args.skip_repetitions else _default_repetition_arms(),
-        sufficiency_reports=SUFFICIENCY_REPORTS,
+        repetition_arms=repetition_arms,
+        sufficiency_reports=sufficiency_reports,
         seed=args.seed,
+        interaction_models=model_arms,
+        extension=args.extension,
     )
-    output = Path(args.output)
+    output = Path(args.output) if args.output else PHASE2 / (
+        "h5_robustness_gemma2_27b.json" if args.extension else "h5_robustness.json"
+    )
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(
         json.dumps(report, indent=2, ensure_ascii=False, default=str) + "\n",

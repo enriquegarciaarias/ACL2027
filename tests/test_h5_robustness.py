@@ -10,7 +10,10 @@ from __future__ import annotations
 
 import math
 
+import scripts.analyze_h5_robustness as h5_robustness
 from scripts.analyze_h5_robustness import (
+    EXTENSION_CONDITIONS,
+    EXTENSION_MODEL_ARMS,
     _p_values,
     _subset_rows,
     aggregate_rows,
@@ -445,3 +448,72 @@ def test_repetition_stability_matches_same_window_across_reps():
     assert block["share_windows_all_against"] == 0.5
     assert block["n_subjects_complete"] == 1
     assert not math.isnan(block["mean_within_subject_sd"])
+
+
+# ---------------------------------------------------------------------------
+# Extensión de RQ2 a una segunda familia (gemma2:27b)
+# ---------------------------------------------------------------------------
+
+
+def test_extension_arms_use_numeric_and_text_gemma_directories():
+    arms = h5_robustness._extension_arms("gemma2:27b")
+    assert [arm["id"] for arm in arms] == list(EXTENSION_MODEL_ARMS["gemma2:27b"])
+    assert [arm["representation"] for arm in arms] == ["numeric", "text"]
+    assert all(arm["model"] == "gemma2:27b" for arm in arms)
+    assert arms[0]["dir"].name == "gemma2_27b"
+    assert arms[1]["dir"].name == "gemma2_27b"
+    assert arms[0]["dir"].parent.name == "degradation_binary_schmidt_notemp"
+    assert arms[1]["dir"].parent.name == "degradation_text_binary_schmidt_notemp"
+
+
+def test_parse_args_extension_defaults_to_extension_output():
+    args = h5_robustness._parse_args(["--extension", "gemma2:27b"])
+    assert args.extension == "gemma2:27b"
+    assert args.output is None
+    # El main resuelve la ruta por defecto sin tocar el informe primario.
+    args_primary = h5_robustness._parse_args([])
+    assert args_primary.extension is None
+    assert args_primary.output is None
+
+
+def test_run_extension_wires_gemma_interactions_only(monkeypatch):
+    claims = [_claim("ecg_hr_bpm", "increase") for _ in range(30)]
+    labels = {"WESAD:S1:w0": "stress", "WESAD:S1:w5": "baseline"}
+
+    def fake_load(spec, _labels, _conditions):
+        # Cada brazo aporta C0 (stress, coherente) y C5 (non-stress, contrario).
+        return [
+            _record(
+                subject="S1",
+                condition="C0_clean",
+                window_id="WESAD:S1:w0",
+                decision="stress",
+                claims=claims,
+            ),
+            _record(
+                subject="S1",
+                condition="C5_total_both",
+                window_id="WESAD:S1:w5",
+                decision="non-stress",
+                claims=claims,
+            ),
+        ]
+
+    monkeypatch.setattr(h5_robustness, "_load_arm_records", fake_load)
+    report = h5_robustness.run(
+        arms=h5_robustness._extension_arms("gemma2:27b"),
+        labels=labels,
+        conditions=EXTENSION_CONDITIONS,
+        permutations=2,
+        repetition_arms=[],
+        sufficiency_reports={},
+        seed=1,
+        interaction_models={"gemma2:27b": EXTENSION_MODEL_ARMS["gemma2:27b"]},
+        extension="gemma2:27b",
+    )
+    assert report["scope"] == "extension"
+    assert report["extension"] == "gemma2:27b"
+    assert set(report["arms"]) == set(EXTENSION_MODEL_ARMS["gemma2:27b"])
+    assert "gemma2:27b|coherence_rate|full" in report["interactions"]
+    assert "gemma2:27b|against_supported_share|full" in report["interactions"]
+    assert not any(key.startswith("qwen") for key in report["interactions"])

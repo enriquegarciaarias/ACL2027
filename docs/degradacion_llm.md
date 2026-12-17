@@ -325,7 +325,8 @@ comprobación.
 
 El piloto de `NC_absent` usa una sola representación (numérica), omite C0 y
 limita la muestra por sujeto. Se lanza una vez por política. Cada ejecución
-reescribe el JSONL del sujeto en `.../llm_responses/{modelo}/` y no fusiona
+reescribe el JSONL del sujeto en
+`results/output/WESAD/GENERATE/llm_responses/{modelo}/` y no fusiona
 ejecuciones: antes de lanzar la segunda política hay que copiar los JSONL de
 la primera a una carpeta de respaldo (o conservar una carpeta por política).
 `prompt_variant` separa registros dentro de un mismo archivo, no entre
@@ -346,9 +347,14 @@ abstuvo en **80/80** y `no_abstain` también en **80/80**. `meta` pasa el test
 de manipulación; `no_abstain` no consigue forzar una etiqueta cuando no queda
 ninguna feature, así que no es una cota superior limpia. El perfil de `meta`
 es el previsto: decide en ausencia parcial (`C4`/`C5`) y se abstiene en
-ausencia total. En la primera ejecución, el JSONL de `meta` se perdió al
-lanzar `no_abstain` en el mismo directorio; el 80/80 consta en el log y el
-piloto se repite para conservar el artefacto.
+ausencia total. En la primera ejecución el JSONL de `meta` se sobrescribió al
+lanzar `no_abstain` en el mismo directorio; los artefactos quedan preservados
+por política en
+`results/output/WESAD/GENERATE/llm_responses/qwen3_14b_meta_nc_absent/` y
+`results/output/WESAD/GENERATE/llm_responses/qwen3_14b_no_abstain_nc_absent/`
+(S5–S8, 20 registros por sujeto y 80/80 `decision=abstain` en cada carpeta;
+los hashes SHA-256 de `meta` coinciden con el directorio canónico
+`results/output/WESAD/GENERATE/llm_responses/qwen3_14b/`).
 
 El piloto de 14b (S5–S8, 20 ventanas) mostró cobertura 1,0 en `C4`/`C5` tanto
 para `meta` como para `no_abstain`, sin una ventaja consistente de `meta`:
@@ -370,8 +376,9 @@ mecanismo cambia: ya no es abstención, sino un descenso del recall de estrés
 (`C4_total_eda`/`C5_total_both`, con ceros) **no se toca**: `meta` no se ejecutó
 sobre las condiciones de cero y el exceso primario del 14b sigue en
 0,373/0,385. `meta` es una política exploratoria, no un reemplazo del corpus
-primario. `NC_absent` sigue con 80/80 abstenciones (log); su JSONL se guarda
-aparte al repetir el piloto.
+primario. `NC_absent` tiene 80/80 abstenciones en `meta` y 80/80 en
+`no_abstain`, con los JSONL conservados en las carpetas por política
+anteriores.
 
 **Para el paper:** `meta` se presenta como un test de mecanismo del 14b, no
 como una política general. El 7b no se abstiene en ninguna condición

@@ -133,9 +133,11 @@ de los cuatro brazos fallan la equivalencia al 0,05** porque la desviación de
 las diferencias emparejadas es 0,08–0,11. Con un margen de 0,10 los cuatro
 pasan. La tercera familia `gemma2:27b` repite el patrón del 7b (`p=0,092` a
 δ=0,05; `p=0,004` a δ=0,10): paridad puntual cumplida, pero sin equivalencia
-estricta a ±0,05. Es decir: el margen de 0,05 no es realista con 12 sujetos; no
-es que WESAD no esté a la par, es que el IC es demasiado ancho para demostrarlo
-con ese margen.
+estricta a ±0,05. Su grid completo (numérico y textual, `C0`–`C5`, 2026-12-20)
+mantiene la paridad de `C0` y añade la rama textual con exceso +0,333/+0,350 en
+`C4`/`C5`; las celdas `C1`/`C2` son descriptivas. Es decir: el margen de 0,05
+no es realista con 12 sujetos; no es que WESAD no esté a la par, es que el IC es
+demasiado ancho para demostrarlo con ese margen.
 
 ### 3.3. UBFC-Phys: referencia y redundancia
 

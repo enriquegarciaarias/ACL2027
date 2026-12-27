@@ -66,10 +66,11 @@ $$
 8. **IC 95 % por bootstrap agrupado**, 2.000 remuestreos y semilla fija. Con
    menos de dos clústeres el intervalo se declara no disponible.
 9. **El IC no es la prueba confirmatoria.** H1 se decide sobre una familia
-   explícita de cuatro excesos de `bal*` con permutación pareada y Holm; H5,
-   sobre cuatro interacciones. El LOSO y la MDE acompañan, y las celdas
-   descriptivas no se corrigen como pruebas independientes. Ver
-   [`h1_inferencia.md`](h1_inferencia.md).
+   explícita de cuatro excesos de `bal*` con permutación pareada y Holm; H5/RQ2,
+   sobre los dos contrastes modelo × condición en coherencia (Holm sobre dos).
+   El LOSO y la MDE acompañan, y las celdas descriptivas (incluidas las
+   interacciones representación × condición) no se corrigen como pruebas
+   independientes. Ver [`h1_inferencia.md`](h1_inferencia.md).
 
 Las métricas `acc`, `bal` y `F1` (sin asterisco) existen por compatibilidad
 histórica y como diagnóstico. **No encabezan ninguna tabla** cuando la

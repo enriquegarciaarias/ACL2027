@@ -1,6 +1,6 @@
 # Datos de entrada — qué debe existir para ejecutar el pipeline
 
-**Actualizado:** 2026-12-11
+**Actualizado:** 2026-12-27
 
 Todo lo necesario para ejecutar el pipeline vive **dentro del proyecto**. No hay
 referencias a otros repositorios (PSRI, SLIP) ni a rutas temporales: los
@@ -25,6 +25,7 @@ rsync -av --exclude .venv --exclude .git --exclude __pycache__ \
 | **K-EmoCon** | `kemocon_feature_table.csv` y `kemocon_period_assignments.csv` | `results/input/EXTERNAL/KEMOCON/` | 5,1 MB | tablas derivadas (PSRI) |
 | **DREAMT** | `data_64Hz/S0xx_whole_df.csv` (rama *wearable*; las etiquetas de sueño viajan ahí) | `results/input/dreamt/` | 14 GB | `DREAMT.zip` de PhysioNet (**licencia restringida 1.5.0**) |
 | **UBFC-Phys** | `sN/info_sN.txt`, `bvp_sN_T{1,2,3}.csv`, `eda_sN_T{1,2,3}.csv`, `selfReportedAnx_sN.csv` (sin vídeos) | `results/input/UBFC/` | ~0,4 MB/sujeto (ZIP de 13–17 GB) | ZIP de IEEE DataPort (CC-BY 4.0); descarga selectiva con `scripts/fetch_ubfc_signals.py` |
+| **SWELL-KW** | `D - Physiology features (HR_HRV_SCL - final).csv`, `Physiology - All available data per minute ... .txt`, `SWELL-KW - overview available data.tab` y `raw/pp*_c{1,2,3}.S00` de la cohorte congelada de 8 sujetos | `results/input/SWELL/` | ~0,4 MB tablas + ~4,10 GiB crudos | SSH Data Stations (`doi:10.17026/DANS-X55-69ZP`, CC-BY-NC-SA-4.0); crudos Poly5 v204 de 2048 Hz |
 
 ## 2. Por qué los externos no pasan por `INGEST`
 
@@ -133,6 +134,15 @@ nunca descarga los 14 GB. El ZIP remoto sigue siendo la fuente oficial y los
 CSV extraídos son idénticos. Alternativa manual: descargar el ZIP completo,
 descomprimirlo y borrar los `.avi`; el pipeline ignora los vídeos.
 
+**SWELL-KW** (SSH Data Stations, `doi:10.17026/DANS-X55-69ZP`,
+CC-BY-NC-SA-4.0): las tres tablas públicas se colocan en `results/input/SWELL/`
+y los 24 `.S00` de la cohorte congelada (`PP1`, `PP2`, `PP6`, `PP7`, `PP16`,
+`PP17`, `PP18`, `PP21`, bloques `c1`–`c3`) en `results/input/SWELL/raw/`. La
+descarga de crudos se hace por fichero desde la API de Dataverse
+(`/api/access/datafile/{id}`); el listado de ficheros y sus tamaños está en la
+API del dataset y los crudos de la cohorte suman ~4,10 GiB. El detalle de la
+cohorte, la etiqueta y la alineación está en [`piloto_swell.md`](piloto_swell.md).
+
 ## 4. Reubicar sin tocar código
 
 En `config.json` (o en `results/input/{subject}/config.json`, que se fusiona):
@@ -142,7 +152,9 @@ En `config.json` (o en `results/input/{subject}/config.json`, que se fusiona):
   "external": {
     "physionet": { "data_dir": "/otra/ruta/training2017" },
     "kemocon":   { "data_dir": "/otra/ruta/KEMOCON" },
-    "dreamt":    { "data_dir": "/otra/ruta/dreamt" }
+    "dreamt":    { "data_dir": "/otra/ruta/dreamt" },
+    "ubfc":      { "data_dir": "/otra/ruta/UBFC" },
+    "swell":     { "data_dir": "/otra/ruta/SWELL" }
   }
 }
 ```

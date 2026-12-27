@@ -1214,8 +1214,9 @@ def run(
         "kind": "h5_robustness/1.0",
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "description": (
-            "Blindaje de H5: constructo del no-estres, interaccion formal, "
-            "nulo de firma, cotas de suficiencia y estabilidad por repeticion."
+            "Blindaje de H5: constructo del no-estres, contraste modelo x "
+            "condicion e interaccion descriptiva, nulo de firma, cotas de "
+            "suficiencia y estabilidad por repeticion."
         ),
         "scope": "extension" if extension else "primary",
         "extension": extension,
@@ -1328,10 +1329,25 @@ def _confirmatory_table(report: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Tabla explícita de qué es confirmatorio y qué es blindaje exploratorio."""
     return [
         {
-            "analysis": "H5 primaria: coherencia C0→C5 por brazo",
+            "analysis": (
+                "RQ2 primaria: contraste modelo × condición en coherencia "
+                "(14b−7b, C0→C5; numérico y textual)"
+            ),
             "status": "confirmatoria",
-            "source": "docs/h5_relevancia.md §12; paper §3.2",
-            "note": "Diseño y umbrales fijados antes de medir (2026-11-21).",
+            "source": (
+                "docs/h5_robustez.md §3.2; docs/h5_relevancia.md §6.1; "
+                "paper §3.2"
+            ),
+            "note": (
+                "Familia de dos contrastes (uno por representación) con Holm; "
+                "decisión de diseño 2026-12-25."
+            ),
+        },
+        {
+            "analysis": "Trayectoria por brazo (coherencia y contrarias C0→C5)",
+            "status": "descriptiva",
+            "source": "docs/h5_robustez.md §3.1; paper §4",
+            "note": "Celdas por condición sin corrección como pruebas independientes.",
         },
         {
             "analysis": "Constructo: stress vs baseline (sin amusement)",
@@ -1341,9 +1357,12 @@ def _confirmatory_table(report: Mapping[str, Any]) -> list[dict[str, Any]]:
         },
         {
             "analysis": "Interacción representación × condición",
-            "status": "exploratoria (blindaje)",
+            "status": "descriptiva",
             "source": "este informe",
-            "note": "Contraste intrasujeto con bootstrap, Wilcoxon y permutación de signos.",
+            "note": (
+                "Contraste intrasujeto textual−numérico con bootstrap, Wilcoxon "
+                "y permutación de signos; no entra en Holm."
+            ),
         },
         {
             "analysis": "Nulo de firma por permutación",

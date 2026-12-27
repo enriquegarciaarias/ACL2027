@@ -16,6 +16,12 @@
 > afirmaciones en contra son controles separados y rule-based, no condiciones de
 > la hipótesis. La métrica y sus umbrales no cambian.
 
+> **Familia confirmatoria de RQ2 (decisión de diseño, 2026-12-25).** El
+> veredicto de RQ2 se decide con los dos contrastes modelo × condición en
+> coherencia (`14b−7b` por sujeto en `C0→C5`, uno por representación; Holm sobre
+> dos). La interacción representación × condición y la tasa de contrarias quedan
+> como evidencia descriptiva; detalle en [`h5_robustez.md`](h5_robustez.md).
+
 **Fecha de fijación:** 2026-11-21 (antes de medir la tasa de coherencia sobre ningún corpus).
 **Estado:** especificación **cerrada**; **implementada** el 2026-11-21
 (`sources/phase3/signatures.py`, `claim_coherence` en `claims.py`; ver §10).
@@ -310,12 +316,13 @@ dependencia.
 inferencia global falsa»: si el relato se mantiene mientras el acierto se hunde, el fallo es de
 inferencia; si caen juntos, hay además fallo de lectura.
 
-La **familia confirmatoria de H5** no son P0–P4: son las cuatro interacciones
-representación × condición del paper (2 modelos × 2 métricas). P0–P4 son gates,
+La **familia confirmatoria de H5/RQ2** no son P0–P4: son los dos contrastes
+modelo × condición en coherencia (`14b−7b` por sujeto en `C0→C5`, uno por
+representación; `p_Holm = 0,007` numérico y `0,002` textual). P0–P4 son gates,
 predicciones auxiliares o replicación y no se corrigen como pruebas
-independientes. Con Holm sobre las cuatro interacciones, los tres contrastes
-significativos quedan en `p_Holm ≤ 0,004` y la coherencia del 14b en 0,83. H5′
-y la auditoría AUROC quedan fuera del veredicto (ver
+independientes. La interacción representación × condición (2 modelos × 2
+métricas), las celdas por condición y la tasa de contrarias se reportan como
+evidencia descriptiva. H5′ y la auditoría AUROC quedan fuera del veredicto (ver
 [`h1_inferencia.md`](h1_inferencia.md)).
 
 #### Origen de los umbrales (declarado)

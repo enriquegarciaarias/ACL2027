@@ -1,19 +1,29 @@
 # H5 · Blindaje de la coherencia (análisis exploratorio, 2026-12-12)
 
-**Estado:** análisis **exploratorio** sobre corpus ya generados; no cambia el
-preregistro de H5 ([`h5_relevancia.md`](h5_relevancia.md)) ni el de suficiencia
+**Estado:** documento de blindaje y contraste de RQ2; la familia confirmatoria
+de RQ2 (dos contrastes modelo × condición en coherencia) queda fijada en la
+decisión de diseño del 2026-12-25 y el resto de análisis son exploratorios
+sobre corpus ya generados; no cambia el preregistro de H5
+([`h5_relevancia.md`](h5_relevancia.md)) ni el de suficiencia
 ([`h5_suficiencia.md`](h5_suficiencia.md)). No hay llamadas nuevas al LLM.
 **Corpus:** diseño primario binario `schmidt` sin temperatura, 424 ventanas por
 condición y 12 sujetos de evaluación; brazos 7b/14b × numérico/textual.
 **Script:** `scripts/analyze_h5_robustness.py`.
 **Salida:** `results/output/WESAD/PHASE2/h5_robustness.json`.
-**Pruebas:** `tests/test_h5_robustness.py` (11 casos; suite completa 978).
+**Pruebas:** `tests/test_h5_robustness.py` (15 casos; suite completa 1.071).
+
+> **Decisión de diseño (2026-12-25).** La familia confirmatoria de RQ2 queda
+> formada por los **dos contrastes modelo × condición en coherencia** (`14b−7b`
+> por sujeto en `C0→C5`, uno por representación; Holm sobre dos). La interacción
+> representación × condición y la tasa de contrarias se reportan como
+> descriptivas. Se registra aquí como decisión tomada durante la experimentación;
+> no cambia corpus, cifras, llamadas ni `config.json`.
 
 Este documento reúne los controles que la revisión de H5 pidió antes de dar la
 hipótesis por blindada: constructo del no-estrés, interacción formal, nulo de
-firma, cotas de suficiencia y estabilidad por repetición. La lectura se separa
-en **confirmatoria** (lo publicado en el paper) y **exploratoria** (este
-documento).
+firma, cotas de suficiencia y estabilidad por repetición. La lectura separa la
+familia confirmatoria de RQ2 del blindaje exploratorio y de los contrastes
+descriptivos.
 
 ---
 
@@ -21,9 +31,9 @@ documento).
 
 | Análisis | Pregunta | Estatus |
 |---|---|---|
-| H5 primaria | ¿la coherencia C0→C5 depende de modelo y representación? | **confirmatoria** (2026-11-21) |
+| RQ2 primaria (modelo × condición, coherencia) | ¿el cambio C0→C5 de coherencia difiere entre 14b y 7b dentro de cada representación? | **confirmatoria** (dos contrastes; decisión de diseño 2026-12-25) |
 | `stress` vs `baseline` | ¿el resultado depende de que `non-stress` incluya `amusement`? | exploratoria |
-| Interacción formal | ¿la diferencia textual−numérico en C5−C0 es distinta de cero? | exploratoria |
+| Interacción formal | ¿la diferencia textual−numérico en C5−C0 es distinta de cero? | descriptiva |
 | Nulo de firma | ¿el cambio C0→C5 sobrevive si se permuta la tabla de signos? | exploratoria |
 | Cotas de Manski | ¿la brecha de suficiencia sobrevive a la abstención asimétrica? | exploratoria |
 | Repeticiones | ¿la pauta de C5 se repite en tres muestras del mismo prompt? | exploratoria |
@@ -73,11 +83,17 @@ Se repite el agregado restringiendo las filas a etiquetas reales
 (`baseline`/`amusement`). Si el resultado se mantiene, no es un artefacto de
 que `amusement` esté en `non-stress`.
 
-### 2.3 Interacción formal
+### 2.3 Contraste confirmatorio e interacción formal
 
-Para cada brazo y sujeto se calcula el cambio C0→C5 de la métrica (tasa de
-coherencia o proporción de afirmaciones verdaderas contrarias). El contraste de
-interacción es
+Para la familia confirmatoria de RQ2 se calcula, por sujeto, la diferencia
+`ΔR_14b − ΔR_7b` dentro de cada representación (numérica y textual), donde
+`ΔR = R(C5) − R(C0)`. Se prueba con Wilcoxon y permutación de signos (20.000),
+con IC bootstrap (10.000) y LOSO; se aplica Holm sobre los dos p de Wilcoxon.
+
+La interacción formal representación × condición se conserva como contraste
+descriptivo. Para cada brazo y sujeto se calcula el cambio C0→C5 de la métrica
+(tasa de coherencia o proporción de afirmaciones verdaderas contrarias). El
+contraste de interacción es
 
 $$
 \Delta_{\text{int}} = \Delta_{\text{textual}} - \Delta_{\text{numérico}},
@@ -172,8 +188,19 @@ clases** de no-estrés (0,815 en `baseline`, 0,806 en `amusement`), no solo en
 `amusement`. El 14b textual mejora en las dos (0,118/0,053). La conclusión de H5
 no depende de la composición `baseline + amusement`.
 
-### 3.2 Interacción formal
+### 3.2 Contraste modelo × condición e interacción descriptiva
 
+**Familia confirmatoria (dos contrastes en coherencia, `14b−7b` de `C5−C0`).**
+
+| Representación | n | Diferencia | IC 95 % | p Wilcoxon | p Holm | p permutación | LOSO |
+|---|---:|---:|---|---:|---:|---:|---|
+| numérica | 12 | **+0,126** | [+0,067; +0,180] | 0,007 | 0,007 | 0,004 | [+0,112; +0,147] |
+| textual | 11 | **+0,449** | [+0,370; +0,531] | 0,001 | 0,002 | 0,001 | [+0,419; +0,472] |
+
+Ambos sobreviven a Holm (dos contrastes) y superan 0,05 en magnitud; en textual,
+S7 queda excluido del 14b (n = 11). RQ2 se apoya.
+
+**Interacción descriptiva representación × condición (textual − numérico).**
 Contraste `textual − numérico` de C5−C0, sujeto a sujeto:
 
 | Modelo | Métrica | n | Interacción | IC 95 % | p Wilcoxon | p permutación | LOSO |
@@ -191,13 +218,11 @@ Contraste `textual − numérico` de C5−C0, sujeto a sujeto:
   cambia la proporción de contrarias y, sobre todo, se retira de `stress`.
 - El contraste es intrasujeto: no depende de comparar medias agregadas de
   sujetos distintos.
-- **Holm sobre la familia de cuatro interacciones** (dos modelos × dos
-  métricas): `p_Holm` = 0,00195 (7b contrarias), 0,00195 (7b coherencia),
-  0,00391 (14b contrarias) y 0,831 (14b coherencia). Los tres contrastes
-  significativos sobreviven; la coherencia del 14b sigue sin distinguirse del
-  numérico. Las 40 + 40 celdas por condición y las 64 de sensibilidad son
-  descriptivas y no entran en la familia; H5′ y la auditoría AUROC quedan fuera
-  del veredicto (ver [`h1_inferencia.md`](h1_inferencia.md)).
+- Esta interacción es **descriptiva** y no forma parte de la familia
+  confirmatoria de RQ2. El contraste confirmatorio es el de la tabla anterior;
+  las 40 + 40 celdas por condición y las 64 de sensibilidad son descriptivas;
+  H5′ y la auditoría AUROC quedan fuera del veredicto (ver
+  [`h1_inferencia.md`](h1_inferencia.md)).
 
 ### 3.3 Nulo de firma: el cambio sobrevive a la tabla permutada
 
@@ -306,12 +331,14 @@ que H5 mide.
    reproduce en `baseline` (0,815 de contrarias) y en `amusement` (0,806), y el
    contraste formal con `stress` vs `baseline` da +0,360 [+0,275; +0,452] para
    contrarias y −0,252 [−0,326; −0,185] para coherencia (7b; p < 0,001).
-2. **La interacción textual−numérico es formal y grande en el 7b** (+0,396 de
-   contrarias; −0,294 de coherencia), y no la sostiene un sujeto (LOSO). En el
-   14b, la interacción es negativa y significativa para contrarias (−0,052),
-   pero no para coherencia (+0,016, IC incluye 0): el 14b no mejora la
-   coherencia más que el numérico, cambia la proporción de contrarias y se
-   retira de `stress`.
+2. **El contraste confirmatorio separa a los modelos en coherencia.** El 14b
+   cambia +0,126 (numérico, n = 12) y +0,449 (textual, n = 11) más que el 7b,
+   ambos con `p_Holm ≤ 0,007`. Descriptivamente, la interacción textual−numérico
+   es grande en el 7b (+0,396 de contrarias; −0,294 de coherencia) y no la
+   sostiene un sujeto (LOSO). En el 14b, la interacción es negativa y
+   significativa para contrarias (−0,052), pero no para coherencia (+0,016, IC
+   incluye 0): el 14b no mejora la coherencia más que el numérico, cambia la
+   proporción de contrarias y se retira de `stress`.
 3. **La tabla de signos no es la causa del cambio.** La dirección del contraste
    C0→C5 sobrevive en 84–92 % de las tablas permutadas (7b textual) y en
    87–94 % (14b textual). El efecto no depende de la asignación exacta de
@@ -346,5 +373,19 @@ entrada son los del diseño primario (`degradation_binary_schmidt_notemp` y
 
 La extensión de RQ2 a una segunda familia (`gemma2:27b`) usa el mismo
 instrumento con `--extension gemma2:27b` y escribe
-`h5_robustness_gemma2_27b.json`; su preregistro está en
-[`h5_rq2_gemma.md`](h5_rq2_gemma.md).
+`h5_robustness_gemma2_27b.json`; su preregistro y resultado están en
+[`h5_rq2_gemma.md`](h5_rq2_gemma.md). La extensión ejecutada el 2026-12-17 describe primero el efecto de condición por
+brazo: la coherencia agregada de `gemma2:27b` pasa de 0,782 a 0,741 y 0,820
+(numérico) y de 0,751 a 0,727 y 0,763 (textual), con cambios medios `C0→C5` de
++0,046 [−0,012; +0,104] y +0,031 [−0,007; +0,072] y contrarias próximas a
+cero; el efecto es pequeño y no monotónico, lejos del colapso textual del 7b
+(−0,293 de coherencia; +0,439 de contrarias) y cerca del 14b. Como dato
+adicional, el contraste preregistrado **no detecta interacción** en los dos
+contrastes principales: coherencia −0,015 [−0,086; +0,048] (`p` de permutación
+0,707) y contrarias verdaderas −0,006 [−0,056; +0,051] (`p` 0,827), con n = 12
+por métrica y Holm = 1,00; no cambia la familia confirmatoria ni el veredicto
+primario de RQ2. El grid se completó en `C1`/`C2` en ambas representaciones
+(2026-12-20): la interacción de la extensión sigue midiéndose en `C0→C5`; las celdas
+nuevas son descriptivas y la coherencia de Gemma 2 recorre
+0,782/0,864/0,655/0,741/0,820 (numérico) y
+0,751/0,798/0,711/0,727/0,763 (textual), sin el colapso del 7b textual.

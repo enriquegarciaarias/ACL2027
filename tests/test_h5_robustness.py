@@ -466,6 +466,25 @@ def test_extension_arms_use_numeric_and_text_gemma_directories():
     assert arms[1]["dir"].parent.name == "degradation_text_binary_schmidt_notemp"
 
 
+def test_confirmatory_table_isolates_two_model_contrasts():
+    table = h5_robustness._confirmatory_table({})
+    by_analysis = {row["analysis"]: row for row in table}
+    primary = [
+        row for row in table if row["status"] == "confirmatoria"
+    ]
+    assert len(primary) == 1
+    assert "modelo × condición" in primary[0]["analysis"]
+    assert "14b−7b" in primary[0]["analysis"]
+    assert "dos contrastes" in primary[0]["note"].lower()
+
+    interaction = by_analysis["Interacción representación × condición"]
+    assert interaction["status"] == "descriptiva"
+    arm_trajectory = by_analysis[
+        "Trayectoria por brazo (coherencia y contrarias C0→C5)"
+    ]
+    assert arm_trajectory["status"] == "descriptiva"
+
+
 def test_parse_args_extension_defaults_to_extension_output():
     args = h5_robustness._parse_args(["--extension", "gemma2:27b"])
     assert args.extension == "gemma2:27b"

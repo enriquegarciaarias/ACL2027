@@ -162,9 +162,13 @@ prompt, la firma, las condiciones ni `config.json`.
   quedan fuera como robustez, descomposición o validación. Si se incluyeran en
   una familia de ocho, el ajuste sería más conservador, pero no son el estimando
   de H1.
-- **Familia confirmatoria de H5:** las cuatro interacciones (2 modelos × 2
-  métricas). Las 40 + 40 celdas por condición y las 64 de sensibilidad se
-  etiquetan como descriptivas.
+- **Familia confirmatoria de H5:** en la corrección inicial eran las cuatro
+  interacciones (2 modelos × 2 métricas). **Actualización (decisión de diseño,
+  2026-12-25):** la familia confirmatoria vigente de RQ2 son los dos contrastes
+  modelo × condición en coherencia (14b−7b, Holm sobre dos); las interacciones
+  representación × condición (2 modelos × 2 métricas), las 40 + 40 celdas por
+  condición y las 64 de sensibilidad se etiquetan como descriptivas. Detalle en
+  [`h5_robustez.md`](h5_robustez.md).
 - **LOSO, permutación, Holm y MDE:** `class_excess` guarda `per_subject` y el
   nuevo `scripts/analyze_h1_inference.py` calcula LOSO, permutación exacta de
   signos, Holm, MDE e IC bootstrap. Nuevo `docs/h1_inferencia.md` y 5 tests.

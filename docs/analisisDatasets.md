@@ -642,9 +642,12 @@ y verificado en `s1`–`s16` (BVP 64 Hz + EDA 4 Hz, **sin ECG**); el preregistro
 brazo externo está en [`piloto_ubfc.md`](piloto_ubfc.md). La fase 0
 (2026-12-11) reprodujo 12 sujetos, 108 ventanas y 756 prompts sin LLM, con
 referencia EDA-only C0 balanced **0,938** (EDA+BVP 0,944; BVP-only 0,757);
-falta el piloto `C0` de 54 llamadas. **SWELL-KW** sigue sin incorporar. Hasta
-que se ejecute el LLM, la validez externa del endpoint de estrés queda como
-limitación declarada.
+falta el piloto `C0` de 54 llamadas. **SWELL-KW** completa la fase 0 el
+2026-12-27 (8 sujetos, 703 ventanas primarias, 820 SCL-only, 2 812 prompts,
+referencia ECG+EDA C0 0,6995 mínimo, `ecg_only` 0,766, `eda_only` 0,456 y P0
+4/11 con ECG invertido; sin LLM). Hasta que se ejecute el LLM en alguno de los
+dos brazos, la validez externa del endpoint de estrés queda como limitación
+declarada.
 
 ---
 
@@ -720,7 +723,7 @@ distinta.
 | **PMData** (16 sujetos, 5 meses) | Longitud y multimodalidad (Fitbit + encuestas) | Etiquetas escasas; sin EDA de pecho | Complemento para personalización y deriva temporal |
 | **PPG-DaLiA** (15 sujetos; muñeca + pecho) | PPG/EDA/temp/ACC con referencia de pecho y actividad | Tarea de actividad, no afecto | Control para representación de PPG y calidad |
 | **HHAR** (actividad, teléfono/reloj) | Muy usado; útil para degradación de IMU | Sin fisiología afectiva | Solo para el eje de representación/ruido |
-| **UBFC-Phys**, **SWELL-KW** | Inducción de estrés con EDA (UBFC-Phys: BVP 64 Hz + EDA 4 Hz, **sin ECG**; SWELL-KW: HRV + EDA) | UBFC-Phys: `s1`–`s16` verificados (6 `test` + 10 `ctrl`; cohorte 6+6 congelada), preregistro, **fase 0**, **piloto C0**, **primaria** y **sensibilidad** en [`piloto_ubfc.md`](piloto_ubfc.md) (12 sujetos, 108 ventanas, 756 prompts, referencia EDA-only C0 0,938; transferencia C2 0,500; piloto 54 llamadas, balanced 0,653; primaria C0 0,625, C1 100 % abstención, C2 0,500; sensibilidad C0 0,618, BVP-only 0,500, C2 0,514, C4 100 % abstención); SWELL-KW sin incorporar | **Evaluación externa del endpoint de estrés (dirección; no test de H1)** (brazo cerrado con `qwen2.5:7b`; señal débil y BVP sin rescate; no se lanza el 27b) |
+| **UBFC-Phys**, **SWELL-KW** | Inducción de estrés con EDA (UBFC-Phys: BVP 64 Hz + EDA 4 Hz, **sin ECG**; SWELL-KW: HRV + EDA) | UBFC-Phys: `s1`–`s16` verificados (6 `test` + 10 `ctrl`; cohorte 6+6 congelada), preregistro, **fase 0**, **piloto C0**, **primaria** y **sensibilidad** en [`piloto_ubfc.md`](piloto_ubfc.md) (12 sujetos, 108 ventanas, 756 prompts, referencia EDA-only C0 0,938; transferencia C2 0,500; piloto 54 llamadas, balanced 0,653; primaria C0 0,625, C1 100 % abstención, C2 0,500; sensibilidad C0 0,618, BVP-only 0,500, C2 0,514, C4 100 % abstención); SWELL-KW: fase 0 el 2026-12-27 (8 sujetos, 703 ventanas primarias, 820 SCL-only, 2 812 prompts, referencia ECG+EDA C0 0,6995 mínimo, ECG-only 0,766, EDA-only 0,456, P0 4/11 falla; sin LLM) | **Evaluación externa del endpoint de estrés (dirección; no test de H1)** (brazo cerrado con `qwen2.5:7b`; señal débil y BVP sin rescate; no se lanza el 27b; SWELL-KW en fase 0 pendiente de decisión) |
 | **WearableQA**, **PhysioBench** | Benchmarks listos para comparar | No son datos crudos; tareas ya definidas | Comparabilidad, no experimento propio |
 
 #### 7.4.0 Qué es DREAMT y en qué consiste
@@ -898,6 +901,7 @@ o redes sociales. Ninguno sustituye a DREAMT para el eje de tarea:
 | **ASCERTAIN** | EEG, ECG y GSR; 58 sujetos; afecto | El estrés se deriva de arousal/valencia, no se induce; no hay etiqueta de estrés limpia. |
 | **Faciales / voz** (CK+, Oulu-CASIA, KDEF, SUSAS) | Imagen o voz | No son la señal fisiológica de la tesis. |
 | **UBFC-Phys** | Inducción tipo TSST, con BVP 64 Hz y EDA 4 Hz (**sin ECG**) | **No está en el survey**; es el segundo corpus de estrés. `s1`–`s16` verificados (6 `test` + 10 `ctrl`; cohorte 6+6 congelada), preregistro, **fase 0**, **piloto C0**, **primaria** y **sensibilidad** en [`piloto_ubfc.md`](piloto_ubfc.md): 12 sujetos, 108 ventanas, 756 prompts, referencia EDA-only C0 0,938; piloto 54 llamadas, balanced 0,653; primaria C0 0,625 (recall de estrés 0,278), C1 100 % abstención y C2 0,500; sensibilidad C0 0,618, BVP-only 0,500, C2 0,514 y C4 100 % abstención. Brazo cerrado con `qwen2.5:7b`. |
+| **SWELL-KW** | Estrés agudo de escritorio (`N` frente a `I`/`T`; `R` excluido), ECG+EDA crudos a 2048 Hz; sin respiración | **No está en el survey**; tercer corpus externo de estrés. Cohorte congelada de 8 sujetos, **fase 0 ejecutada** el 2026-12-27 en [`piloto_swell.md`](piloto_swell.md): 703 ventanas primarias, 820 SCL-only, 2 812 prompts, referencia ECG+EDA C0 0,6995 (mínimo; ECG-only 0,766, EDA-only 0,456), P0 4/11 con ECG invertido (confusor de orden `N` primero); sin llamadas al LLM. |
 
 **Lo que DREAMT aporta y ningún dataset de estrés de la lista.** (i) La etiqueta
 es **PSG**, independiente de la señal de la muñeca E4; (ii) el dispositivo es la
@@ -1098,9 +1102,12 @@ y verificado en `s1`–`s16` (BVP 64 Hz + EDA 4 Hz, **sin ECG**); el preregistro
 brazo externo está en [`piloto_ubfc.md`](piloto_ubfc.md). La fase 0
 (2026-12-11) reprodujo 12 sujetos, 108 ventanas y 756 prompts sin LLM, con
 referencia EDA-only C0 balanced **0,938** (EDA+BVP 0,944; BVP-only 0,757);
-falta el piloto `C0` de 54 llamadas. **SWELL-KW** sigue sin incorporar. Hasta
-que se ejecute el LLM, la validez externa del endpoint de estrés queda como
-limitación declarada.
+falta el piloto `C0` de 54 llamadas. **SWELL-KW** completa la fase 0 el
+2026-12-27 (8 sujetos, 703 ventanas primarias, 820 SCL-only, 2 812 prompts,
+referencia ECG+EDA C0 0,6995 mínimo, `ecg_only` 0,766, `eda_only` 0,456 y P0
+4/11 con ECG invertido; sin LLM). Hasta que se ejecute el LLM en alguno de los
+dos brazos, la validez externa del endpoint de estrés queda como limitación
+declarada.
 
 **Nota sobre no forzar inclusión:** ni PhysioNet ni K-EmoCon se incluyen como
 alternativas válidas para el endpoint de estrés porque su fenómeno es distinto.

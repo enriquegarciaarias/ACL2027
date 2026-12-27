@@ -440,7 +440,7 @@ Referencias de escala: el **corpus numérico completo** (2.835 llamadas) sale
 abiertos y reproducible; un frontera cerrado es **exploratorio** por definición
 (§8.2).
 
-### 7.5 Tercera familia para H1 (ejecutada, 2026-12-16)
+### 7.5 Tercera familia para H1 (ejecutada, 2026-12-16; grid completo 2026-12-20)
 
 El diseño primario de H1 descansa en dos modelos **Qwen**
 (`qwen2.5:7b` y `qwen3:14b`). El control `llama3.1:8b` es de otra familia, pero
@@ -499,35 +499,84 @@ recuperadas y 0 ventanas perdidas tras el filtro.
   13,9 %/12,0 %, el mismo modo de fallo que el 14b. La referencia apenas se
   mueve (0,886/0,887). Cumple el criterio puntual preregistrado y muestra
   exceso; con la salvedad del TOST δ=0,05, el brazo permite extender RQ1 a
-  Gemma 2. El paper ya incorpora este brazo (PDF de **68 páginas**, 0
-  *Overfull*/0 *Underfull*, 0 referencias sin resolver); revisión visual y commit
-  manual pendientes.
-- **RQ2 descriptivo (numérico):** P0 pasa 11/12 (falla `resp_rate_bpm`, como en
-  Qwen); la coherencia agregada va de 0,782 (`C0`) a 0,741 (`C4`) y 0,820
-  (`C5`), con caída en el lado estrés (0,943→0,639→0,570) y subida en
-  no-estrés (0,646→0,761→0,853); la tasa de contrarias verdaderas es
-  0,174→0,250→0,177 y la veracidad 0,963→0,989→0,997. P2 en C4 estrés queda
-  en 0,361 (<0,40). Es un solo brazo numérico, fuera de la familia confirmatoria
-  de RQ2.
+  Gemma 2. El paper incorpora este brazo y el grid completo en ambas
+  representaciones (PDF actual de **68 páginas**, 0 *Overfull*/0 *Underfull*/0
+  referencias sin resolver); revisión visual y commit manual pendientes.
+- **Grid completo (2026-12-20):** se completaron `C1_partial_resp` y
+  `C2_partial_eda` en numérico y textual (1.134 llamadas nuevas por
+  representación; 2.268 en total). En numérico el exceso de `bal*` es
+  +0,004 en `C1` y +0,036 en `C2`; en textual es +0,333/+0,350 en
+  `C4`/`C5` (cobertura 0,715/0,736) y +0,016/+0,079 en `C1`/`C2`. El patrón
+  por clase de Gemma 2 es de abandono de la clase positiva: en numérico
+  +0,490/+0,607 de estrés y −0,050/−0,090 de no-estrés; en textual
+  +0,692/+0,730 y −0,027/−0,030.
+- **RQ2 descriptivo (grid completo):** P0 pasa 11/12 (falla `resp_rate_bpm`,
+  como en Qwen). La coherencia agregada es
+  0,782/0,864/0,655/0,741/0,820 en numérico y
+  0,751/0,798/0,711/0,727/0,763 en textual
+  (`C0`/`C1`/`C2`/`C4`/`C5`), con contrarias
+  0,174/0,104/0,320/0,250/0,177 y 0,206/0,157/0,270/0,246/0,218, y
+  veracidad 0,949–0,997 en numérico y 0,895–0,945 en textual. El lado estrés
+  va 0,943→0,952→0,920→0,639→0,570 en numérico y
+  0,933→0,943→0,905→0,768→0,871 en textual; P2 en `C4` estrés queda en 0,361
+  numérico / 0,232 textual (<0,40). Este brazo queda fuera de la familia
+  confirmatoria de RQ2; la extensión textual se analiza en §7.6.
 
 Informe completo con C0 incluido:
 `results/output/WESAD/PHASE2/degradation_report_gemma2_27b.json`; respuestas en
 `results/output/WESAD/PHASE2/degradation_binary_schmidt_notemp/gemma2_27b/`.
 El `degradation_report.json` copiado del servidor solo incluyó C4/C5; por eso
 su `signature_check` sale sin datos de C0 y `class_excess` vacío. El informe
-local citado recalcula C0+C4+C5 sobre las mismas respuestas.
+local citado recalcula las cinco condiciones sobre las mismas respuestas.
 
-### 7.6 Extensión de `gemma2:27b` a RQ2 (preregistrada, 2026-12-17)
+### 7.6 Extensión de `gemma2:27b` a RQ2 (ejecutada y analizada; grid completo 2026-12-20)
 
-La familia confirmatoria de RQ2 (cuatro interacciones representación ×
-condición) también descansa solo en Qwen. Se preregistra la extensión a
-`gemma2:27b` en [`h5_rq2_gemma.md`](h5_rq2_gemma.md): la rama numérica ya está
-generada para RQ1 y se genera la textual en `C0`/`C4`/`C5` (1.701 llamadas
-nuevas, mismo prompt, motor, digest y configuración). El contraste principal es
+La familia confirmatoria de RQ2 (dos contrastes modelo × condición en
+coherencia) también descansa solo en Qwen; la interacción representación ×
+condición de Qwen es descriptiva. Se preregistró la extensión a
+`gemma2:27b` en [`h5_rq2_gemma.md`](h5_rq2_gemma.md); se ejecutó la rama
+textual en `C0`/`C4`/`C5` (1.701 llamadas nuevas) y después se completó el
+grid en `C1`/`C2` en ambas representaciones (1.134 llamadas nuevas por
+representación; mismo prompt, motor, digest y configuración congelados). El
+resultado se lee primero por el efecto de condición por brazo y su comparación
+con Qwen; como contraste adicional preregistrado se evalúa la interacción
 `(textual_C5 − textual_C0) − (numérico_C5 − numérico_C0)` por sujeto para
 coherencia y contrarias, con Holm de dos contrastes; se declara el
-desenmascaramiento parcial de la rama numérica y la extensión no altera el
-veredicto primario de RQ2.
+desenmascaramiento parcial de la rama numérica.
+
+**Resultado (2026-12-17; grid completo 2026-12-20).** El efecto de condición se
+describe primero por brazo y se compara descriptivamente con Qwen. Con el grid
+completo, la coherencia agregada de Gemma 2 es
+0,782/0,864/0,655/0,741/0,820 en numérico y
+0,751/0,798/0,711/0,727/0,763 en textual
+(`C0`/`C1`/`C2`/`C4`/`C5`), y las contrarias verdaderas
+0,174/0,104/0,320/0,250/0,177 y 0,206/0,157/0,270/0,246/0,218; la veracidad
+se mantiene en 0,949–0,997 (numérico) y 0,895–0,945 (textual). El cambio medio
+por sujeto `C0→C5` es **+0,046** [−0,012; +0,104] en coherencia numérica y
+**+0,031** [−0,007; +0,072] en textual, con contrarias próximas a cero; el
+efecto es no monotónico, con mínimos intermedios en `C2`. En Qwen, el 7b
+numérico está casi plano (+0,001/+0,042), el 7b textual colapsa (−0,293 de
+coherencia; +0,439 de contrarias) y el 14b se desplaza en coherencia
+(+0,131/+0,148) con menos contrarias (−0,118/−0,170); Gemma 2 queda lejos del
+colapso textual del 7b y dentro de los cambios moderados del resto. Como dato
+adicional, el contraste preregistrado **no detecta interacción** en los dos
+contrastes principales (`full`, n = 12 por métrica, sin excluidos): coherencia
+**−0,015** [−0,086; +0,048] (permutación de signos bilateral `p = 0,707`;
+Wilcoxon 0,910; LOSO [−0,029; +0,010]) y contrarias verdaderas **−0,006**
+[−0,056; +0,051] (`p = 0,827`; Wilcoxon 0,519; LOSO [−0,025; +0,006]); ambos
+IC incluyen cero y Holm = 1,00. El control `stress_vs_baseline` también
+incluye cero en ambas métricas (coherencia −0,027 [−0,109; +0,045];
+contrarias +0,007 [−0,053; +0,073]). Por la regla preregistrada se reporta
+«no se detecta interacción en `gemma2:27b` con n = 12», no equivalencia: ambas
+representaciones absorben la degradación de forma parecida, pero no hay
+potencia para declararla; la extensión no altera el veredicto primario de RQ2
+y acota su generalidad de familia. Descriptivamente, P0 pasa 11/12 en ambas
+ramas (falla `resp_rate_bpm`), P1 pasa (coherencia `C0` estrés 0,943 numérico
+/ 0,933 textual) y P2 falla en ambas (`C4` estrés contrarias 0,361 numérico /
+0,232 textual, umbral 0,40). Informes:
+`results/output/WESAD/PHASE2/h5_robustness_gemma2_27b.json`,
+`results/output/WESAD/PHASE2/degradation_report_gemma2_27b.json` y
+`results/output/WESAD/PHASE2/degradation_report_gemma2_27b_text.json`.
 
 ---
 

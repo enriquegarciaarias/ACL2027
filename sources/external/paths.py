@@ -34,6 +34,10 @@ DREAMT_DIR: Path = REPO_ROOT / "results" / "input" / "dreamt"
 #: autoinforme. Los vídeos no se descargan y no forman parte del adaptador.
 UBFC_DIR: Path = REPO_ROOT / "results" / "input" / "UBFC"
 
+#: SWELL-KW: tablas agregadas (features por minuto, minutos y overview) y los
+#: ficheros crudos Poly5 ``.S00`` de la cohorte congelada en ``raw/``.
+SWELL_DIR: Path = REPO_ROOT / "results" / "input" / "SWELL"
+
 #: Fichero o directorio que debe existir para considerar utilizable cada
 #: dataset externo.
 REQUIRED_FILES: dict[str, str] = {
@@ -41,6 +45,7 @@ REQUIRED_FILES: dict[str, str] = {
     "kemocon": "kemocon_feature_table.csv",
     "dreamt": "data_64Hz",
     "ubfc": "s1",
+    "swell": "D - Physiology features (HR_HRV_SCL - final).csv",
 }
 
 #: Directorio por defecto de cada experimento externo.
@@ -49,4 +54,5 @@ DEFAULT_DIRS: dict[str, Path] = {
     "kemocon": KEMOCON_DIR,
     "dreamt": DREAMT_DIR,
     "ubfc": UBFC_DIR,
+    "swell": SWELL_DIR,
 }

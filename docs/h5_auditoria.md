@@ -328,8 +328,8 @@ paper: la coherencia no es un auditor general y su valor incremental es
 específico del 7b degradado. Desde la corrección estadística del 2026-12-12,
 H5′ queda
 **fuera del veredicto** y se reporta como análisis post-data; la familia
-confirmatoria de H5 son las cuatro interacciones (ver
-[`h1_inferencia.md`](h1_inferencia.md)).
+confirmatoria de H5/RQ2 son los dos contrastes modelo × condición en coherencia
+(ver [`h1_inferencia.md`](h1_inferencia.md) y [`h5_robustez.md`](h5_robustez.md)).
 
 ---
 

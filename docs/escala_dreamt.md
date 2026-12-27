@@ -538,3 +538,67 @@ celda de `C4` por debajo de 1,000).
 
 - Heredados de WESAD: `qwen3:8b` en `C0`/`C4`, sensibilidad de temperatura,
   decisión sobre H6 y el mensaje al administrador por `sirius`.
+
+
+### 7.9 Patrón empírico de `C0` y coherencia bajo degradación (protocolo v2)
+
+**Análisis post hoc sin llamadas nuevas (2026-12-27).** Se aplica a DREAMT el
+mismo protocolo v2 congelado para WESAD
+([`h5_firma_empirica.md`](h5_firma_empirica.md) §2.5–§2.6), que convierte a
+DREAMT en **corpus co-primario para coherencia bajo degradación**. Los signos
+se derivan solo con etiquetas y features de `C0_clean`; las decisiones del LLM
+no participan. El endpoint binario es `wake` frente a sueño (`n1`+`n2`+`rem`),
+proyectado al vocabulario binario del módulo empírico (`wake` → `stress`,
+sueño → `baseline`; es una proyección, no una etiqueta de estrés fisiológico).
+La variante primaria usa las **14 features visibles sin temperatura**; la
+temperatura queda como sensibilidad porque ya está documentada como confusor de
+orden en este corpus (18 features = `v2_sensitivity18`). Las respuestas se
+recuperan con `apply_recovery` (`sleep4`) y se filtran a
+`valid_response`/`valid_abstention`, igual que el informe publicado.
+
+**Compuerta y selección.** La referencia supervisada binaria `wake` vs sueño en
+`C0` (regresión logística LOSO balanceada sobre `z` de la noche) da **0,718**
+de balanced accuracy con las 14 features sin temperatura (n = 480; 120 `wake`,
+360 sueño) y **0,736** con las 18; ambas superan la compuerta ≥ 0,70. El
+protocolo v2 selecciona **7 features** presentes en los 12 pliegues LOSO:
+
+- `acc_motion_fraction` `+1`, `acc_p95_g` `+1`, `acc_std_g` `+1`;
+- `ecg_hr_bpm` `+1`, `ecg_rr_mean_ms` `−1`;
+- `eda_phasic_std_us` `+1`, `eda_std_us` `+1`.
+
+El control nulo de 200 permutaciones dentro de sujeto (semilla 42) selecciona
+de media **0,065** features (mediana 0, p95 0, máx. 2) frente a las 7
+observadas. La sensibilidad con temperatura selecciona 9 (las 7 anteriores más
+`temp_range_degc` y `temp_std_degc`, ambas `+1`; nulo medio 0,04, máx. 2).
+
+**Coherencia con el patrón primario (`v2_primary14`, regla espejo binaria):**
+
+| Brazo | C0 | C1 | C2 | C3 | C4 | Δ C3 vs C0 |
+|---|---:|---:|---:|---:|---:|---:|
+| Qwen 2.5 7B numérico | 0,674 | 0,859 | 0,831 | 0,746 | — | +0,073 |
+| Qwen 2.5 7B textual | 0,638 | — (n=3) | 0,715 | 0,687 | — | +0,050 |
+| Llama 3.1 8B numérico | 0,756 | 0,853 | 0,871 | 0,549 | — | −0,207 |
+| Llama 3.1 8B textual | 0,702 | 0,670 | 0,852 | 0,452 | — | −0,250 |
+| MedGemma 4B numérico | 0,946 | 0,965 | 0,960 | 0,956 | — | +0,010 |
+| MedGemma 4B textual | 0,989 | 0,999 | 0,992 | 0,953 | — | −0,036 |
+
+Denominadores en `C0`/`C3`: 1.121/682, 1.151/614, 893/536, 946/345, 629/363 y
+620/233 en ese mismo orden. En `C4_absent_core` y `NC_absent` la mayoría de
+brazos no tienen pares con firma porque, sin temperatura, apenas hay claims
+con signo en la evidencia restante; la única excepción primaria es Llama
+textual en `C4` (0,065 sobre 199 pares con signo de 265), no interpretable. La sensibilidad con
+temperatura reproduce las trayectorias (`C0→C3`: 0,670→0,735; 0,638→0,683;
+0,756→0,545; 0,702→0,434; 0,942→0,923; 0,989→0,953) y añade celdas de `C4`
+en Llama y MedGemma que no cambian la lectura.
+
+**Lectura.** DREAMT no replica la jerarquía de WESAD, pero muestra la misma
+propiedad estructural: la trayectoria de coherencia bajo degradación depende
+de la pareja **modelo × representación** (Llama cae al retirar HRV en `C3`,
+Qwen numérico sube en `C1`/`C2`, MedGemma se mantiene alto). Se presenta como
+corpus co-primario del eje de coherencia bajo degradación, no como réplica
+completa de WESAD. La firma fija de sueño de V1 se evalúa en el mismo informe
+solo como comparación/apéndice. Análisis post hoc sobre respuestas ya
+generadas; sin cambios en prompts, corpus, `config.json` ni llamadas al LLM.
+Script: `scripts/analyze_empirical_dreamt.py`; salida:
+`results/output/DREAMT/PHASE2/scale/empirical_signature_report.json`; tests:
+`tests/test_empirical_dreamt.py` (5 casos).

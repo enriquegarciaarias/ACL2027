@@ -9,17 +9,22 @@ binario ``stress`` vs ``baseline``/``amusement`` (la variante primaria
 ``schmidt``; ``meditation`` queda fuera). Las decisiones del LLM no participan
 en ningún paso.
 
-La derivación es deliberadamente simple y reproducible: el signo de una feature
-es el signo de la diferencia de medianas de ``z`` entre ventanas ``stress`` y
-``non-stress`` en ``C0``. Si la diferencia es cero, la feature queda sin signo.
-El módulo no altera ``signatures.py`` ni los informes publicados.
+La derivación v1 es deliberadamente simple y reproducible: el signo de una
+feature es el signo de la diferencia de medianas pooled de ``z`` entre ventanas
+``stress`` y ``non-stress`` en ``C0``. El protocolo v2 añade efecto por sujeto
+con peso igual, Wilcoxon signed-rank y BH-FDR, con selección y firma dentro de
+cada pliegue LOSO; es el patrón primario congelado en
+``docs/h5_firma_empirica.md``. El módulo no altera ``signatures.py`` ni los
+informes publicados.
 """
 
 from __future__ import annotations
 
+import math
 from typing import Any, Iterable, Mapping, Sequence
 
 import numpy as np
+from scipy.stats import wilcoxon
 
 from sources.phase3.signatures import NON_STRESS, STRESS
 
@@ -205,3 +210,331 @@ def coherence_signatures(signs: Mapping[str, int]) -> dict[str, dict[str, int]]:
     stress = {metric: int(sign) for metric, sign in signs.items()}
     non_stress = {metric: -int(sign) for metric, sign in signs.items()}
     return {STRESS: stress, NON_STRESS: non_stress}
+
+
+# ---------------------------------------------------------------------------
+# Protocolo v2: efecto robusto por sujeto, FDR y LOSO anidado
+# ---------------------------------------------------------------------------
+
+
+def bh_fdr(pvalues: Sequence[float]) -> list[float]:
+    """Ajuste Benjamini-Hochberg (q-valores) preservando el orden de entrada."""
+    values = np.asarray([float(value) for value in pvalues], dtype=float)
+    if values.size == 0:
+        return []
+    values = np.clip(np.nan_to_num(values, nan=1.0), 0.0, 1.0)
+    order = np.argsort(values)
+    ranked = values[order] * values.size / (np.arange(values.size) + 1)
+    ranked = np.minimum.accumulate(ranked[::-1])[::-1]
+    qvalues = np.empty(values.size, dtype=float)
+    qvalues[order] = np.clip(ranked, 0.0, 1.0)
+    return [float(value) for value in qvalues]
+
+
+def _finite(value: Any) -> bool:
+    if value is None:
+        return False
+    try:
+        return bool(np.isfinite(float(value)))
+    except (TypeError, ValueError):
+        return False
+
+
+def per_subject_effects(
+    rows_by_subject: Mapping[str, Mapping[str, Mapping[str, float | None]]],
+    labels: Mapping[str, str],
+    subjects: Iterable[str],
+    features: Iterable[str],
+) -> dict[str, Any]:
+    """Diferencia de medianas ``stress - non-stress`` dentro de cada sujeto.
+
+    Solo entran ventanas ``stress`` y las clases ``non-stress`` del endpoint
+    binario primario (``baseline`` y ``amusement``); ``meditation`` queda fuera.
+    Una feature con menos de una ventana por lado en un sujeto queda ``NaN``.
+    """
+    ordered = list(dict.fromkeys(subjects))
+    names = sorted(set(features))
+    effects: dict[str, dict[str, float]] = {}
+    for subject in ordered:
+        per_metric: dict[str, float] = {}
+        for metric in names:
+            stress_values: list[float] = []
+            non_stress_values: list[float] = []
+            for window_id, row in rows_by_subject.get(subject, {}).items():
+                label = labels.get(window_id)
+                value = row.get(metric)
+                if not _finite(value):
+                    continue
+                if label == STRESS_LABEL:
+                    stress_values.append(float(value))
+                elif label in NON_STRESS_LABELS:
+                    non_stress_values.append(float(value))
+            if stress_values and non_stress_values:
+                per_metric[metric] = float(
+                    np.median(stress_values) - np.median(non_stress_values)
+                )
+            else:
+                per_metric[metric] = float("nan")
+        effects[subject] = per_metric
+    return {"subjects": ordered, "features": names, "effects": effects}
+
+
+def derive_subject_equal_table(
+    rows_by_subject: Mapping[str, Mapping[str, Mapping[str, float | None]]],
+    labels: Mapping[str, str],
+    subjects: Iterable[str],
+    features: Iterable[str],
+    *,
+    alpha: float = 0.05,
+    min_availability_fraction: float = 0.5,
+    apply_fdr: bool = True,
+    condition: str = C0_CONDITION,
+) -> dict[str, Any]:
+    """Patrón empírico con sujetos igualmente ponderados y test pareado.
+
+    Para cada feature se calcula el efecto por sujeto (diferencia de medianas
+    de ``z``), se agrega con la mediana entre sujetos y se contrasta con un
+    Wilcoxon signed-rank bilateral sobre esos efectos. Los q-valores son
+    Benjamini-Hochberg sobre las features evaluadas. Una feature se selecciona
+    si hay disponibilidad suficiente (al menos ``min_availability_fraction`` de
+    los sujetos), el signo agregado no es cero y, si ``apply_fdr``, ``q <
+    alpha``. El signo es el del efecto mediano agregado.
+    """
+    effects_block = per_subject_effects(
+        rows_by_subject, labels, subjects, features
+    )
+    ordered = effects_block["subjects"]
+    names = effects_block["features"]
+    effects = effects_block["effects"]
+    min_available = max(2, int(math.ceil(min_availability_fraction * len(ordered))))
+
+    rows: list[dict[str, Any]] = []
+    pvalues: list[float] = []
+    for metric in names:
+        values = np.asarray(
+            [
+                float(effects[subject][metric])
+                for subject in ordered
+                if _finite(effects[subject][metric])
+            ],
+            dtype=float,
+        )
+        if values.size >= 2 and not np.allclose(values, 0.0):
+            try:
+                p_value = float(wilcoxon(values).pvalue)
+            except ValueError:
+                p_value = 1.0
+        else:
+            p_value = 1.0
+        aggregate = float(np.median(values)) if values.size else float("nan")
+        sign = _sign(aggregate) if values.size else 0
+        non_tied = values[values != 0]
+        matched = int((non_tied * sign > 0).sum()) if sign else 0
+        sign_consistency = (
+            float(matched / non_tied.size) if non_tied.size and sign else 0.0
+        )
+        strict_matched = int((values * sign > 0).sum()) if sign else 0
+        strict_consistency = (
+            float(strict_matched / values.size) if values.size and sign else 0.0
+        )
+        pvalues.append(p_value)
+        rows.append(
+            {
+                "metric": metric,
+                "n_available": int(values.size),
+                "median_effect": aggregate,
+                "sign": int(sign),
+                "sign_consistency": sign_consistency,
+                "sign_consistency_strict": strict_consistency,
+                "p_value": p_value,
+                "effects": {
+                    subject: float(effects[subject][metric]) for subject in ordered
+                },
+            }
+        )
+
+    qvalues = bh_fdr(pvalues)
+    signs: dict[str, int] = {}
+    for row, q_value in zip(rows, qvalues):
+        row["q_value"] = float(q_value)
+        row["selected"] = bool(
+            row["n_available"] >= min_available
+            and row["sign"] != 0
+            and (not apply_fdr or row["q_value"] < alpha)
+        )
+        if row["selected"]:
+            signs[str(row["metric"])] = int(row["sign"])
+
+    return {
+        "condition": condition,
+        "features": names,
+        "n_features": len(names),
+        "n_subjects": len(ordered),
+        "subjects": ordered,
+        "alpha": float(alpha),
+        "min_availability_fraction": float(min_availability_fraction),
+        "min_available_subjects": int(min_available),
+        "apply_fdr": bool(apply_fdr),
+        "n_selected": len(signs),
+        "signs": signs,
+        "feature_rows": rows,
+    }
+
+
+def loso_subject_equal_patterns(
+    rows_by_subject: Mapping[str, Mapping[str, Mapping[str, float | None]]],
+    labels: Mapping[str, str],
+    subjects: Iterable[str],
+    features: Iterable[str],
+    *,
+    alpha: float = 0.05,
+    min_availability_fraction: float = 0.5,
+    apply_fdr: bool = True,
+    condition: str = C0_CONDITION,
+) -> dict[str, Any]:
+    """Patrón v2 por LOSO: cada pliegue selecciona y firma con train solamente."""
+    ordered = list(dict.fromkeys(subjects))
+    names = sorted(set(features))
+    folds: dict[str, dict[str, Any]] = {}
+    for held_out in ordered:
+        training = [subject for subject in ordered if subject != held_out]
+        result = derive_subject_equal_table(
+            rows_by_subject,
+            labels,
+            training,
+            names,
+            alpha=alpha,
+            min_availability_fraction=min_availability_fraction,
+            apply_fdr=apply_fdr,
+            condition=condition,
+        )
+        result["held_out"] = held_out
+        result["training_subjects"] = training
+        folds[held_out] = result
+
+    full = derive_subject_equal_table(
+        rows_by_subject,
+        labels,
+        ordered,
+        names,
+        alpha=alpha,
+        min_availability_fraction=min_availability_fraction,
+        apply_fdr=apply_fdr,
+        condition=condition,
+    )
+
+    frequency: list[dict[str, Any]] = []
+    for metric in names:
+        selected_in = [
+            subject
+            for subject in ordered
+            if metric in folds[subject]["signs"]
+        ]
+        signs = [
+            int(folds[subject]["signs"].get(metric, 0)) for subject in ordered
+        ]
+        full_sign = int(full["signs"].get(metric, 0))
+        nonzero_signs = [sign for sign in signs if sign != 0]
+        frequency.append(
+            {
+                "metric": metric,
+                "full_sign": full_sign,
+                "n_selected_folds": len(selected_in),
+                "n_folds": len(ordered),
+                "selected_in": selected_in,
+                "fold_signs": signs,
+                "sign_agreement_with_full": float(
+                    sum(1 for sign in nonzero_signs if sign == full_sign)
+                    / len(nonzero_signs)
+                )
+                if nonzero_signs and full_sign
+                else 0.0,
+                "selected_in_all_folds": bool(ordered and len(selected_in) == len(ordered)),
+            }
+        )
+
+    return {
+        "features": names,
+        "n_subjects": len(ordered),
+        "alpha": float(alpha),
+        "min_availability_fraction": float(min_availability_fraction),
+        "apply_fdr": bool(apply_fdr),
+        "full": full,
+        "folds": folds,
+        "selection_frequency": frequency,
+    }
+
+
+def fold_sign_map(loso_result: Mapping[str, Any]) -> dict[str, dict[str, int]]:
+    """Mapa ``{sujeto: {feature: signo}}`` con 0 para features no seleccionadas."""
+    names = list(loso_result.get("features", []))
+    return {
+        subject: {
+            metric: int(fold.get("signs", {}).get(metric, 0))
+            for metric in names
+        }
+        for subject, fold in (loso_result.get("folds") or {}).items()
+    }
+
+
+def permutation_null_selection(
+    rows_by_subject: Mapping[str, Mapping[str, Mapping[str, float | None]]],
+    labels: Mapping[str, str],
+    subjects: Iterable[str],
+    features: Iterable[str],
+    *,
+    n_permutations: int = 200,
+    alpha: float = 0.05,
+    min_availability_fraction: float = 0.5,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Nulo de selección permutando etiquetas dentro de cada sujeto.
+
+    Conserva el número de ventanas por clase y sujeto y destruye la asociación
+    feature-estrés. Devuelve el resumen del número de features seleccionadas.
+    """
+    ordered = list(dict.fromkeys(subjects))
+    names = sorted(set(features))
+    rng = np.random.default_rng(seed)
+    eligible: dict[str, list[str]] = {}
+    for subject in ordered:
+        windows = [
+            window_id
+            for window_id in rows_by_subject.get(subject, {})
+            if labels.get(window_id) == STRESS_LABEL
+            or labels.get(window_id) in NON_STRESS_LABELS
+        ]
+        eligible[subject] = windows
+    counts: list[int] = []
+    for _ in range(int(n_permutations)):
+        permuted = dict(labels)
+        for subject in ordered:
+            windows = eligible[subject]
+            if len(windows) < 2:
+                continue
+            original = [labels.get(window_id) for window_id in windows]
+            shuffled = list(original)
+            rng.shuffle(shuffled)
+            for window_id, label in zip(windows, shuffled):
+                permuted[window_id] = str(label)
+        result = derive_subject_equal_table(
+            rows_by_subject,
+            permuted,
+            ordered,
+            names,
+            alpha=alpha,
+            min_availability_fraction=min_availability_fraction,
+            apply_fdr=True,
+        )
+        counts.append(int(result["n_selected"]))
+    array = np.asarray(counts, dtype=float)
+    return {
+        "n_permutations": int(n_permutations),
+        "seed": int(seed),
+        "alpha": float(alpha),
+        "selected_count_mean": float(array.mean()) if array.size else 0.0,
+        "selected_count_median": float(np.median(array)) if array.size else 0.0,
+        "selected_count_p95": float(np.percentile(array, 95)) if array.size else 0.0,
+        "selected_count_max": int(array.max()) if array.size else 0,
+        "selected_counts": counts,
+    }

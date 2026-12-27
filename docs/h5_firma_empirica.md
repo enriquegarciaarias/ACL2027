@@ -1,12 +1,19 @@
 # H5 · Patrón empírico de `C0` para la coherencia (reformulación post-V1)
 
 **Estado:** diseño congelado y análisis de sensibilidad ejecutado el
-**2026-12-27** sobre las respuestas WESAD ya generadas. Es una **reformulación
-post hoc** del eje de coherencia de H5, no un preregistro retroactivo y no
-sustituye la firma fisiológica congelada de
+**2026-12-27** sobre las respuestas WESAD ya generadas. El **protocolo v2**
+(§2.5) es el patrón primario candidato del manuscrito nuevo y se congeló por
+diagnósticos solo-`C0` antes de leer las trayectorias de coherencia; el patrón
+pooled de §2.2 se conserva como **baseline v1** reproducible. Es una
+**reformulación post hoc** del eje de coherencia de H5, no un preregistro
+retroactivo y no sustituye la firma fisiológica congelada de
 [`h5_relevancia.md`](h5_relevancia.md) ni sus resultados publicados. El
 manuscrito nuevo vive en `paper/manuscript`; `paper/manuscriptV1` conserva la
-versión con la firma fisiológica.
+versión con la firma fisiológica. **DREAMT (`scale`, 12 sujetos)** se incorpora
+como **corpus co-primario** para el eje de coherencia bajo degradación
+(§2.6 y §5.6): el mismo protocolo v2 se aplica al contraste binario `wake`
+frente a sueño (`n1`+`n2`+`rem`), con las 14 features visibles sin temperatura
+como variante primaria.
 
 ---
 
@@ -48,7 +55,11 @@ universal.
 - Sin llamadas nuevas al LLM; no se tocan prompts, corpus, condiciones ni
   `config.json`.
 
-### 2.2. Patrón empírico y LOSO
+### 2.2. Patrón empírico v1 y LOSO (baseline reproducible)
+
+Esta es la derivación simple que se ejecutó primero y se conserva como
+referencia; el protocolo v2 de §2.5 es el que se congela como variante primaria
+del manuscrito nuevo.
 
 Para cada sujeto de evaluación `j`, se derivan los signos `s_j(m)` con las
 ventanas de `C0_clean` de los **otros 11 sujetos** (`train = eval \ {j}`),
@@ -110,14 +121,99 @@ reflejar el confusor de la etiqueta y no debe usarse para leer coherencia. En
 SWELL-KW la referencia `ecg_eda` de fase 0 fue 0,6995 (`minimum`) y P0 4/11;
 este análisis no rehabilita ese corpus.
 
+### 2.5. Protocolo v2 congelado (patrón primario del manuscrito nuevo)
+
+El baseline pooled de §2.2 puede estar dominado por los sujetos con más
+ventanas y no selecciona variables: conserva todas las features de un conjunto
+previamente elegido a mano. El protocolo v2 formaliza la extracción con
+diagnósticos solo-`C0` y LOSO anidado por sujeto:
+
+1. **Efecto robusto por sujeto.** Para cada sujeto de entrenamiento `i` y cada
+   feature `m`, en `C0_clean`:
+   `e_i(m) = median_{stress, i} z(m) - median_{non-stress, i} z(m)`.
+   `non-stress` = `baseline` + `amusement`; `meditation` queda fuera. Cada
+   sujeto produce un único efecto y pesa igual, independientemente de su número
+   de ventanas.
+2. **Agregación y contraste.** El efecto agregado es `median_i e_i(m)` y se
+   contrasta con un **Wilcoxon signed-rank bilateral** sobre los efectos por
+   sujeto. El signo v2 es el signo de esa mediana entre sujetos.
+3. **Control de multiplicidad.** Se calculan q-valores **Benjamini-Hochberg**
+   sobre las features evaluadas y se seleccionan las que cumplen `q < 0,05`,
+   disponibilidad ≥ 50 % de los sujetos y signo agregado no nulo. Una feature
+   no seleccionada queda **sin firma** (no entra en el denominador de
+   coherencia).
+4. **LOSO anidado.** Para evaluar al sujeto `j`, el efecto, el contraste, el
+   filtro FDR y la tabla de signos se calculan **solo con los otros 11
+   sujetos**. No hay fuga de ventanas ni de sujeto.
+5. **Espacio de features y sensibilidad.** La variante primaria,
+   `v2_extended`, parte de las 19 features visibles en `C0` (sin temperatura) y
+   no usa un subconjunto fisiológico previo. Se reportan además:
+   `v2_primary12` (el mismo protocolo restringido a las 12 features de V1) y
+   `v2_all_features` (sin filtro FDR, todas las features con signo no nulo).
+6. **Calibración nula.** Se ejecutan 200 permutaciones de etiquetas dentro de
+   cada sujeto (semilla 42), conservando el número de ventanas por clase y
+   sujeto, para estimar cuántas features seleccionaría el procedimiento por
+   azar.
+
+La selección entre variantes se decide por diagnósticos de `C0` (estabilidad
+entre pliegues, consistencia de signo, disponibilidad, control nulo y
+compuerta de referencia), **no** por la forma de las trayectorias de coherencia.
+El protocolo v2 no cambia la definición de coherencia de H5: solo sustituye el
+origen de los signos y añade su filtro de selección.
+
+Una sonda exploratoria de *stability selection* multivariante con penalización
+L1 y bootstrap por sujeto (no congelada como primaria) seleccionó solo 3–7
+features por pliegue, dominadas por EDA colineal y con baja recurrencia entre
+pliegues; por eso el protocolo primario es el contraste univariante por sujeto
+con FDR y no se usa esa variante para fijar el patrón.
+
+### 2.6. DREAMT como corpus co-primario
+
+DREAMT aporta una segunda tarea (estadios de sueño con wearable) y una segunda
+familia de modelos (`qwen2.5:7b`, `llama3.1:8b`, `medgemma:4b`; numérico y
+textual). El análisis empírico usa la cohorte de escala ya generada (12
+sujetos, 480 ventanas muestreadas por condición) y **no hace llamadas nuevas**:
+
+- **Endpoint binario:** `wake` frente a sueño (`n1`+`n2`+`rem`), derivado de
+  las etiquetas de `C0_clean`. Para reutilizar el módulo empírico, `wake` ocupa
+  el lado positivo del patrón (`stress` en el módulo) y las tres fases de
+  sueño el lado negativo (`baseline`); es una proyección del endpoint, no una
+  etiqueta de estrés fisiológico.
+- **Variante primaria (`v2_primary14`):** las 14 features visibles en `C0` sin
+  temperatura. La temperatura se excluye de la primaria porque ya está
+  documentada como confusor de orden en DREAMT; las 18 features visibles
+  (`v2_sensitivity18`, con `temp_range_degc` y `temp_std_degc`) se reportan
+  como sensibilidad.
+- **Protocolo:** idéntico a §2.5 — efecto por sujeto dentro de `C0`, mediana
+  entre sujetos, Wilcoxon signed-rank bilateral, BH-FDR `q < 0,05` y
+  selección/signos en LOSO anidado por sujeto; nulo de 200 permutaciones dentro
+  de sujeto (semilla 42). El `z` usa la referencia de la noche completa del
+  sujeto (`reference/{sujeto}.json`), la misma representación que vio el LLM.
+- **Compuerta:** referencia supervisada binaria LOSO con regresión logística
+  balanceada sobre las features de `C0`; mismo umbral de balanced accuracy
+  ≥ 0,70 que en WESAD.
+- **Coherencia:** regla espejo binaria de `coherence_signatures`: una decisión
+  `wake` usa el signo del patrón y una decisión de sueño (`n1`/`n2`/`rem`) el
+  signo opuesto. Las no seleccionadas quedan sin firma. Como comparación/apéndice
+  se evalúa también la firma fija de sueño de V1 (`fixed_v1`, multiclase). Las
+  respuestas se recuperan con `apply_recovery` (`sleep4`) y se filtran a
+  `valid_response`/`valid_abstention`, igual que el informe publicado de
+  DREAMT.
+
+La lectura de DREAMT es de **coherencia bajo degradación** (condiciones del
+diseño `scale`); no reabre RQ1 ni la firma fisiológica de V1 ni convierte a
+DREAMT en réplica de la jerarquía de WESAD. Es un análisis post hoc sobre
+respuestas ya generadas.
+
 ---
 
 ## 3. Qué se congela y qué no se afirma
 
 - **No** se presenta este análisis como confirmatorio ni preregistrado: se
-  planificó después de V1 y los resultados de V1 ya se conocían. En el
-  manuscrito nuevo es un **análisis de sensibilidad post hoc** y las cifras de
-  V1 se conservan como referencia histórica.
+  planificó después de V1 y los resultados de V1 ya se conocían. El protocolo
+  v2 se congela con diagnósticos solo-`C0` y se reporta como **análisis de
+  sensibilidad post hoc**; las cifras de V1 se conservan como referencia
+  histórica.
 - **No** se cambian los resultados publicados, la firma fisiológica, la familia
   confirmatoria de RQ2 de V1, el corpus, los prompts ni `config.json`.
 - **No** se afirma que el patrón empírico sea fisiología universal: en un corpus
@@ -143,24 +239,32 @@ Script: `scripts/analyze_empirical_signature.py` (sin LLM). Salida:
 python scripts/analyze_empirical_signature.py
 ```
 
-La salida incluye: definición, compuerta de referencia, tablas de signos
-completas y por pliegue, estabilidad entre pliegues, y para cada brazo ×
-condición las lecturas `fixed_primary`, `empirical_primary`,
-`empirical_primary_stable`, `empirical_extended` y
-`empirical_extended_stable` con tasa, categorías, por lado, por canal, media
-macro y recuentos por sujeto.
+La salida incluye: definición, compuerta de referencia, tablas de signos v1 y
+v2 (completas, por pliegue, frecuencia de selección y control nulo), y para
+cada brazo × condición las lecturas `fixed_primary`, `empirical_primary`,
+`empirical_primary_stable`, `empirical_extended`,
+`empirical_extended_stable`, `v2_extended`, `v2_primary12` y
+`v2_all_features` con tasa, categorías, por lado, por canal, media macro y
+recuentos por sujeto.
 
-Tests: `tests/test_empirical_signature.py` (derivación, exclusión de
-`meditation`, empate/ausente, LOSO sin fuga, subconjunto estable y signos
-opuestos para `non-stress`; 7 casos).
+Script de DREAMT: `scripts/analyze_empirical_dreamt.py` (sin LLM). Salida:
+`results/output/DREAMT/PHASE2/scale/empirical_signature_report.json`.
+
+Tests: `tests/test_empirical_signature.py` (derivación v1, exclusión de
+`meditation`, empate/ausente, LOSO sin fuga, subconjunto estable, signos
+opuestos para `non-stress`, BH-FDR, efecto por sujeto, selección v2 solo con
+consistencia y LOSO v2 sin fuga; 12 casos) y `tests/test_empirical_dreamt.py`
+(mapeo binario de etiquetas, compuerta de referencia, regla espejo de
+coherencia, recuperación y filtrado, extremo a extremo con fixture DREAMT; 5
+casos).
 
 ---
 
 ## 5. Resultados ejecutados (2026-12-27)
 
-Ejecución local sin llamadas nuevas: 5 brazos completos (Qwen 2.5 7B y Qwen3
-14B, numérico y textual; Gemma 2 27B numérico) y Gemma 2 27B textual marcado
-como `missing` por no estar sincronizado en local. El informe completo está en
+Ejecución local sin llamadas nuevas: **6 brazos completos** (Qwen 2.5 7B y
+Qwen3 14B, numérico y textual; Gemma 2 27B numérico y textual) tras
+sincronizar el grid completo de Gemma 2. El informe completo está en
 `results/output/WESAD/PHASE2/empirical_signature_report.json`.
 
 ### 5.1. Compuerta y estabilidad del patrón
@@ -179,7 +283,7 @@ como `missing` por no estar sincronizado en local. El informe completo está en
 ### 5.2. Coherencia con el patrón empírico (`empirical_primary`)
 
 Tasa de coherencia de las respuestas ya generadas usando signos LOSO (12
-features); `—` = brazo/condición no disponible.
+features).
 
 | Brazo | C0 | C1 | C2 | C4 | C5 | Δ C4 vs C0 | Δ C5 vs C0 |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -187,29 +291,149 @@ features); `—` = brazo/condición no disponible.
 | Qwen 2.5 7B textual | 0,740 | 0,714 | 0,682 | 0,416 | 0,386 | −0,324 | −0,353 |
 | Qwen3 14B numérico | 0,687 | 0,668 | 0,585 | 0,724 | 0,746 | +0,037 | +0,059 |
 | Qwen3 14B textual | 0,738 | 0,740 | 0,819 | 0,802 | 0,818 | +0,064 | +0,080 |
-| Gemma 2 27B numérico | 0,861 | — | — | 0,803 | 0,812 | −0,057 | −0,048 |
-| Gemma 2 27B textual | `missing` | — | — | — | — | — | — |
+| Gemma 2 27B numérico | 0,861 | 0,851 | 0,757 | 0,803 | 0,812 | −0,057 | −0,048 |
+| Gemma 2 27B textual | 0,774 | 0,783 | 0,756 | 0,820 | 0,746 | +0,046 | −0,029 |
 
 La dirección de degradación de V1 se conserva: el 7B textual se hunde al
 retirar la EDA (`C4`/`C5`), el 7B numérico baja moderadamente en `C4`, el 14B
 sube en `C4`/`C5` (más en textual, con `C2` textual sobre solo 155 pares con
-signo, por lo que esa celda es frágil) y Gemma 2 numérico baja poco. Las tasas
-de `C0` son mayores que con la firma fisiológica (0,631/0,691/0,631/0,688/
-0,782) porque el único signo que cambia es `resp_rate_bpm` y el patrón se
-aprende del mismo corpus; por eso no se comparan tasas absolutas entre
-patrones, sino las trayectorias de divergencia.
+signo, por lo que esa celda es frágil), Gemma 2 numérico baja poco y Gemma 2
+textual sube ligeramente en `C4` y queda justo por debajo de `C0` en `C5`, sin
+colapso. Las tasas de `C0` son mayores que con la firma fisiológica
+(0,631/0,691/0,631/0,688/0,782/0,751) porque el único signo que cambia es
+`resp_rate_bpm` y el patrón se aprende del mismo corpus; por eso no se comparan
+tasas absolutas entre patrones, sino las trayectorias de divergencia.
 
 Las dos sensibilidades confirman la lectura: el subconjunto primario estable
 (sin `ecg_rmssd_ms`) mantiene el signo de todos los cambios `C0→C4/C5`
-(`C0` 0,732/0,785/0,738/0,784/0,890; `C5` 0,621/0,314/0,811/0,876/0,863) y
-el extendido de 19 features conserva la misma dirección salvo el 14B numérico,
-que queda casi plano (`C4` −0,008; `C5` +0,016) en vez de ligeramente positivo.
+(`C0` 0,732/0,785/0,738/0,784/0,890/0,828; `C5`
+0,621/0,314/0,811/0,876/0,863/0,805) y el extendido de 19 features conserva la
+misma dirección salvo el 14B numérico, que queda casi plano (`C4` −0,008;
+`C5` +0,016) en vez de ligeramente positivo.
 
-### 5.3. Lectura
+### 5.3. Lectura del baseline v1
 
 El patrón empírico no necesita el prior fisiológico para reproducir la
 divergencia por condición y por representación que el manuscrito nuevo usa como
 eje. Sigue siendo un análisis **post hoc** sobre respuestas ya generadas, con
 LOSO por sujeto pero con el patrón aprendido del mismo corpus: no se presenta
-como confirmatorio ni reemplaza la firma congelada de V1. Gemma 2 textual queda
-pendiente de sincronización para repetir la comprobación completa.
+como confirmatorio ni reemplaza la firma congelada de V1.
+
+### 5.4. Protocolo v2 congelado: selección y control nulo
+
+Con las 19 features visibles, el protocolo v2 selecciona **14 features** con
+signo estable en los 12 pliegues LOSO (mismo signo en todos; en el pliegue
+`S16` se añaden además `resp_n_cycles` y `resp_rate_bpm`, ambos `−1`, hasta 16
+features en ese pliegue):
+
+- **ECG (3):** `ecg_hr_bpm` `+1`, `ecg_n_beats` `+1`, `ecg_rr_mean_ms` `−1`.
+- **EDA (8):** `eda_mean_us`, `eda_phasic_std_us`,
+  `eda_scr_amplitude_max_us`, `eda_scr_amplitude_mean_us`, `eda_scr_count`,
+  `eda_scr_rate_per_min`, `eda_std_us`, `eda_tonic_mean_us`, todas `+1`.
+- **Respiración (3):** `resp_amplitude_pct` `+1`, `resp_interval_cv` `+1`,
+  `resp_std_pct` `+1`.
+
+Quedan fuera por el filtro FDR: `ecg_rmssd_ms` y `ecg_sdnn_ms` (consistencia de
+signo 0,50; q = 0,677), `eda_slope_us_per_s` (q = 0,261), `resp_n_cycles`
+(q = 0,100) y `resp_rate_bpm` (q = 0,081). El control nulo de 200 permutaciones
+dentro de sujeto selecciona de media **0,05 features** (mediana 0, p95 0, máx.
+4), frente a las 14 observadas. La compuerta de referencia sigue en **0,894**
+(≥ 0,70). La variante restringida a las 12 features de V1 selecciona 9
+(ECG/EDA, sin respiración), lo que muestra cómo el conjunto extendido evita
+depender solo de EDA.
+
+### 5.5. Coherencia con el protocolo v2 (`v2_extended`)
+
+Tasa de coherencia de las respuestas ya generadas usando el patrón v2 LOSO
+(14 features seleccionadas por pliegue; las no seleccionadas no firman).
+
+| Brazo | C0 | C1 | C2 | C4 | C5 | Δ C4 vs C0 | Δ C5 vs C0 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Qwen 2.5 7B numérico | 0,775 | 0,792 | 0,706 | 0,517 | 0,657 | −0,258 | −0,118 |
+| Qwen 2.5 7B textual | 0,831 | 0,793 | 0,775 | 0,495 | 0,407 | −0,337 | −0,425 |
+| Qwen3 14B numérico | 0,762 | 0,765 | 0,690 | 0,781 | 0,819 | +0,020 | +0,057 |
+| Qwen3 14B textual | 0,788 | 0,808 | 0,844 | 0,838 | 0,903 | +0,050 | +0,115 |
+| Gemma 2 27B numérico | 0,913 | 0,909 | 0,831 | 0,845 | 0,895 | −0,067 | −0,018 |
+| Gemma 2 27B textual | 0,877 | 0,887 | 0,867 | 0,857 | 0,850 | −0,020 | −0,027 |
+
+Lectura: la divergencia principal se mantiene: el 7B textual se hunde al
+retirar la EDA (`C4`/`C5`), el 7B numérico cae en `C4` y menos en `C5`, el 14B
+sube en `C4`/`C5` (más en textual; `C2` textual sigue sobre 180 pares con
+signo, frágil) y Gemma 2 numérico baja poco. Con el protocolo v2, Gemma 2
+textual baja ligeramente en `C4` y `C5` (en el baseline v1 subía en `C4`:
++0,046), sin colapso; la heterogeneidad modelo × representación es el hallazgo,
+no una jerarquía. Los denominadores de `v2_extended` son 1.403/1.257/1.817/
+2.044/998/1.397 en `C0` y 1.406/1.191/1.816/1.137/841/851 en `C4`.
+
+Las sensibilidades no cambian la lectura cualitativa: `v2_primary12` acentúa
+los cambios (7B textual `C0→C4/C5` 0,819→0,344/0,247; 14B numérico
+0,779→0,872/0,886; 14B textual 0,816→0,924/0,948) pero con denominadores
+mucho menores porque al quitar respiración el patrón queda dominado por EDA/HR
+(`C2` textual del 14B: 92 pares); `v2_all_features` (sin filtro FDR) reproduce
+la misma dirección (7B textual 0,719→0,474/0,438; 14B numérico 0,685→0,716/
+0,727; 14B textual 0,712→0,756/0,809; Gemma textual 0,763→0,749/0,697).
+
+**Lectura conjunta.** El protocolo v2 formaliza la extracción con pesos
+iguales por sujeto, control de multiplicidad y LOSO anidado, y conserva la
+divergencia bajo degradación sin usar el prior fisiológico ni decisiones del
+LLM. Sigue siendo un análisis **post hoc** sobre respuestas ya generadas; el
+patrón es relativo al endpoint de WESAD y no una firma fisiológica universal.
+La inclusión de features de recuento/cobertura (`ecg_n_beats`) y la exclusión
+de `resp_rate_bpm` se reportan como límites del patrón, no se corrigen a mano.
+
+### 5.6. DREAMT como corpus co-primario (`v2_primary14`)
+
+Ejecución local sin llamadas nuevas sobre las respuestas ya generadas de
+DREAMT `scale` (3 modelos × 2 representaciones × 6 condiciones; 17.280
+respuestas, recuperación `--recovery` aplicada). Informe en
+`results/output/DREAMT/PHASE2/scale/empirical_signature_report.json`.
+
+**Compuerta y selección.** La referencia supervisada binaria `wake` vs sueño
+en `C0` da **0,718** de balanced accuracy con las 14 features sin temperatura
+(n = 480; 120 `wake`, 360 sueño) y **0,736** con las 18 (incluida
+temperatura); ambas superan la compuerta de 0,70. Con el protocolo v2, la
+variante primaria sin temperatura selecciona **7 features** presentes en los
+12 pliegues LOSO:
+
+- `acc_motion_fraction` `+1`, `acc_p95_g` `+1`, `acc_std_g` `+1`;
+- `ecg_hr_bpm` `+1`, `ecg_rr_mean_ms` `−1`;
+- `eda_phasic_std_us` `+1`, `eda_std_us` `+1`.
+
+El control nulo de 200 permutaciones selecciona de media **0,065** features
+(mediana 0, p95 0, máx. 2) frente a las 7 observadas. La sensibilidad con las
+18 features selecciona **9** (las 7 anteriores más `temp_range_degc` `+1` y
+`temp_std_degc` `+1`), con nulo de media 0,04 y máx. 2.
+
+**Coherencia con el patrón primario (`v2_primary14`).** Tasa de coherencia de
+las respuestas recuperadas; las celdas sin pares con signo se marcan como no
+evaluables porque en `C4`/`NC_absent` la evidencia restante produce sobre todo
+claims sin firma (sin temperatura):
+
+| Brazo | C0 | C1 | C2 | C3 | C4 | Δ C3 vs C0 |
+|---|---:|---:|---:|---:|---:|---:|
+| Qwen 2.5 7B numérico | 0,674 | 0,859 | 0,831 | 0,746 | — | +0,073 |
+| Qwen 2.5 7B textual | 0,638 | — (n=3) | 0,715 | 0,687 | — | +0,050 |
+| Llama 3.1 8B numérico | 0,756 | 0,853 | 0,871 | 0,549 | — | −0,207 |
+| Llama 3.1 8B textual | 0,702 | 0,670 | 0,852 | 0,452 | — | −0,250 |
+| MedGemma 4B numérico | 0,946 | 0,965 | 0,960 | 0,956 | — | +0,010 |
+| MedGemma 4B textual | 0,989 | 0,999 | 0,992 | 0,953 | — | −0,036 |
+
+Denominadores en `C0`/`C3`: 1.121/682 (7B numérico), 1.151/614 (7B textual),
+893/536 (Llama numérico), 946/345 (Llama textual), 629/363 (MedGemma
+numérico) y 620/233 (MedGemma textual). En `C4_absent_core` y `NC_absent` no
+hay pares con firma en la mayoría de brazos; la única excepción primaria es
+Llama textual en `C4` (0,065 sobre 199 pares con signo de 265), que no se interpreta. La
+sensibilidad con temperatura (`v2_sensitivity18`) reproduce las mismas
+trayectorias (C0→C3: 0,670→0,735; 0,638→0,683; 0,756→0,545; 0,702→0,434;
+0,942→0,923; 0,989→0,953), y añade en `C4`/`NC` celdas de Llama y MedGemma
+que no cambian la lectura.
+
+**Lectura.** DREAMT no replica la jerarquía de WESAD, pero muestra la misma
+propiedad estructural: la trayectoria de coherencia bajo degradación depende
+del **modelo × representación** (Llama cae al retirar HRV en `C3`, Qwen
+numérico sube en `C1`/`C2`, MedGemma se mantiene alto en todo el grid). Se
+presenta como **corpus co-primario para coherencia bajo degradación**, no como
+réplica completa de WESAD; la firma fija de V1 (`fixed_v1`) se conserva como
+comparación en el informe (tasas `C0` 0,767–0,989 en el grid, con las mismas
+limitaciones de espectro de clase ya documentadas en
+[`escala_dreamt.md`](escala_dreamt.md)). Sigue siendo un análisis post hoc.

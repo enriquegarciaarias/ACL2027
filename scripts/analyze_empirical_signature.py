@@ -6,12 +6,19 @@ tabla de signos fisiológicos por un patrón empírico calculado únicamente con
 las etiquetas y las features de ``C0_clean`` de los sujetos de entrenamiento
 (LOSO), sin usar las decisiones del LLM y sin llamadas nuevas al modelo.
 
-Se comparan tres lecturas sobre las respuestas ya generadas:
+Se comparan la firma fisiológica de V1, el patrón empírico simple (v1) y el
+protocolo v2 congelado en ``docs/h5_firma_empirica.md``:
 
 - ``fixed_primary``: firma fisiológica preregistrada (12 features), la de V1;
-- ``empirical_primary``: mismas 12 features, signos empíricos por pliegue;
+- ``empirical_primary``: mismas 12 features, signos empíricos por pliegue
+  (baseline v1, diferencia de medianas pooled);
 - ``empirical_extended``: las 19 features visibles en el prompt, signos
-  empíricos por pliegue.
+  empíricos por pliegue (baseline v1);
+- ``v2_extended``: protocolo v2 sobre las 19 features visibles (efecto por
+  sujeto, mediana entre sujetos, Wilcoxon y BH-FDR, selección LOSO anidada);
+- ``v2_primary12``: el mismo protocolo v2 restringido a las 12 features de V1;
+- ``v2_all_features``: v2 sin filtro FDR (todas las features con signo no nulo),
+  como sensibilidad.
 
 No toca los informes publicados ni ``config.json``. Los brazos cuya carpeta no
 está disponible localmente se registran como ``missing`` y no se inventan.
@@ -62,7 +69,10 @@ from sources.phase3.degradation import load_features  # noqa: E402
 from sources.phase3.empirical_signature import (  # noqa: E402
     coherence_signatures,
     derive_sign_table,
+    fold_sign_map,
     loso_sign_tables,
+    loso_subject_equal_patterns,
+    permutation_null_selection,
     stable_features,
 )
 from sources.phase3.signatures import PRIMARY_FEATURES  # noqa: E402
@@ -149,6 +159,23 @@ def _compact_fold_tables(loso: Mapping[str, Any]) -> dict[str, Any]:
                 "signs": block["signs"],
             }
             for subject, block in loso["folds"].items()
+        },
+    }
+
+
+def _compact_v2_tables(loso: Mapping[str, Any]) -> dict[str, Any]:
+    """Resume la selección v2: tabla completa, frecuencia y signos por pliegue."""
+    full = loso.get("full") or {}
+    return {
+        "full": {
+            "n_selected": full.get("n_selected"),
+            "signs": full.get("signs", {}),
+            "feature_rows": full.get("feature_rows", []),
+        },
+        "selection_frequency": loso.get("selection_frequency", []),
+        "fold_signs": {
+            subject: block.get("signs", {})
+            for subject, block in (loso.get("folds") or {}).items()
         },
     }
 
@@ -314,16 +341,16 @@ def load_arm_records(
 def _print_arm(arm_name: str, arm_report: Mapping[str, Any], conditions: Sequence[str]) -> None:
     print(f"\n=== {arm_name} ===")
     print(
-        "condición          fija_prim   emp_prim   emp_est   emp_ext   "
-        "Δemp_prim(C0)  Δemp_ext(C0)"
+        "condición          fija_prim   emp_prim   emp_ext   v2_ext   "
+        "Δemp_prim(C0)  Δv2_ext(C0)"
     )
     by_condition = arm_report.get("conditions") or {}
     rates: dict[str, dict[str, float]] = {}
     modes = (
         "fixed_primary",
         "empirical_primary",
-        "empirical_primary_stable",
         "empirical_extended",
+        "v2_extended",
     )
     for condition in conditions:
         block = by_condition.get(condition) or {}
@@ -338,13 +365,13 @@ def _print_arm(arm_name: str, arm_report: Mapping[str, Any], conditions: Sequenc
             continue
         values = rates[condition]
         d_prim = values["empirical_primary"] - base.get("empirical_primary", float("nan"))
-        d_ext = values["empirical_extended"] - base.get("empirical_extended", float("nan"))
+        d_v2 = values["v2_extended"] - base.get("v2_extended", float("nan"))
         print(
             f"{condition:<18} {values['fixed_primary']:9.3f} "
             f"{values['empirical_primary']:10.3f} "
-            f"{values['empirical_primary_stable']:9.3f} "
             f"{values['empirical_extended']:9.3f} "
-            f"{d_prim:+14.3f} {d_ext:+12.3f}"
+            f"{values['v2_extended']:8.3f} "
+            f"{d_prim:+14.3f} {d_v2:+12.3f}"
         )
 
 
@@ -379,6 +406,33 @@ def build_report(
     )
     stable_primary = stable_features(primary_loso)
     stable_extended = stable_features(extended_loso)
+
+    # Protocolo v2 congelado: efecto por sujeto, Wilcoxon, BH-FDR y selección
+    # LOSO anidada. La variante primaria usa las 19 features visibles.
+    v2_extended_loso = loso_subject_equal_patterns(
+        rows_by_subject, labels, subjects, extended_features
+    )
+    v2_primary_loso = loso_subject_equal_patterns(
+        rows_by_subject, labels, subjects, primary_features
+    )
+    v2_all_loso = loso_subject_equal_patterns(
+        rows_by_subject,
+        labels,
+        subjects,
+        extended_features,
+        apply_fdr=False,
+        min_availability_fraction=0.0,
+    )
+    v2_null = permutation_null_selection(
+        rows_by_subject,
+        labels,
+        subjects,
+        extended_features,
+        n_permutations=200,
+        alpha=0.05,
+        min_availability_fraction=0.5,
+        seed=42,
+    )
 
     # Compuerta de fiabilidad del patrón: la referencia supervisada en C0.
     reference_results = reference_by_condition(
@@ -432,10 +486,50 @@ def build_report(
                 "ni se presenta como confirmatorio."
             ),
         },
+        "protocol_v2": {
+            "status": "frozen_primary",
+            "primary_variant": "v2_extended",
+            "effect_per_subject": (
+                "median_z(stress) - median_z(non-stress) en C0_clean, "
+                "con baseline+amusement como non-stress y meditation excluida"
+            ),
+            "aggregation": "mediana entre sujetos (cada sujeto pesa igual)",
+            "test": "Wilcoxon signed-rank bilateral sobre los efectos por sujeto",
+            "multiplicity": "Benjamini-Hochberg q < 0.05 sobre las features evaluadas",
+            "min_availability_fraction": 0.5,
+            "selection": (
+                "LOSO anidado por sujeto: para evaluar al sujeto j, la selección "
+                "y los signos se calculan solo con los otros 11 sujetos"
+            ),
+            "feature_space": {
+                "v2_extended": sorted(extended_features),
+                "v2_primary12": sorted(primary_features),
+            },
+            "selection_rule": (
+                "Una feature entra en el pliegue si tiene disponibilidad "
+                "suficiente, signo agregado no nulo y q < alpha; las no "
+                "seleccionadas quedan sin firma (no forman parte de la tasa)."
+            ),
+            "null_control": {
+                key: value
+                for key, value in v2_null.items()
+                if key != "selected_counts"
+            },
+            "full_selected": {
+                "v2_extended": sorted(v2_extended_loso["full"]["signs"]),
+                "v2_primary12": sorted(v2_primary_loso["full"]["signs"]),
+            },
+            "note": (
+                "Protocolo v2 congelado por diagnósticos solo-C0 antes de leer "
+                "las trayectorias de coherencia; análisis post hoc respecto a V1."
+            ),
+        },
         "reference_gate": reference,
         "sign_tables": {
             "primary": _compact_fold_tables(primary_loso),
             "extended": _compact_fold_tables(extended_loso),
+            "v2_extended": _compact_v2_tables(v2_extended_loso),
+            "v2_primary12": _compact_v2_tables(v2_primary_loso),
         },
         "arms": {},
     }
@@ -452,6 +546,9 @@ def build_report(
         subject: block["signs"]
         for subject, block in extended_loso["folds"].items()
     }
+    fold_v2_extended = fold_sign_map(v2_extended_loso)
+    fold_v2_primary = fold_sign_map(v2_primary_loso)
+    fold_v2_all = fold_sign_map(v2_all_loso)
 
     condition_set = set(conditions)
     for spec in arms:
@@ -525,6 +622,27 @@ def build_report(
                     stable_extended,
                     fixed=False,
                     fold_signs=fold_extended,
+                ),
+                "v2_extended": coherence_for_records(
+                    records,
+                    labels,
+                    extended_features,
+                    fixed=False,
+                    fold_signs=fold_v2_extended,
+                ),
+                "v2_primary12": coherence_for_records(
+                    records,
+                    labels,
+                    primary_features,
+                    fixed=False,
+                    fold_signs=fold_v2_primary,
+                ),
+                "v2_all_features": coherence_for_records(
+                    records,
+                    labels,
+                    extended_features,
+                    fixed=False,
+                    fold_signs=fold_v2_all,
                 ),
             }
         report["arms"][spec["name"]] = arm_entry

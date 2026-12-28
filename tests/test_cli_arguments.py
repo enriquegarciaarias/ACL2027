@@ -65,3 +65,24 @@ def test_manage_args_still_fails_on_unknown_option(monkeypatch):
     with pytest.raises(SystemExit) as exc:
         manageArgs()
     assert exc.value.code == 2
+
+
+def test_manage_args_accepts_seed_and_output_dir(monkeypatch):
+    """La réplica aislada necesita semilla base y directorio destino."""
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "main.py",
+            "--proc", "GENERATE",
+            "--experiment", "degradation",
+            "--subject", "WESAD",
+            "--seed", "43",
+            "--repetitions", "2",
+            "--output-dir", "results/output/WESAD/PHASE2/replica",
+        ],
+    )
+    args = manageArgs()
+    assert args.seed == 43
+    assert args.repetitions == 2
+    assert args.output_dir == "results/output/WESAD/PHASE2/replica"

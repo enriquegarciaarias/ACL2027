@@ -160,6 +160,8 @@ def build_generate_argv(
             argv, "--prompt-policy", getattr(args, "prompt_policy", None)
         )
         _append_flag(argv, "--temperature", getattr(args, "temperature", None))
+        _append_flag(argv, "--seed", getattr(args, "seed", None))
+        _append_flag(argv, "--output-dir", getattr(args, "output_dir", None))
         _append_flag(argv, "--repetitions", getattr(args, "repetitions", None))
         _append_flag(argv, "--sample-windows", getattr(args, "sample_windows", None))
         if getattr(args, "think", False):

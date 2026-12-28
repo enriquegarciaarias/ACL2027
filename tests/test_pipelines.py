@@ -104,6 +104,31 @@ def test_generate_degradation_passes_think():
     assert "--think" in argv
 
 
+def test_generate_degradation_forwards_seed_and_output_dir():
+    """Una réplica con semillas nuevas debe poder aislarse sin tocar el corpus."""
+    argv = pipelines.build_generate_argv(
+        "degradation",
+        _args(
+            representation="text",
+            decision_mode="binary",
+            nonstress_variant="schmidt",
+            temperature="exclude",
+            repetitions=2,
+            seed=43,
+            output_dir="results/output/WESAD/PHASE2/replica/text",
+        ),
+    )
+    assert argv[argv.index("--seed") + 1] == "43"
+    assert argv[argv.index("--repetitions") + 1] == "2"
+    assert (
+        argv[argv.index("--output-dir") + 1]
+        == "results/output/WESAD/PHASE2/replica/text"
+    )
+    default = pipelines.build_generate_argv("degradation", _args())
+    assert "--seed" not in default
+    assert "--output-dir" not in default
+
+
 def test_generate_physionet_argv():
     argv = pipelines.build_generate_argv(
         "physionet", _args(per_class=20, max_records=10, few_shot=True)

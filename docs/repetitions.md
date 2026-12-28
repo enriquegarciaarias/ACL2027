@@ -1798,3 +1798,59 @@ ventana que cambia una vez ya da 2/3); la parte que protege al agregado
 (`k(2pp) ≤ 3`) se cumple con `sd1` = 0,001. Detalle en §8.2.2.
 
 
+
+---
+
+## 10. Varianza de `J` y `R` en coherencia (2026-12-28)
+
+El corpus primario usa una repetición; la auditoría de repeticiones permite
+acotar la varianza de las métricas de coherencia sin nuevas llamadas LLM.
+`scripts/analyze_repetition_coherence.py` recalcula la coherencia condicionada
+estricta (misma máscara de canales y mismo patrón derivado de `C0` que el
+informe primario) por semilla en los dos brazos 7B con tres repeticiones en
+`C5` (12 sujetos, 424 ventanas cada uno):
+
+| Brazo (C5) | Semillas | `J` media ± sd | `R` media ± sd | `V` media ± sd | Cobertura | Acierto balanceado |
+|---|---:|---:|---:|---:|---:|---:|
+| 7B numérico | 3 | 0,723 ± 0,010 | 0,778 ± 0,010 | 0,819 ± 0,001 | 1,000 ± 0,000 | 0,717 ± 0,004 |
+| 7B textual | 3 | 0,605 ± 0,007 | 0,756 ± 0,005 | 0,734 ± 0,005 | 0,999 ± 0,001 | 0,524 ± 0,007 |
+
+La desviación entre semillas es del orden de una centésima y muy inferior a las
+caídas reportadas en `C4`/`C5`; en 14B `C5` (30 ventanas, 20 semillas) la
+decisión es determinista (acuerdo 1,000), de modo que la varianza de `J`/`R`
+no se midió allí ni en Gemma 2. Los resultados se guardan en
+`results/output/WESAD/PHASE2/repetition_coherence_report.json` y se citan en
+Limitaciones y en el Apéndice D.3 del manuscrito. Límite: no es una réplica
+del factorial completo ni una paráfrasis del prompt principal.
+
+---
+
+## 11. Réplica acotada de coherencia (autorizada, pendiente)
+
+Diseño acordado el 2026-12-28 para cerrar la objeción de robustez estocástica
+en el brazo textual de 14B y en la condición de referencia, sin repetir el
+factorial completo ni llamadas ya hechas. **Estado: autorizada; no ejecutada**
+(la máquina de desarrollo no tiene acceso al servidor).
+
+- **Semilla 42 reutilizada** del corpus primario; se generan solo las semillas
+  nuevas **43 y 44** (`--seed 43 --repetitions 2`).
+- **Brazos:** `qwen2.5:7b` textual y `qwen3:14b` textual, sobre el diseño
+  primario (`--decision-mode binary --nonstress-variant schmidt --temperature
+  exclude`, *few-shot* base, temperatura 0,3).
+- **Condiciones:** `C0_clean`, `C4_total_eda`, `C5_total_both`.
+- **Sujetos y ventanas:** los 12 de evaluación (S5–S17 sin S12) y todas sus
+  ventanas (567; 424 entran al análisis tras descartar `meditation`).
+- **Coste:** 567 ventanas × 3 condiciones × 2 semillas nuevas × 2 brazos =
+  **6.804 llamadas** (3.402 por brazo; ≈2 h para 7B y algo más para 14B).
+- **Salida aislada:** `--output-dir` bajo `results/output/WESAD/PHASE2/` (p. ej.
+  `replica_coherence/qwen2_5_7b` y `.../qwen3_14b`); el corpus primario y los
+  directorios `_rep3`/`_rep20` no se tocan. `main.py` ya reenvía `--seed` y
+  `--output-dir` en `GENERATE --experiment degradation` (test en
+  `tests/test_pipelines.py` y `tests/test_cli_arguments.py`).
+- **Análisis:** combinar la semilla 42 del corpus primario con las semillas 43
+  y 44 de la réplica en `scripts/analyze_repetition_coherence.py` (agrupando
+  por `seed`, no por `repetition`), reportando media ± sd, acuerdo modal por
+  ventana e IC bootstrap agrupados por sujeto para `J`, `R`, cobertura, acierto,
+  `V` y `K`. Se reportará como robustez en apéndice/suplemento; el corpus
+  primario queda congelado.
+- **No cubre:** Gemma 2, paráfrasis completa del prompt ni el factorial completo.

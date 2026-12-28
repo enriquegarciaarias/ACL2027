@@ -127,6 +127,15 @@ def manageArgs():
              "está desactivado para mantener comparable el presupuesto de tokens.",
     )
     parser.add_argument(
+        '--seed',
+        type=int,
+        default=None,
+        help="Semilla base de muestreo (GENERATE dreamt/degradation). En "
+             "degradation, con --repetitions R se usan seed..seed+R-1; por "
+             "defecto la base es 42. Permite una réplica aislada con semillas "
+             "nuevas (p. ej. --seed 43 --repetitions 2) sin regenerar la base.",
+    )
+    parser.add_argument(
         '--experiment',
         type=str,
         default=None,
@@ -390,10 +399,12 @@ def manageArgs():
         '--output-dir',
         type=str,
         default=None,
-        help="GENERATE/EVALUATE dreamt, ubfc y fewshot_h5: carpeta de trabajo "
-             "alternativa. En DREAMT sirve para un humo aislado; en UBFC-Phys "
-             "separa el piloto del artefacto de la fase 0; en fewshot_h5 "
-             "aísla una ejecución de la carpeta predeterminada.",
+        help="GENERATE/EVALUATE dreamt, ubfc y fewshot_h5, y GENERATE "
+             "degradation: carpeta de trabajo alternativa. En DREAMT sirve para "
+             "un humo aislado; en UBFC-Phys separa el piloto del artefacto de "
+             "la fase 0; en fewshot_h5 aísla una ejecución de la carpeta "
+             "predeterminada; en degradation aísla una réplica (p. ej. semillas "
+             "nuevas) sin tocar el corpus primario.",
     )
     parser.add_argument(
         '--views',

@@ -8,9 +8,9 @@ pooled de §2.2 se conserva como **baseline v1** reproducible. Es una
 **reformulación post hoc** del eje de coherencia de H5, no un preregistro
 retroactivo y no sustituye la firma fisiológica congelada de
 [`h5_relevancia.md`](h5_relevancia.md) ni sus resultados publicados. El
-manuscrito nuevo vive en `paper/manuscript`; `paper/manuscriptV1` conserva la
+manuscrito nuevo vive en `paper/manuscriptV2`; `paper/manuscriptV1` conserva la
 versión con la firma fisiológica. **DREAMT (`scale`, 12 sujetos)** se incorpora
-como **corpus co-primario** para el eje de coherencia bajo degradación
+como **exploración secundaria y frágil de coherencia** en el eje de coherencia bajo degradación
 (§2.6 y §5.6): el mismo protocolo v2 se aplica al contraste binario `wake`
 frente a sueño (`n1`+`n2`+`rem`), con las 14 features visibles sin temperatura
 como variante primaria.
@@ -167,9 +167,10 @@ features por pliegue, dominadas por EDA colineal y con baja recurrencia entre
 pliegues; por eso el protocolo primario es el contraste univariante por sujeto
 con FDR y no se usa esa variante para fijar el patrón.
 
-### 2.6. DREAMT como corpus co-primario
+### 2.6. DREAMT como exploración secundaria y frágil
 
-DREAMT aporta una segunda tarea (estadios de sueño con wearable) y una segunda
+DREAMT aporta una tarea adicional (estadios de sueño con wearable) como
+exploración secundaria y frágil, con una
 familia de modelos (`qwen2.5:7b`, `llama3.1:8b`, `medgemma:4b`; numérico y
 textual). El análisis empírico usa la cohorte de escala ya generada (12
 sujetos, 480 ventanas muestreadas por condición) y **no hace llamadas nuevas**:
@@ -202,8 +203,11 @@ sujetos, 480 ventanas muestreadas por condición) y **no hace llamadas nuevas**:
 
 La lectura de DREAMT es de **coherencia bajo degradación** (condiciones del
 diseño `scale`); no reabre RQ1 ni la firma fisiológica de V1 ni convierte a
-DREAMT en réplica de la jerarquía de WESAD. Es un análisis post hoc sobre
-respuestas ya generadas.
+DREAMT en réplica de la jerarquía de WESAD. La compuerta de 0,718 es marginal y
+tres de las siete características seleccionadas son de aceleración, de modo que
+el endpoint `wake`--sueño está parcialmente confundido con movimiento; es una
+exploración secundaria y no evidencia de generalidad. Es un análisis post hoc
+sobre respuestas ya generadas.
 
 ---
 
@@ -381,7 +385,7 @@ patrón es relativo al endpoint de WESAD y no una firma fisiológica universal.
 La inclusión de features de recuento/cobertura (`ecg_n_beats`) y la exclusión
 de `resp_rate_bpm` se reportan como límites del patrón, no se corrigen a mano.
 
-### 5.6. DREAMT como corpus co-primario (`v2_primary14`)
+### 5.6. DREAMT como exploración secundaria y frágil (`v2_primary14`)
 
 Ejecución local sin llamadas nuevas sobre las respuestas ya generadas de
 DREAMT `scale` (3 modelos × 2 representaciones × 6 condiciones; 17.280
@@ -428,12 +432,118 @@ trayectorias (C0→C3: 0,670→0,735; 0,638→0,683; 0,756→0,545; 0,702→0,43
 0,942→0,923; 0,989→0,953), y añade en `C4`/`NC` celdas de Llama y MedGemma
 que no cambian la lectura.
 
-**Lectura.** DREAMT no replica la jerarquía de WESAD, pero muestra la misma
-propiedad estructural: la trayectoria de coherencia bajo degradación depende
-del **modelo × representación** (Llama cae al retirar HRV en `C3`, Qwen
-numérico sube en `C1`/`C2`, MedGemma se mantiene alto en todo el grid). Se
-presenta como **corpus co-primario para coherencia bajo degradación**, no como
-réplica completa de WESAD; la firma fija de V1 (`fixed_v1`) se conserva como
+**Lectura.** DREAMT no replica la jerarquía de WESAD; muestra un patrón
+compatible pero frágil, en el que la trayectoria de coherencia bajo degradación
+depende del **modelo × representación** (Llama cae al retirar HRV en `C3`,
+Qwen numérico sube en `C1`/`C2`, MedGemma se mantiene alto en todo el grid). Se
+presenta como **exploración secundaria y frágil**, no como réplica completa de
+WESAD ni como evidencia de generalidad: la compuerta de 0,718 es marginal, tres
+de las siete características son de aceleración y varias celdas no son
+evaluables. La firma fija de V1 (`fixed_v1`) se conserva como
 comparación en el informe (tasas `C0` 0,767–0,989 en el grid, con las mismas
 limitaciones de espectro de clase ya documentadas en
 [`escala_dreamt.md`](escala_dreamt.md)). Sigue siendo un análisis post hoc.
+
+### 5.7. Métricas complementarias y coherencia condicionada (sin llamadas nuevas)
+
+`scripts/analyze_coherence_companion.py` recalcula, a partir de las respuestas
+ya generadas y del patrón empírico v2 con LOSO anidado, la veracidad (`V`), la
+coherencia condicionada a canales disponibles (`R`, primario de constructo), la
+fracción de afirmaciones veraces con firma contrarias a la decisión (`K`), la
+cobertura, el acierto sobre decididas, la coherencia emparejada, el índice
+conjunto (`J`, primario de calidad de decisión) y su versión balanceada y por
+clase, con IC bootstrap agrupados por sujeto (2.000 remuestreos, semilla 0),
+numeradores/denominadores y delta emparejado por sujeto. La coherencia de
+patrón completo, sin condicionar por canal, se conserva como lectura
+secundaria. Escribe `coherence_companion_report.json` junto a cada informe de
+patrón empírico (`results/output/WESAD/PHASE2/` y
+`results/output/DREAMT/PHASE2/scale/`) y la suite
+`tests/test_coherence_companion.py` (8 casos) cubre el emparejado, el índice
+conjunto, el acierto sobre decididas, la disociación veracidad--coherencia, la
+exclusión por máscara de canal, el bootstrap, `J` balanceado/por clase,
+cobertura y contrarias con denominador.
+
+**Definición condicionada.** El canal de cada afirmación se asigna por el
+prefijo canónico de la métrica (`ecg`, `eda`, `resp`, `acc`, `temp`), no por el
+campo `channel` del modelo. En cada condición solo entran las afirmaciones con
+firma cuyo canal sigue disponible y no aplanado:
+
+- **máscara estricta** (primaria): WESAD `C0` `ecg+eda+resp`; `C1`
+  `ecg+eda`; `C2_partial_eda` `ecg+eda(parcial)+resp`; `C4` `ecg+resp`; `C5`
+  `ecg`. DREAMT `C0` `ecg+eda+acc+temp`; `C1`/`C2` `ecg+acc+temp`; `C3`
+  `eda+acc+temp`; `C4` solo `temp`; `NC` ninguno;
+- **máscara conservadora** (sensibilidad): en WESAD `C2_partial_eda` excluye
+  también la EDA parcial (`ecg+resp`); en DREAMT coincide con la estricta porque
+  `C2_degenerate_eda` ya es EDA a ceros en la definición estricta.
+
+**WESAD (estricta; tasa y denominador entre paréntesis):**
+
+| Brazo | C0 | C4 | C5 | C0→C4 Δ emparejado [IC 95 %] | C0→C5 Δ emparejado [IC 95 %] |
+|---|---|---|---|---|---|
+| 7B numérico | 0,775 (1403) | 0,685 (648) | 0,773 (617) | −0,090 [−0,169; −0,014] | −0,002 [−0,089; +0,079] |
+| 7B textual | 0,831 (1257) | 0,758 (736) | 0,713 (841) | −0,073 [−0,126; −0,028] | −0,118 [−0,202; −0,047] |
+| 14B numérico | 0,762 (1817) | 0,515 (810) | 0,391 (483) | −0,203 [−0,323; −0,070] | −0,321 [−0,455; −0,169] |
+| 14B textual | 0,788 (2044) | 0,701 (595) | 0,769 (477) | −0,080 [−0,160; −0,007] | −0,005 [−0,083; +0,078] |
+| Gemma 2 numérico | 0,913 (998) | 0,783 (383) | 0,813 (230) | −0,099 [−0,193; −0,025] | −0,075 [−0,190; −0,007] |
+| Gemma 2 textual | 0,877 (1397) | 0,755 (428) | 0,767 (480) | −0,067 [−0,130; −0,007] | −0,062 [−0,152; +0,023] |
+
+El delta emparejado se calcula sobre las ventanas decididas en `C0` y en la
+condición degradada (no sobre la columna `C0` completa). Todas las caídas
+`C0→C4` excluyen cero; en `C5` la caída es heterogénea y solo es significativa
+en 7B textual, 14B numérico y Gemma 2 numérico. La
+sensibilidad conservadora de `C2` da 0,688/0,768 (7B num/text), 0,653/0,783
+(14B num/text) y 0,812/0,863 (Gemma num/text), sin cambiar la dirección. La
+veracidad condicionada se mantiene en 0,752–0,997 y `K` condicionada en
+`C0/C4/C5` va de 0,194/0,311/0,218 (7B numérico) y 0,119/0,255/0,290 (7B
+textual) a 0,197/0,434/0,486 (14B numérico) o 0,088/0,192/0,185 (Gemma
+textual). El índice conjunto primario `J` `C0/C4/C5` (IC 95 % y $n_J/424$ en
+S6) es 0,715 [0,642; 0,793]/0,684/0,719 (7B numérico), 0,689/0,620/0,594 (7B
+textual), 0,741/0,417/0,300 (14B numérico), 0,741/0,292/0,309 (14B textual;
+cobertura 0,998→0,434/0,425, acierto 0,880→0,632/0,536), 0,814/0,410/0,269
+(Gemma numérico) y 0,804/0,446/0,446 (Gemma textual); el delta emparejado de
+`J` excluye cero en `C4`/`C5` para 14B y Gemma 2, mientras `J` balanceado
+por clase y los IC completos de cobertura, acierto, `V`, `K` y `J` están en
+S6. La caída de `R` en `C4` es significativa en los seis brazos y en `C5` solo
+en 7B textual, 14B numérico y Gemma numérico.
+
+**DREAMT (estricta, sin cambios respecto a la conservadora):** tasas
+`C0/C1/C2/C3`: 7B numérico 0,674/0,859/0,779/0,745; 7B textual
+0,638/—(3 pares)/0,736/0,548; Llama numérico 0,756/0,853/0,870/0,548; Llama
+textual 0,702/0,670/0,886/0,378; MedGemma numérico 0,946/0,965/0,961/0,956; y
+MedGemma textual 0,989/0,999/0,992/0,936. `C4` y `NC` no son evaluables con la
+máscara condicionada (solo queda temperatura o ningún canal); el `C1` del 7B
+textual tiene tres pares y no se interpreta.
+
+**Selección y acierto en DREAMT (estricta).** Cobertura / índice conjunto
+condicionado / `balanced accuracy` sobre decididas, `C0/C1/C2/C3`:
+
+| Brazo | C0 | C1 | C2 | C3 |
+|---|---|---|---|---|
+| 7B numérico | 1,000/0,583/0,597 | 0,706/0,498/0,630 | 0,994/0,598/0,656 | 0,992/0,617/0,563 |
+| 7B textual | 1,000/0,590/0,593 | 0,004/0,004/— | 1,000/0,650/0,586 | 0,915/0,233/0,538 |
+| Llama numérico | 1,000/0,644/0,585 | 1,000/0,775/0,667 | 1,000/0,802/0,626 | 1,000/0,521/0,551 |
+| Llama textual | 1,000/0,675/0,581 | 1,000/0,637/0,564 | 1,000/0,871/0,549 | 1,000/0,225/0,518 |
+| MedGemma numérico | 0,996/0,615/0,640 | 0,977/0,783/0,680 | 0,875/0,635/0,673 | 0,800/0,550/0,661 |
+| MedGemma textual | 0,988/0,787/0,584 | 0,956/0,931/0,558 | 0,967/0,800/0,583 | 0,892/0,308/0,493 |
+
+Las tasas altas pueden ser engañosas: el 7B textual en `C1` solo decide 2 de
+480 ventanas; Llama textual en `C3` cae de 0,675 a 0,225 en índice conjunto y
+MedGemma textual mantiene 0,936 de coherencia en `C3` pero baja el índice
+conjunto de 0,787 a 0,308 y el acierto de 0,584 a 0,493. Por el desbalance
+wake/sueño (120/360), `J` balanceado por clase cae en `C3` de 0,661 a 0,242
+(Llama textual) y de 0,800 a 0,278 (MedGemma textual), y por clase (wake/sueño)
+es 0,275/0,208 y 0,217/0,339; los IC y $n_J/480$ están en S9. La compuerta de
+0,718 es marginal, tres de las siete características son de aceleración y no se
+intenta rescatar DREAMT con un subanálisis ad hoc sin aceleración (sería
+exploratorio y, si la compuerta cae, confirmaría que no sostiene generalidad).
+
+**Lectura secundaria de patrón completo (definición sin condicionar).** En
+WESAD (`C0`→`C4`/`C5`) la veracidad se mantiene en 0,752–0,997 mientras la
+coherencia del 7b textual cae 0,831→0,407 y sus contrarias suben 0,119→0,659;
+el 14b textual sube a 0,903 pero decide solo el 42,5 % de las ventanas (índice
+conjunto 0,741→0,410) y Gemma 2 mantiene cambios pequeños. En DREAMT, Qwen 7b
+numérico `C1` baja el índice conjunto 0,583→0,498 con cobertura 0,706; Llama
+textual `C3` cae 0,675→0,263; MedGemma textual `C3` mantiene la coherencia
+emparejada (0,987→0,952) pero baja el índice conjunto 0,787→0,365. Esa lectura
+no condiciona por canal y se reporta como secundaria en el suplemento. El
+análisis sigue siendo post hoc y sin familia confirmatoria adicional para RQ2.

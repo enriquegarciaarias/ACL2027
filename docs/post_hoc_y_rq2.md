@@ -190,7 +190,9 @@ si la compuerta cae, confirmaría que no puede sostener generalidad.
    declara que no hay preregistro y el abstract evita el inventario de brazos y
    el lenguaje causal fuerte?
 9. ¿Se declara la robustez estocástica parcial (una repetición en el corpus
-   primario; varianza de `J`/`R` solo en 7B `C5`, acuerdo 1,000 en 14B `C5`,
-   sin paráfrasis completa del prompt), la justificación de modelos y
-   cuantización, la disponibilidad diferida de código y datos (publicación anónima al aceptarse y solicitud para revisión) y la
-   plantilla literal del prompt con su esquema JSON en el apéndice?
+   primario; varianza de `J`/`R` en 7B `C5` y en la réplica textual 7B/14B de
+   `C0`/`C4`/`C5` con semillas 42–44, acuerdo 1,000 en 14B `C5` y abstención
+   unánime en 14B `C4`/`C5`, sin paráfrasis completa del prompt), la
+   justificación de modelos y cuantización, la disponibilidad diferida de
+   código y datos (publicación anónima al aceptarse y solicitud para revisión) y
+   la plantilla literal del prompt con su esquema JSON en el apéndice?

@@ -53,7 +53,12 @@ ambigua la tasa de veracidad.
 | `stable` | `|z| ≤ 0.5` |
 
 Los intervalos **se solapan a propósito**: una desviación de +0,3 SD es
-compatible tanto con `increase` como con `stable`. Solo se marca
+compatible tanto con `increase` como con `stable`. No hay regla de precedencia
+porque el validador no asigna una dirección única al valor: comprueba la
+dirección declarada en el claim (`direction_compatible`), de modo que en la
+banda `0,2 ≤ |z| ≤ 0,5` son aceptables tanto la dirección del signo como
+`stable`; la lectura disjunta (`expected_direction`, `|z| < 0,2` → `stable`)
+solo se usa como utilidad de apoyo, no para contar veracidad. Solo se marca
 `contradicted` cuando la dirección declarada es incompatible con el valor
 (p. ej. `increase` con `z = −0.8`, o `stable` con `z = 1.5`). Sin esta banda,
 claims razonables como «slightly decreased» con `z = −0,26` se contarían como

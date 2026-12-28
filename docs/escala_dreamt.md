@@ -156,6 +156,22 @@ python main.py --proc GENERATE --experiment dreamt --subject DREAMT --cohort sca
 python main.py --proc EVALUATE --experiment dreamt --subject DREAMT --cohort scale --model qwen2.5:7b --recovery --reference
 ```
 
+### 5.1 Extensión post hoc `qwen3:14b` (autorizada, pendiente de ejecución)
+
+El usuario autorizó el 2026-12-28 lanzar el cuarto modelo en la cohorte de
+escala (5.760 llamadas, ≈6–10 h, Ollama 0.40.6, sin *thinking*, semilla 42).
+Es una **extensión post hoc declarada** del diseño congelado: no afecta RQ1 y
+no corrige los límites estructurales de DREAMT (compuerta 0,718, confusor de
+movimiento, `C4`/`NC` no evaluables). El analizador
+(`scripts/analyze_empirical_dreamt.py`) ya incluye los brazos
+`qwen3_14b_numeric` y `qwen3_14b_text`; falta ejecutar en el servidor y
+regenerar informes:
+
+```bash
+~/data/launch_lsi.sh --proc run_ACL.sh --time 12:00:00 -- --proc GENERATE --experiment dreamt --subject DREAMT --cohort scale --windows-per-class 10 --representation both --model qwen3:14b
+~/data/launch_lsi.sh --proc run_ACL.sh --time 00:30:00 -- --proc EVALUATE --experiment dreamt --subject DREAMT --cohort scale --model qwen3:14b --recovery --reference
+```
+
 Artefactos en `results/output/DREAMT/PHASE2/scale/` (gitignorado):
 `features/`, `reference/`, `labels/`, `prompts/`, `p0.json`, `manifest.json`,
 `responses/{modelo}/`, `evaluation_*.json` y `model_comparison.json`
@@ -604,7 +620,8 @@ solo como comparación/apéndice. Análisis post hoc sobre respuestas ya
 generadas; sin cambios en prompts, corpus, `config.json` ni llamadas al LLM.
 Script: `scripts/analyze_empirical_dreamt.py`; salida:
 `results/output/DREAMT/PHASE2/scale/empirical_signature_report.json`; tests:
-`tests/test_empirical_dreamt.py` (5 casos).
+`tests/test_empirical_dreamt.py` (6 casos; incluye los brazos `qwen3_14b`
+numérico y textual añadidos el 2026-12-28 para la extensión autorizada).
 
 ### 7.10 Coherencia condicionada a canales disponibles (2026-12-28)
 

@@ -256,6 +256,14 @@ def test_load_arm_records_applies_recovery_and_filters_conditions(tmp_path):
     assert recovered["decision"] == "wake"
 
 
+def test_arm_specs_incluye_qwen3_14b_en_ambas_representaciones():
+    names = {spec["name"] for spec in ARM_SPECS}
+    assert {"qwen3_14b_numeric", "qwen3_14b_text"} <= names
+    arms = [spec for spec in ARM_SPECS if spec["model_slug"] == "qwen3_14b"]
+    assert {spec["representation"] for spec in arms} == {"numeric", "text"}
+    assert all(spec["model"] == "qwen3:14b" for spec in arms)
+
+
 def test_build_report_dreamt_end_to_end(tmp_path):
     subjects, _ = _make_dreamt_fixture(tmp_path)
     arm = next(spec for spec in ARM_SPECS if spec["name"] == "qwen2_5_7b_numeric")

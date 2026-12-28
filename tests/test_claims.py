@@ -93,6 +93,21 @@ def test_slight_deviation_is_compatible_with_direction():
     assert direction_compatible("decrease", 0.8, True) is False
 
 
+def test_overlap_band_has_no_precedence():
+    """En 0,2 <= |z| <= 0,5 el validador acepta la dirección declarada.
+
+    No asigna una dirección única al valor: ``direction_compatible`` responde
+    a la dirección del claim, de modo que ``increase`` y ``stable`` son
+    compatibles con el mismo ``z`` (y simétricamente ``decrease``/``stable``).
+    """
+    assert direction_compatible("increase", 0.3, True) is True
+    assert direction_compatible("stable", 0.3, True) is True
+    assert direction_compatible("decrease", 0.3, True) is False
+    assert direction_compatible("decrease", -0.3, True) is True
+    assert direction_compatible("stable", -0.3, True) is True
+    assert direction_compatible("increase", -0.3, True) is False
+
+
 def test_supported_claim():
     verdict = verify_claim(_claim("ecg_hr_bpm", "increase", "high"), parse_prompt_features(PROMPT))
     assert verdict.category == "supported"

@@ -105,6 +105,18 @@ ARM_SPECS: tuple[dict[str, str], ...] = (
         "representation": "text",
     },
     {
+        "name": "qwen3_14b_numeric",
+        "model": "qwen3:14b",
+        "model_slug": "qwen3_14b",
+        "representation": "numeric",
+    },
+    {
+        "name": "qwen3_14b_text",
+        "model": "qwen3:14b",
+        "model_slug": "qwen3_14b",
+        "representation": "text",
+    },
+    {
         "name": "llama3_1_8b_numeric",
         "model": "llama3.1:8b",
         "model_slug": "llama3_1_8b",

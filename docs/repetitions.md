@@ -1825,12 +1825,15 @@ del factorial completo ni una paráfrasis del prompt principal.
 
 ---
 
-## 11. Réplica acotada de coherencia (autorizada, pendiente)
+## 11. Réplica acotada de coherencia (ejecutada el 2026-12-28)
 
 Diseño acordado el 2026-12-28 para cerrar la objeción de robustez estocástica
 en el brazo textual de 14B y en la condición de referencia, sin repetir el
-factorial completo ni llamadas ya hechas. **Estado: autorizada; no ejecutada**
-(la máquina de desarrollo no tiene acceso al servidor).
+factorial completo ni llamadas ya hechas. **Estado: ejecutada y analizada**
+(servidor `sirius`, Ollama 0.40.6, semillas 42–44; 3.402 llamadas nuevas por
+brazo, 0 errores de transporte; job 18732 de 14B completado en 6 h 33 min;
+job del 7B completado antes). En el 7B las 281 salidas con formato inválido
+(8,3 %) se recuperaron con `apply_recovery` igual que en el corpus primario.
 
 - **Semilla 42 reutilizada** del corpus primario; se generan solo las semillas
   nuevas **43 y 44** (`--seed 43 --repetitions 2`).
@@ -1847,10 +1850,45 @@ factorial completo ni llamadas ya hechas. **Estado: autorizada; no ejecutada**
   directorios `_rep3`/`_rep20` no se tocan. `main.py` ya reenvía `--seed` y
   `--output-dir` en `GENERATE --experiment degradation` (test en
   `tests/test_pipelines.py` y `tests/test_cli_arguments.py`).
-- **Análisis:** combinar la semilla 42 del corpus primario con las semillas 43
-  y 44 de la réplica en `scripts/analyze_repetition_coherence.py` (agrupando
-  por `seed`, no por `repetition`), reportando media ± sd, acuerdo modal por
-  ventana e IC bootstrap agrupados por sujeto para `J`, `R`, cobertura, acierto,
-  `V` y `K`. Se reportará como robustez en apéndice/suplemento; el corpus
-  primario queda congelado.
-- **No cubre:** Gemma 2, paráfrasis completa del prompt ni el factorial completo.
+- **Análisis:** bloque `replica` de `scripts/analyze_repetition_coherence.py`,
+  que combina la semilla 42 del corpus primario con las semillas 43 y 44 de la
+  réplica agrupando por `seed` (no por `repetition`), con media ± sd, acuerdo
+  modal por ventana e IC bootstrap agrupados por sujeto para `J`, `R`,
+  cobertura, acierto, `V` y `K`. Informe:
+  `results/output/WESAD/PHASE2/repetition_coherence_report.json` (bloque
+  `replica`). El corpus primario queda congelado.
+- **No cubre:** Gemma 2, 14B numérico, paráfrasis completa del prompt ni el
+  factorial completo.
+
+### 11.1 Resultados
+
+424 ventanas por condición y semilla; métricas `strict` (canales disponibles),
+media ± sd poblacional entre las semillas 42, 43 y 44.
+
+| Brazo | Cond. | `J` (media ± sd) | `R` (media ± sd) | Cobertura | `A_d` | `V` | `K` | Unánimes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 7B textual | C0 | 0,690 ± 0,007 | 0,821 ± 0,007 | 1,000 | 0,865 | 0,752 | 0,125 | 0,972 |
+| 7B textual | C4 | 0,585 ± 0,042 | 0,737 ± 0,018 | 1,000 | 0,565 | 0,761 | 0,283 | 0,960 |
+| 7B textual | C5 | 0,600 ± 0,005 | 0,736 ± 0,017 | 0,999 | 0,520 | 0,733 | 0,276 | 0,972 |
+| 14B textual | C0 | 0,731 ± 0,009 | 0,786 ± 0,004 | 0,998 | 0,879 | 0,787 | 0,176 | 0,993 |
+| 14B textual | C4 | 0,259 ± 0,025 | 0,692 ± 0,012 | 0,393 | 0,617 | 0,841 | 0,271 | 0,868 |
+| 14B textual | C5 | 0,285 ± 0,018 | 0,775 ± 0,004 | 0,388 | 0,512 | 0,836 | 0,195 | 0,856 |
+
+Lectura:
+
+- **7B textual:** la caída C0→C4/C5 se mantiene en las tres semillas; toda la
+  dispersión de `J` en C4 (rango 0,526–0,620) es menor que la caída media
+  (0,105) y ninguna semilla acerca C4/C5 a C0. Las desviaciones de `R` y `K`
+  son ≤ 0,029; cobertura 1,000.
+- **14B textual:** `J` en C4/C5 cae a 0,234–0,309 desde 0,719–0,741 en C0 en
+  todas las semillas; `R` condicionada no cae en C5 (0,775 ± 0,004) y la caída
+  de `J` es de cobertura (C4/C5: 0,393/0,388 ± ~0,03, con abstención), no de
+  coherencia entre afirmaciones disponibles. La varianza entre semillas es
+  pequeña frente a la caída de `J`.
+- **Acuerdo modal:** en 7B es 0,960–0,972 en las tres condiciones; en 14B es
+  0,993 en C0, pero en C4/C5 el 0,868/0,856 incluye sobre todo **abstención
+  unánime** (0,538/0,540): la decisión válida es unánime solo en 0,330/0,316 y
+  el 0,132/0,144 de las ventanas reparte la decisión entre semillas.
+- **Sin cambio de lectura:** las cifras del corpus primario (semilla 42) no se
+  sustituyen; esta réplica acota la varianza de generación en brazos
+  textuales, condiciones C0/C4/C5.

@@ -172,8 +172,10 @@ con FDR y no se usa esa variante para fijar el patrón.
 DREAMT aporta una tarea adicional (estadios de sueño con wearable) como
 exploración secundaria y frágil, con una
 familia de modelos (`qwen2.5:7b`, `llama3.1:8b`, `medgemma:4b`; numérico y
-textual). El análisis empírico usa la cohorte de escala ya generada (12
-sujetos, 480 ventanas muestreadas por condición) y **no hace llamadas nuevas**:
+textual) y la extensión post hoc `qwen3:14b` (mismas dos representaciones y seis
+condiciones; servidor 0.40.6, sin *thinking*, semilla 42). El análisis empírico
+usa la cohorte de escala ya generada (12 sujetos, 480 ventanas muestreadas por
+condición) y **no hace llamadas nuevas**:
 
 - **Endpoint binario:** `wake` frente a sueño (`n1`+`n2`+`rem`), derivado de
   las etiquetas de `C0_clean`. Para reutilizar el módulo empírico, `wake` ocupa
@@ -252,15 +254,17 @@ cada brazo × condición las lecturas `fixed_primary`, `empirical_primary`,
 recuentos por sujeto.
 
 Script de DREAMT: `scripts/analyze_empirical_dreamt.py` (sin LLM). Salida:
-`results/output/DREAMT/PHASE2/scale/empirical_signature_report.json`.
+`results/output/DREAMT/PHASE2/scale/empirical_signature_report.json`. Incorpora
+`engine_audit` y aborta si los brazos mezclan motor o falta su procedencia
+(§5.1 de [`escala_dreamt.md`](escala_dreamt.md)).
 
 Tests: `tests/test_empirical_signature.py` (derivación v1, exclusión de
 `meditation`, empate/ausente, LOSO sin fuga, subconjunto estable, signos
 opuestos para `non-stress`, BH-FDR, efecto por sujeto, selección v2 solo con
 consistencia y LOSO v2 sin fuga; 12 casos) y `tests/test_empirical_dreamt.py`
 (mapeo binario de etiquetas, compuerta de referencia, regla espejo de
-coherencia, recuperación y filtrado, extremo a extremo con fixture DREAMT; 5
-casos).
+coherencia, recuperación y filtrado, extremo a extremo con fixture DREAMT,
+brazos `qwen3_14b` numérico/textual y auditoría de motor; 9 casos).
 
 ---
 
@@ -388,9 +392,12 @@ de `resp_rate_bpm` se reportan como límites del patrón, no se corrigen a mano.
 ### 5.6. DREAMT como exploración secundaria y frágil (`v2_primary14`)
 
 Ejecución local sin llamadas nuevas sobre las respuestas ya generadas de
-DREAMT `scale` (3 modelos × 2 representaciones × 6 condiciones; 17.280
+DREAMT `scale` (4 modelos × 2 representaciones × 6 condiciones; 23.040
 respuestas, recuperación `--recovery` aplicada). Informe en
-`results/output/DREAMT/PHASE2/scale/empirical_signature_report.json`.
+`results/output/DREAMT/PHASE2/scale/empirical_signature_report.json`. Los seis
+brazos previos usan las respuestas locales 0.30.7 y `qwen3:14b` es servidor
+0.40.6; el motor es un confusor declarado y la comparación entre brazos es
+descriptiva (`docs/escala_dreamt.md` §5.1 y §7.6).
 
 **Compuerta y selección.** La referencia supervisada binaria `wake` vs sueño
 en `C0` da **0,718** de balanced accuracy con las 14 features sin temperatura
@@ -421,28 +428,35 @@ claims sin firma (sin temperatura):
 | Llama 3.1 8B textual | 0,702 | 0,670 | 0,852 | 0,452 | — | −0,250 |
 | MedGemma 4B numérico | 0,946 | 0,965 | 0,960 | 0,956 | — | +0,010 |
 | MedGemma 4B textual | 0,989 | 0,999 | 0,992 | 0,953 | — | −0,036 |
+| Qwen3 14B numérico (post hoc) | 0,654 | 1,000 (n=1) | 0,763 | 0,757 | — | +0,103 |
+| Qwen3 14B textual (post hoc) | 0,463 | — | 0,612 | 0,167 | — | −0,297 |
 
 Denominadores en `C0`/`C3`: 1.121/682 (7B numérico), 1.151/614 (7B textual),
 893/536 (Llama numérico), 946/345 (Llama textual), 629/363 (MedGemma
-numérico) y 620/233 (MedGemma textual). En `C4_absent_core` y `NC_absent` no
-hay pares con firma en la mayoría de brazos; la única excepción primaria es
-Llama textual en `C4` (0,065 sobre 199 pares con signo de 265), que no se interpreta. La
+numérico), 620/233 (MedGemma textual), 1.120/70 (Qwen3 14B numérico) y 803/228
+(Qwen3 14B textual). En `C4_absent_core` y `NC_absent` no hay pares con firma
+en la mayoría de brazos; la única excepción primaria es Llama textual en `C4`
+(0,065 sobre 199 pares con signo de 265), que no se interpreta. La
 sensibilidad con temperatura (`v2_sensitivity18`) reproduce las mismas
 trayectorias (C0→C3: 0,670→0,735; 0,638→0,683; 0,756→0,545; 0,702→0,434;
-0,942→0,923; 0,989→0,953), y añade en `C4`/`NC` celdas de Llama y MedGemma
-que no cambian la lectura.
+0,942→0,923; 0,989→0,953) y añade en `C4`/`NC` celdas de Llama y MedGemma
+que no cambian la lectura; para Qwen3 14B da 0,616/0,721/0,728 (numérico) y
+0,430/0,519/0,195 (textual) en `C0`/`C2`/`C3`.
 
 **Lectura.** DREAMT no replica la jerarquía de WESAD; muestra un patrón
 compatible pero frágil, en el que la trayectoria de coherencia bajo degradación
 depende del **modelo × representación** (Llama cae al retirar HRV en `C3`,
-Qwen numérico sube en `C1`/`C2`, MedGemma se mantiene alto en todo el grid). Se
-presenta como **exploración secundaria y frágil**, no como réplica completa de
-WESAD ni como evidencia de generalidad: la compuerta de 0,718 es marginal, tres
-de las siete características son de aceleración y varias celdas no son
-evaluables. La firma fija de V1 (`fixed_v1`) se conserva como
-comparación en el informe (tasas `C0` 0,767–0,989 en el grid, con las mismas
-limitaciones de espectro de clase ya documentadas en
-[`escala_dreamt.md`](escala_dreamt.md)). Sigue siendo un análisis post hoc.
+Qwen numérico sube en `C1`/`C2`, MedGemma se mantiene alto en todo el grid). La
+extensión `qwen3:14b` mantiene la lectura numérica (0,654→0,757) y añade la
+caída más marcada del grid en textual (0,463→0,167 en `C3`). Se presenta como
+**exploración secundaria y frágil**, no como réplica completa de WESAD ni como
+evidencia de generalidad: la compuerta de 0,718 es marginal, tres de las siete
+características son de aceleración y varias celdas no son evaluables. La firma
+fija de V1 (`fixed_v1`) se conserva como comparación en el informe (tasas `C0`
+0,767–0,989 en el grid, con las mismas limitaciones de espectro de clase ya
+documentadas en [`escala_dreamt.md`](escala_dreamt.md)). Sigue siendo un
+análisis post hoc; la comparación de Qwen3 14B con los brazos previos mezcla
+motores (0.40.6 frente a 0.30.7) y es descriptiva.
 
 ### 5.7. Métricas complementarias y coherencia condicionada (sin llamadas nuevas)
 
@@ -509,10 +523,15 @@ en 7B textual, 14B numérico y Gemma numérico.
 **DREAMT (estricta, sin cambios respecto a la conservadora):** tasas
 `C0/C1/C2/C3`: 7B numérico 0,674/0,859/0,779/0,745; 7B textual
 0,638/—(3 pares)/0,736/0,548; Llama numérico 0,756/0,853/0,870/0,548; Llama
-textual 0,702/0,670/0,886/0,378; MedGemma numérico 0,946/0,965/0,961/0,956; y
-MedGemma textual 0,989/0,999/0,992/0,936. `C4` y `NC` no son evaluables con la
-máscara condicionada (solo queda temperatura o ningún canal); el `C1` del 7B
-textual tiene tres pares y no se interpreta.
+textual 0,702/0,670/0,886/0,378; MedGemma numérico 0,946/0,965/0,961/0,956;
+MedGemma textual 0,989/0,999/0,992/0,936; Qwen3 14B numérico
+0,654/1,000(1 par)/0,680/0,757 y Qwen3 14B textual
+0,463/—(0 pares)/0,574/0,167. `C4` y `NC` no son evaluables con la máscara
+condicionada (solo queda temperatura o ningún canal); el `C1` del 7B textual
+tiene tres pares, el del 14B numérico uno y el textual ninguno, y no se
+interpretan. Los seis brazos previos son respuestas locales 0.30.7 y Qwen3 14B
+es servidor 0.40.6 (`docs/escala_dreamt.md` §5.1 y §7.6); la comparación entre
+brazos es descriptiva.
 
 **Selección y acierto en DREAMT (estricta).** Cobertura / índice conjunto
 condicionado / `balanced accuracy` sobre decididas, `C0/C1/C2/C3`:
@@ -525,17 +544,22 @@ condicionado / `balanced accuracy` sobre decididas, `C0/C1/C2/C3`:
 | Llama textual | 1,000/0,675/0,581 | 1,000/0,637/0,564 | 1,000/0,871/0,549 | 1,000/0,225/0,518 |
 | MedGemma numérico | 0,996/0,615/0,640 | 0,977/0,783/0,680 | 0,875/0,635/0,673 | 0,800/0,550/0,661 |
 | MedGemma textual | 0,988/0,787/0,584 | 0,956/0,931/0,558 | 0,967/0,800/0,583 | 0,892/0,308/0,493 |
+| Qwen3 14B numérico (post hoc) | 0,858/0,492/0,676 | 0,002/0,002/— | 0,887/0,467/0,679 | 0,075/0,046/0,667 |
+| Qwen3 14B textual (post hoc) | 0,902/0,329/0,559 | 0,000/0,000/— | 0,769/0,377/0,556 | 0,292/0,037/0,500 |
 
 Las tasas altas pueden ser engañosas: el 7B textual en `C1` solo decide 2 de
 480 ventanas; Llama textual en `C3` cae de 0,675 a 0,225 en índice conjunto y
 MedGemma textual mantiene 0,936 de coherencia en `C3` pero baja el índice
-conjunto de 0,787 a 0,308 y el acierto de 0,584 a 0,493. Por el desbalance
-wake/sueño (120/360), `J` balanceado por clase cae en `C3` de 0,661 a 0,242
-(Llama textual) y de 0,800 a 0,278 (MedGemma textual), y por clase (wake/sueño)
-es 0,275/0,208 y 0,217/0,339; los IC y $n_J/480$ están en S9. La compuerta de
-0,718 es marginal, tres de las siete características son de aceleración y no se
-intenta rescatar DREAMT con un subanálisis ad hoc sin aceleración (sería
-exploratorio y, si la compuerta cae, confirmaría que no sostiene generalidad).
+conjunto de 0,787 a 0,308 y el acierto de 0,584 a 0,493. Qwen3 14B cae en `C3`
+textual a 0,167 de coherencia condicionada, 0,037 de índice conjunto y 0,292
+de cobertura, con veracidad `V` 0,646 y contrarias `K` 0,679; $J$ por clase es
+0,017/0,044 y $J$ balanceado 0,031. Por el desbalance wake/sueño (120/360), `J`
+balanceado por clase cae en `C3` de 0,661 a 0,242 (Llama textual) y de 0,800 a
+0,278 (MedGemma textual), y por clase (wake/sueño) es 0,275/0,208 y
+0,217/0,339; los IC y $n_J/480$ están en S9. La compuerta de 0,718 es marginal,
+tres de las siete características son de aceleración y no se intenta rescatar
+DREAMT con un subanálisis ad hoc sin aceleración (sería exploratorio y, si la
+compuerta cae, confirmaría que no sostiene generalidad).
 
 **Lectura secundaria de patrón completo (definición sin condicionar).** En
 WESAD (`C0`→`C4`/`C5`) la veracidad se mantiene en 0,752–0,997 mientras la

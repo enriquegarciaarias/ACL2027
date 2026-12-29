@@ -58,7 +58,7 @@ un requisito.
 | `qwen2.5:7b` | Qwen2.5 | 7,6B | Q4_K_M | `845dbda0ea48` | WESAD numérico + texto, PhysioNet, DREAMT, K-EmoCon | **Corpus de referencia** |
 | `qwen3:8b` | Qwen3 | 8,2B | Q4_K_M | `500a1f067a9f` | WESAD factorial (numérico) | Celda pequeña de Qwen3 |
 | `qwen2.5:14b` | Qwen2.5 | 14,8B | Q4_K_M | `7cdf5a0187d5` | WESAD factorial (numérico) | Celda grande de Qwen2.5 |
-| `qwen3:14b` | Qwen3 | 14,8B | Q4_K_M | `bdbd181c33f2` | WESAD numérico + texto, factorial | Segundo brazo del diseño primario |
+| `qwen3:14b` | Qwen3 | 14,8B | Q4_K_M | `bdbd181c33f2` | WESAD numérico + texto, factorial, DREAMT (extensión post hoc) | Segundo brazo del diseño primario; extensión RQ2 en DREAMT |
 | `llama3.1:8b` | Llama 3.1 | 8,0B | Q4_K_M | `46e0c10c039e` | WESAD (control), DREAMT | **Falsador**: no usa las features |
 | `medgemma:4b` | Gemma 3 | 4,3B | Q4_K_M | `9fe4e9a6c9bd` | DREAMT | Tercer modo de fallo |
 
@@ -70,8 +70,10 @@ un requisito.
    informes del servidor y por las copias `_rep3`/`_rep20`, que sí los tienen. No
    es un hueco de datos: es un hueco de registro, y así se cita.
 2. `medgemma:4b` se ejecutó con **0.30.7 en local** y **0.40.6 en el servidor**.
-   Las cifras citables de DREAMT son las del **servidor** (17.280 respuestas); los
-   JSON locales no se citan (§4.5).
+   Las cifras citables de evaluación de DREAMT son las del **servidor** (23.040
+   respuestas con `qwen3:14b`); los JSON locales no se citan salvo la excepción
+   declarada de los análisis post hoc de coherencia de los tres modelos previos
+   ([`escala_dreamt.md`](escala_dreamt.md) §5.1 y §7.6).
 
 **Piloto del 27b (2026-12-11).** `medgemma:27b` (17 GB, Q4_K_M, digest
 `58238ae38f99`) se ejecutó en el servidor (0.40.6) sobre el piloto de DREAMT
@@ -201,12 +203,17 @@ Cohorte de escala: 12 sujetos, 480 ventanas por condición, motor 0.40.6.
 | `qwen2.5:7b` | 0,025 | **0,879** | 0,458 | 1,000 | 1,000 |
 | `llama3.1:8b` | 0,000 | 0,013 | 0,002 | 1,000 | 1,000 |
 | `medgemma:4b` | 0,073 | 0,171 | **0,565** | 0,983 ¹ | 1,000 |
+| `qwen3:14b` (post hoc) | 0,142 | **0,998** | 0,925 | 1,000 | 1,000 |
 
 ¹ el 22,7 % restante son inválidas irrecuperables: no decide, pero tampoco emite
 una abstención bien formada.
 
-`acc*` en `C0`: 0,315 / 0,298 / 0,304; `bal`: 0,323 / 0,298 / 0,356. Referencia
-LOSO **0,408 / 0,362**; azar 0,250. **Ningún brazo alcanza la referencia.**
+`acc*` en `C0`: 0,315 / 0,298 / 0,304 / 0,300; `bal`: 0,323 / 0,298 / 0,356 /
+0,347 (textual del 14B: `acc*` 0,254, `bal` 0,275; `acc*` textual en `C3`
+0,073). Referencia LOSO **0,408 / 0,362**; azar 0,250. **Ningún brazo alcanza
+la referencia.** El 14B es una extensión post hoc del diseño congelado
+(5.760 llamadas de servidor, 6 h 00; detalle en
+[`escala_dreamt.md`](escala_dreamt.md) §5.1 y §7).
 
 **Piloto de `medgemma:27b` (2026-12-11; 4 sujetos, 480 llamadas).** No
 sustituye a la escala ni entra como fila en la tabla: con 20 ventanas por
@@ -277,6 +284,7 @@ DREAMT, misma muestra, mismo prompt, motor 0.40.6:
 | `qwen2.5:7b` | **Retirada graduada** | `C1` 87,9 % de abstención, `acc*` **0,052** [0,035; 0,073] |
 | `llama3.1:8b` | **Invariancia** | abstención ≤ 1,3 %; `acc*` 0,298 → 0,329 → 0,269 con IC solapados |
 | `medgemma:4b` | **Selección** | `C3` 56,5 % de abstención y `bal` **0,417** sobre el 15,6 % que conserva |
+| `qwen3:14b` (post hoc) | **Retirada graduada** | `C1` 99,8 % de abstención (numérico) y `C3` 92,5 %; `acc*` 0,000 en `C1` y 0,033 en `C3` |
 
 **El que mejor selecciona es el que peor `acc*` obtiene** (−0,077 frente a
 `qwen`, −0,202 frente a `llama`): `acc*` ordena por cobertura, no por calidad.

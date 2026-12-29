@@ -47,6 +47,10 @@ if str(REPO_ROOT) not in sys.path:
 
 from sources.external import dreamt  # noqa: E402
 from sources.phase2.llm_config import model_slug  # noqa: E402
+from sources.common.provenance import (  # noqa: E402
+    audit_engine_versions,
+    find_arm_provenance,
+)
 from sources.phase3.recovery import apply_recovery  # noqa: E402
 
 from scripts.run_p4_dreamt import (  # noqa: E402
@@ -322,6 +326,7 @@ def compare_models(
     subjects: Sequence[str] | None = None,
     recovery: bool = False,
     cohort: str = "pilot",
+    expected_engine: str | None = None,
 ) -> dict[str, Any]:
     """Informe comparativo de ``models`` sobre una cohorte congelada."""
     if cohort not in COHORTS:
@@ -349,6 +354,7 @@ def compare_models(
         ),
     }
     subject_metrics: dict[str, dict[str, dict[str, dict[str, Any]]]] = {}
+    present_models: set[str] = set()
     for representation in representations:
         block: dict[str, Any] = {}
         subject_metrics[representation] = {}
@@ -358,6 +364,7 @@ def compare_models(
             if not records:
                 block[model] = {"status": "sin respuestas", "slug": slug}
                 continue
+            present_models.add(model)
             per_subject = compute_metrics(records, labels)
             subject_metrics[representation][model] = per_subject
             block[model] = {
@@ -367,6 +374,17 @@ def compare_models(
                 "conditions": aggregate_by_condition(per_subject),
             }
         report["by_representation"][representation] = block
+    report["engine_audit"] = audit_engine_versions(
+        {
+            model: find_arm_provenance(
+                output_dir, model, slug=model_slug(model)
+            )
+            for model in models
+            if model in present_models
+        },
+        expected=expected_engine,
+        label="DREAMT-COMPARACION",
+    )
     report["deltas"] = _deltas(report)
     pairs = _paired_deltas(subject_metrics)
     for representation, block in pairs.items():
@@ -621,6 +639,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="recuperar decisión de respuestas con claims mal formados",
     )
     parser.add_argument("--output", default=None, help="informe JSON")
+    parser.add_argument(
+        "--engine-version",
+        default=None,
+        help=(
+            "versión de Ollama esperada para todos los brazos; permite cubrir "
+            "brazos sin procedencia legible tras verificarla en el servidor"
+        ),
+    )
     return parser
 
 
@@ -652,6 +678,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         subjects=subjects,
         recovery=args.recovery,
         cohort=args.cohort,
+        expected_engine=args.engine_version,
     )
     print_report(report)
     if args.output:

@@ -126,6 +126,10 @@ def test_abstention_costs_accuracy_in_the_reported_metric():
 
 def _write_pilot(tmp_path: Path, model: str, hits: int) -> None:
     slug = cmp.model_slug(model)
+    (tmp_path / f"run_provenance_{slug}.json").write_text(
+        json.dumps({"model": model, "ollama_version": "0.40.6"}),
+        encoding="utf-8",
+    )
     responses = tmp_path / "responses" / slug
     responses.mkdir(parents=True, exist_ok=True)
     labels_dir = tmp_path / "labels"
@@ -189,6 +193,10 @@ def test_comparison_reports_deltas_and_flags_missing_model(tmp_path):
 def test_recovery_rescues_decisions_of_malformed_claims(tmp_path):
     """Una respuesta inválida por vocabulario no puede desaparecer de la cobertura."""
     slug = cmp.model_slug("medgemma:4b")
+    (tmp_path / f"run_provenance_{slug}.json").write_text(
+        json.dumps({"model": "medgemma:4b", "ollama_version": "0.40.6"}),
+        encoding="utf-8",
+    )
     responses = tmp_path / "responses" / slug
     responses.mkdir(parents=True)
     (tmp_path / "labels").mkdir()
@@ -319,6 +327,37 @@ def test_aggregate_by_condition_adds_ci_only_when_supported():
 def test_compare_models_rejects_unknown_cohort(tmp_path):
     with pytest.raises(ValueError):
         cmp.compare_models(["qwen2.5:7b"], tmp_path, cohort="nope")
+
+
+def test_compare_models_aborta_si_mezcla_motores(tmp_path):
+    _write_pilot(tmp_path, "qwen2.5:7b", hits=3)
+    _write_pilot(tmp_path, "medgemma:4b", hits=1)
+    (tmp_path / "run_provenance_medgemma_4b.json").write_text(
+        json.dumps({"model": "medgemma:4b", "ollama_version": "0.30.7"}),
+        encoding="utf-8",
+    )
+    with pytest.raises(SystemExit, match="mezcla de motores"):
+        cmp.compare_models(
+            ["qwen2.5:7b", "medgemma:4b"],
+            tmp_path,
+            representations=("numeric",),
+            subjects=("S036",),
+        )
+
+
+def test_compare_models_engine_audit_accepts_declared_engine(tmp_path):
+    _write_pilot(tmp_path, "qwen2.5:7b", hits=3)
+    _write_pilot(tmp_path, "medgemma:4b", hits=1)
+    (tmp_path / "run_provenance_medgemma_4b.json").unlink()
+    report = cmp.compare_models(
+        ["qwen2.5:7b", "medgemma:4b"],
+        tmp_path,
+        representations=("numeric",),
+        subjects=("S036",),
+        expected_engine="0.40.6",
+    )
+    assert report["engine_audit"]["expected"] == "0.40.6"
+    assert report["engine_audit"]["missing"] == ["medgemma:4b"]
 
 
 def test_comparator_cli_defaults_to_the_cohort_directory():

@@ -242,6 +242,10 @@ def engine_from_provenance(path: Path) -> Optional[str]:
     if not isinstance(payload, Mapping):
         return None
     version = payload.get("ollama_version")
+    if not version:
+        nested = payload.get("ollama")
+        if isinstance(nested, Mapping):
+            version = nested.get("ollama_version")
     return str(version) if version else None
 
 
@@ -286,6 +290,115 @@ def legacy_repetition_provenance_name(repetitions: int = 1) -> str:
         if int(repetitions) <= 1
         else f"run_provenance_rep{int(repetitions)}.json"
     )
+
+
+def find_arm_provenance(
+    directory: Path,
+    model: str | None,
+    *,
+    slug: str | None = None,
+    repetitions: int = 1,
+) -> Path | None:
+    """Localiza la procedencia legible de un brazo de análisis.
+
+    Prefiere el fichero por modelo (``run_provenance[_repR]_{slug}.json``) y
+    cae al nombre histórico compartido **solo si su ``model`` coincide** con el
+    del brazo. Si no hay fichero legible o el compartido es de otro modelo,
+    devuelve ``None``: el análisis debe tratar el motor como no verificado, no
+    heredar el de otro corpus.
+    """
+    candidates: list[Path] = []
+    if slug:
+        candidates.append(directory / repetition_provenance_name(repetitions, slug))
+    legacy = directory / legacy_repetition_provenance_name(repetitions)
+    if legacy not in candidates:
+        candidates.append(legacy)
+    for path in candidates:
+        stored = read_provenance(path)
+        if stored is None:
+            continue
+        stored_model = stored.get("model")
+        if model and stored_model and str(stored_model) != str(model):
+            continue
+        return path
+    return None
+
+
+def audit_engine_versions(
+    arm_provenance: Mapping[str, Path | None],
+    *,
+    expected: str | None = None,
+    require_all: bool | None = None,
+    label: str = "ANALYSIS",
+) -> dict[str, Any]:
+    """Comprueba que todos los brazos analizados declaren el mismo motor Ollama.
+
+    Mezclar brazos de motores distintos (0.30.7 local frente a 0.40.6 servidor)
+    en tablas post hoc comparativas es un confusor silencioso: el mismo prompt y
+    semilla dan tasas de abstención distintas. Esta auditoría se ejecuta antes
+    de calcular el informe y:
+
+    - **aborta** si dos brazos con procedencia legible declaran versiones
+      distintas;
+    - **aborta** si ``expected`` no coincide con alguna versión leída;
+    - **aborta** si falta la procedencia de algún brazo, salvo cuando se declara
+      ``expected`` (entonces el operador asume la versión y los brazos sin
+      procedencia quedan como no verificados en el informe).
+
+    Returns:
+        Diccionario serializable con versiones observadas, faltantes y si la
+        homogeneidad quedó verificada.
+    """
+    observed: dict[str, str | None] = {}
+    paths: dict[str, str | None] = {}
+    for arm, path in arm_provenance.items():
+        observed[str(arm)] = engine_from_provenance(path) if path else None
+        paths[str(arm)] = str(path) if path else None
+    known = sorted({version for version in observed.values() if version})
+    missing = sorted(arm for arm, version in observed.items() if not version)
+    if require_all is None:
+        require_all = expected is None
+
+    problems: list[str] = []
+    if len(known) > 1:
+        detail = ", ".join(
+            f"{arm}={version or 'sin procedencia'}"
+            for arm, version in sorted(observed.items())
+        )
+        problems.append(f"mezcla de motores ({detail})")
+    if expected and any(version and version != expected for version in observed.values()):
+        detail = ", ".join(
+            f"{arm}={version or 'sin procedencia'}"
+            for arm, version in sorted(observed.items())
+        )
+        problems.append(
+            f"la versión esperada {expected!r} no coincide ({detail})"
+        )
+    if require_all and missing:
+        problems.append(
+            "faltan procedencias de motor para " + ", ".join(missing)
+        )
+    if problems:
+        raise SystemExit(
+            f"[{label}] Auditoría de motor fallida: "
+            + "; ".join(problems)
+            + ". Restaura la procedencia por brazo o, tras verificar el motor "
+              "común, declara --engine-version."
+        )
+    return {
+        "expected": expected,
+        "versions": observed,
+        "provenance_paths": paths,
+        "known_versions": known,
+        "missing": missing,
+        "homogeneous": len(known) <= 1,
+        "verified": bool(
+            not missing
+            and len(known) == 1
+            and (expected is None or known == [expected])
+        ),
+        "require_all": bool(require_all),
+    }
 
 
 def guard_corpus_engine(

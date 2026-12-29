@@ -46,6 +46,10 @@ from scripts.run_p4_dreamt import (  # noqa: E402
     CLASS_ORDER,
     SCALE_SUBJECTS,
 )
+from sources.common.provenance import (  # noqa: E402
+    audit_engine_versions,
+    find_arm_provenance,
+)
 from sources.external import dreamt  # noqa: E402
 from sources.phase2.prompt_builder import SLEEP_FEATURES  # noqa: E402
 from sources.phase2.response_schema import DECISION_MODE_SLEEP4  # noqa: E402
@@ -531,9 +535,22 @@ def build_report(
     arms: Sequence[Mapping[str, str]] = ARM_SPECS,
     subjects: Sequence[str] | None = None,
     n_permutations: int = 200,
+    expected_engine: str | None = None,
 ) -> dict[str, Any]:
     """Construye el informe completo de DREAMT sin llamadas al LLM."""
     output_dir = Path(root_dir)
+    engine_audit = audit_engine_versions(
+        {
+            str(spec["name"]): find_arm_provenance(
+                output_dir,
+                spec.get("model"),
+                slug=spec.get("model_slug"),
+            )
+            for spec in arms
+        },
+        expected=expected_engine,
+        label="DREAMT-EMPIRICO",
+    )
     manifest_path = output_dir / "manifest.json"
     manifest = (
         json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -611,6 +628,7 @@ def build_report(
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "post_hoc": True,
         "new_llm_calls": 0,
+        "engine_audit": engine_audit,
         "definition": {
             "dataset": "DREAMT cohorte scale",
             "source": (
@@ -815,12 +833,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", default=str(DEFAULT_OUTPUT))
     parser.add_argument("--root-dir", default=str(SCALE_DIR))
     parser.add_argument("--permutations", type=int, default=200)
+    parser.add_argument(
+        "--engine-version",
+        default=None,
+        help=(
+            "versión de Ollama esperada para todos los brazos; permite cubrir "
+            "brazos sin procedencia legible tras verificarla en el servidor"
+        ),
+    )
     args = parser.parse_args(argv)
     conditions = [c.strip() for c in args.conditions.split(",") if c.strip()]
     report = build_report(
         root_dir=Path(args.root_dir),
         conditions=conditions,
         n_permutations=args.permutations,
+        expected_engine=args.engine_version,
     )
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)

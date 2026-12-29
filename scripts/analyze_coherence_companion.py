@@ -37,6 +37,10 @@ if str(ROOT) not in sys.path:
 
 from scripts import analyze_empirical_dreamt as dreamt_analysis  # noqa: E402
 from scripts import analyze_empirical_signature as wesad_analysis  # noqa: E402
+from sources.common.provenance import (  # noqa: E402
+    audit_engine_versions,
+    find_arm_provenance,
+)
 from sources.external import dreamt  # noqa: E402
 from sources.phase2.development_split import TEST_SUBJECTS  # noqa: E402
 from sources.phase3.claims import (  # noqa: E402
@@ -1065,8 +1069,18 @@ def _condition_decided_ids(
     ]
 
 
-def build_wesad_report() -> dict[str, Any]:
+def build_wesad_report(expected_engine: str | None = None) -> dict[str, Any]:
     """Calcula las métricas complementarias de WESAD (protocolo v2)."""
+    engine_audit = audit_engine_versions(
+        {
+            str(spec["name"]): find_arm_provenance(
+                Path(spec["path"]), spec.get("model")
+            )
+            for spec in wesad_analysis.ARM_SPECS
+        },
+        expected=expected_engine,
+        label="WESAD-COHERENCIA",
+    )
     labels = wesad_analysis.load_labels()
     subjects = list(TEST_SUBJECTS)
     first_values = load_features(
@@ -1122,6 +1136,7 @@ def build_wesad_report() -> dict[str, Any]:
         "corpus": "WESAD",
         "protocol": "v2_extended",
         "new_llm_calls": 0,
+        "engine_audit": engine_audit,
         "conditions": conditions,
         "features": sorted(extended_features),
         "channel_masks": {
@@ -1139,9 +1154,19 @@ def build_wesad_report() -> dict[str, Any]:
     }
 
 
-def build_dreamt_report() -> dict[str, Any]:
+def build_dreamt_report(expected_engine: str | None = None) -> dict[str, Any]:
     """Calcula las métricas complementarias de DREAMT (protocolo v2)."""
     root_dir = Path(dreamt_analysis.SCALE_DIR)
+    engine_audit = audit_engine_versions(
+        {
+            str(spec["name"]): find_arm_provenance(
+                root_dir, spec.get("model"), slug=spec.get("model_slug")
+            )
+            for spec in dreamt_analysis.ARM_SPECS
+        },
+        expected=expected_engine,
+        label="DREAMT-COHERENCIA",
+    )
     manifest_path = root_dir / "manifest.json"
     manifest = (
         json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -1213,6 +1238,7 @@ def build_dreamt_report() -> dict[str, Any]:
         "corpus": "DREAMT",
         "protocol": "v2_primary14",
         "new_llm_calls": 0,
+        "engine_audit": engine_audit,
         "conditions": conditions,
         "features": sorted(primary_features),
         "channel_masks": {
@@ -1239,13 +1265,21 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--output-wesad", default=str(WESAD_OUTPUT))
     parser.add_argument("--output-dreamt", default=str(DREAMT_OUTPUT))
+    parser.add_argument(
+        "--engine-version",
+        default=None,
+        help=(
+            "versión de Ollama esperada para todos los brazos; permite cubrir "
+            "brazos sin procedencia legible tras verificarla en el servidor"
+        ),
+    )
     args = parser.parse_args(argv)
 
     outputs: list[tuple[str, dict[str, Any]]] = []
     if args.corpus in ("wesad", "both"):
-        outputs.append(("WESAD", build_wesad_report()))
+        outputs.append(("WESAD", build_wesad_report(args.engine_version)))
     if args.corpus in ("dreamt", "both"):
-        outputs.append(("DREAMT", build_dreamt_report()))
+        outputs.append(("DREAMT", build_dreamt_report(args.engine_version)))
 
     for corpus, report in outputs:
         output = Path(

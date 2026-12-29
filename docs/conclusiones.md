@@ -10,9 +10,11 @@ es exploratorio o está contaminado, se dice en la misma frase.
 **Volumen**: 42.288 respuestas de LLM registradas en `results/output` en local
 —21.502 en WESAD (incluye los corpus exploratorios de E12), 20.160 en DREAMT
 (3 modelos × [piloto 960 + escala local 5.760]), 486 en PhysioNet/CinC 2017 y 140
-en K-EmoCon— **más 17.280 de la re-ejecución de la escala de DREAMT en el
-servidor, que es la que se cita**. Los corpora del diseño primario de WESAD se
-generaron también en el servidor y se citan desde sus informes de evaluación.
+en K-EmoCon— **más 23.040 de la re-ejecución y extensión de la escala de DREAMT
+en el servidor (17.280 de los tres modelos previos + 5.760 de la extensión post
+hoc `qwen3:14b`), que es la que se cita**. Los corpora del diseño primario de
+WESAD se generaron también en el servidor y se citan desde sus informes de
+evaluación.
 
 ---
 
@@ -22,12 +24,15 @@ generaron también en el servidor y se citan desde sus informes de evaluación.
 |---|---|---|---|---|---|
 | **WESAD** | binario `stress` / `non-stress` (`schmidt`: baseline + amusement), sin temperatura | `qwen2.5:7b`, `qwen3:8b`, `qwen2.5:14b`, `qwen3:14b` (factorial familia × tamaño) | `C0`, `C1` resp, `C2` EDA parcial, `C4` EDA a cero, `C5` ambas | 424 ventanas, 12 sujetos (S5–S17 sin S12) | servidor, Ollama 0.40.6 |
 | **WESAD** | 4 clases afectivas (baseline/amusement/stress/meditation) | los mismos 2 | las mismas 5 | 567 ventanas, 12 sujetos | servidor, Ollama 0.40.6 |
-| **DREAMT** | 4 estadios (wake/n1/n2/rem), N3 excluido | `qwen2.5:7b`, `llama3.1:8b`, `medgemma:4b` | `C0`, `C1` EDA ausente, `C2` EDA degenerada, `C3` cardíaco ausente, `C4` núcleo ausente, `NC_absent` | 480 ventanas/condición, 12 sujetos, 2 vistas | servidor, Ollama 0.40.6 |
+| **DREAMT** | 4 estadios (wake/n1/n2/rem), N3 excluido | `qwen2.5:7b`, `llama3.1:8b`, `medgemma:4b` (+ `qwen3:14b`, extensión post hoc) | `C0`, `C1` EDA ausente, `C2` EDA degenerada, `C3` cardíaco ausente, `C4` núcleo ausente, `NC_absent` | 480 ventanas/condición, 12 sujetos, 2 vistas | servidor, Ollama 0.40.6 (análisis post hoc de coherencia de los tres modelos previos sobre respuestas locales 0.30.7; §5.1 y §7.6 de [`escala_dreamt.md`](escala_dreamt.md)) |
 | **PhysioNet 2017** | 4 ritmos (normal/af/other/noisy) | `qwen2.5:7b` | una sola (limpia) + clase `noisy` de experto | 403 registros | 0.30.7 (histórico) **y** 0.40.6 (`srv`, pareado) |
 
-Los motores **no se mezclan**: con el mismo prompt y la misma semilla, Ollama
-0.40.6 dio 0 abstenciones y 0.30.7 dio 28. WESAD y DREAMT comparten el motor del
-servidor. **PhysioNet se re-ejecutó allí** (2026-11-28, `--tag srv`, 403
+Los motores **no se mezclan** en generación y evaluación: con el mismo prompt y
+la misma semilla, Ollama 0.40.6 dio 0 abstenciones y 0.30.7 dio 28. WESAD y
+DREAMT comparten el motor del servidor. La excepción declarada son los análisis
+post hoc de coherencia DREAMT de los tres modelos previos (respuestas locales
+0.30.7) frente a la extensión `qwen3:14b` (servidor 0.40.6): comparación entre
+brazos descriptiva y motor confusor declarado. **PhysioNet se re-ejecutó allí** (2026-11-28, `--tag srv`, 403
 llamadas) y el contraste pareado registro a registro da la medida exacta de lo
 que cambia el motor ([`p3_physionet.md`](p3_physionet.md) §5.11): **402 de 403
 predicciones idénticas** (McNemar p = 1,000), 0/103 abstenciones en `noisy` en
@@ -528,6 +533,6 @@ la abstención sin coste en limpio.
 | Claims: veracidad y coherencia | [`claims_h5.md`](claims_h5.md) · [`h5_relevancia.md`](h5_relevancia.md) |
 | Claims: suficiencia (preregistro) | [`h5_suficiencia.md`](h5_suficiencia.md) |
 | DREAMT piloto (3 modelos, 4 sujetos) | [`piloto_dreamt.md`](piloto_dreamt.md) |
-| DREAMT escala (3 modelos, 12 sujetos) | [`escala_dreamt.md`](escala_dreamt.md) |
+| DREAMT escala (3 modelos + extensión post hoc 14B, 12 sujetos) | [`escala_dreamt.md`](escala_dreamt.md) |
 | PhysioNet/CinC 2017 | [`p3_physionet.md`](p3_physionet.md) |
 | Inventario de experimentos y estados | [`experimentos.md`](experimentos.md) |

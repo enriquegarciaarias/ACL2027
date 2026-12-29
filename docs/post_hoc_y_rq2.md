@@ -144,8 +144,14 @@ con cobertura o índice conjunto bajos: el 7B textual en `C1` solo decide 2 de
 condicionado (0,263 en patrón completo secundario) y MedGemma textual mantiene
 0,936 de coherencia pero baja el índice conjunto de 0,787 a 0,308 y el acierto
 sobre decididas de 0,584 a 0,493; su `J` balanceado por clase cae de 0,800 a
-0,278 (Llama textual, 0,661→0,242). Debe presentarse
-como exploración secundaria y frágil, sin sostener la conclusión principal ni
+0,278 (Llama textual, 0,661→0,242). La extensión post hoc `qwen3:14b` añade la
+caída más marcada en `C3` textual (coherencia condicionada 0,463→0,167, `J`
+0,329→0,037, cobertura 0,292) mientras la veracidad sigue en 0,646, y en
+numérico cae a `J` 0,046 en `C3`; no cambia la lectura de fragilidad. Además,
+las tablas de coherencia de los tres modelos previos usan las respuestas
+locales 0.30.7 y `qwen3:14b` es servidor 0.40.6: el motor es un confusor
+declarado y la comparación entre brazos es descriptiva. Debe presentarse como
+exploración secundaria y frágil, sin sostener la conclusión principal ni
 constituir evidencia de generalidad. No se intenta rescatar DREAMT con un
 subanálisis ad hoc sin aceleración; cualquier análisis así sería exploratorio y,
 si la compuerta cae, confirmaría que no puede sostener generalidad.

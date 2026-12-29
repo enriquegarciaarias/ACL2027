@@ -38,6 +38,10 @@ def _make_dreamt_fixture(root: Path, n_subjects: int = 7) -> tuple[list[str], di
         root / "manifest.json",
         {"cohort": "scale", "features_llm_view": features},
     )
+    _write_json(
+        root / "run_provenance.json",
+        {"model": "qwen2.5:7b", "ollama_version": "0.40.6"},
+    )
     for subject in subjects:
         label_rows = []
         feature_rows = []
@@ -276,6 +280,8 @@ def test_build_report_dreamt_end_to_end(tmp_path):
     )
     assert report["new_llm_calls"] == 0
     assert report["post_hoc"] is True
+    assert report["engine_audit"]["verified"] is True
+    assert report["engine_audit"]["known_versions"] == ["0.40.6"]
     assert report["definition"]["subjects"] == subjects
     gate = report["reference_gate"]["v2_primary14"]
     assert gate["passes"] is True
@@ -314,3 +320,79 @@ def test_build_report_dreamt_end_to_end(tmp_path):
     ]
     assert counts["ecg_hr_bpm"] == len(subjects)
     assert counts["eda_std_us"] == len(subjects)
+
+
+def test_build_report_dreamt_aborta_si_mezcla_motores(tmp_path):
+    """Dos brazos con procedencias de motor distintas no pueden dar una tabla."""
+    subjects, _ = _make_dreamt_fixture(tmp_path)
+    _write_json(
+        tmp_path / "run_provenance_qwen3_14b.json",
+        {"model": "qwen3:14b", "ollama_version": "0.30.7"},
+    )
+    qwen = next(spec for spec in ARM_SPECS if spec["name"] == "qwen2_5_7b_numeric")
+    qwen3 = next(spec for spec in ARM_SPECS if spec["name"] == "qwen3_14b_numeric")
+    with pytest.raises(SystemExit, match="mezcla de motores"):
+        build_report(
+            root_dir=tmp_path,
+            conditions=("C0_clean",),
+            arms=(qwen, qwen3),
+            subjects=subjects,
+            n_permutations=2,
+        )
+
+
+def test_build_report_dreamt_exige_procedencia_salvo_motor_declarado(tmp_path):
+    """Sin procedencia de un brazo se aborta; ``--engine-version`` lo cubre."""
+    subjects, _ = _make_dreamt_fixture(tmp_path)
+    (tmp_path / "run_provenance.json").unlink()
+    arm = next(spec for spec in ARM_SPECS if spec["name"] == "qwen2_5_7b_numeric")
+    with pytest.raises(SystemExit, match="faltan procedencias"):
+        build_report(
+            root_dir=tmp_path,
+            conditions=("C0_clean",),
+            arms=(arm,),
+            subjects=subjects,
+            n_permutations=2,
+        )
+    report = build_report(
+        root_dir=tmp_path,
+        conditions=("C0_clean",),
+        arms=(arm,),
+        subjects=subjects,
+        n_permutations=2,
+        expected_engine="0.40.6",
+    )
+    assert report["engine_audit"]["expected"] == "0.40.6"
+    assert report["engine_audit"]["missing"] == ["qwen2_5_7b_numeric"]
+    assert report["engine_audit"]["verified"] is False
+
+
+def test_coherence_companion_dreamt_audita_motor(tmp_path, monkeypatch):
+    """El informe complementario comparte la auditoría de motor del patrón."""
+    from scripts import analyze_coherence_companion as companion
+
+    subjects, _ = _make_dreamt_fixture(tmp_path)
+    arm = next(spec for spec in ARM_SPECS if spec["name"] == "qwen2_5_7b_numeric")
+    monkeypatch.setattr(
+        "scripts.analyze_empirical_dreamt.SCALE_DIR", tmp_path
+    )
+    monkeypatch.setattr(
+        "scripts.analyze_empirical_dreamt.ARM_SPECS", (arm,)
+    )
+    monkeypatch.setattr(
+        "scripts.analyze_empirical_dreamt.DREAMT_CONDITIONS", ("C0_clean",)
+    )
+    report = companion.build_dreamt_report(expected_engine="0.40.6")
+    assert report["engine_audit"]["verified"] is True
+    assert report["engine_audit"]["known_versions"] == ["0.40.6"]
+
+    _write_json(
+        tmp_path / "run_provenance_qwen3_14b.json",
+        {"model": "qwen3:14b", "ollama_version": "0.30.7"},
+    )
+    qwen3 = next(spec for spec in ARM_SPECS if spec["name"] == "qwen3_14b_numeric")
+    monkeypatch.setattr(
+        "scripts.analyze_empirical_dreamt.ARM_SPECS", (arm, qwen3)
+    )
+    with pytest.raises(SystemExit, match="mezcla de motores"):
+        companion.build_dreamt_report()

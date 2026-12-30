@@ -156,11 +156,11 @@ python main.py --proc GENERATE --experiment dreamt --subject DREAMT --cohort sca
 python main.py --proc EVALUATE --experiment dreamt --subject DREAMT --cohort scale --model qwen2.5:7b --recovery --reference
 ```
 
-### 5.1 Extensión post hoc `qwen3:14b` (ejecutada en servidor, 2026-12-29)
+### 5.1 Cuarto brazo `qwen3:14b` (ejecutado en servidor, 2026-12-29)
 
 El usuario autorizó el 2026-12-28 lanzar el cuarto modelo en la cohorte de
-escala (5.760 llamadas, Ollama 0.40.6, sin *thinking*, semilla 42). Es una
-**extensión post hoc declarada** del diseño congelado: no afecta RQ1 y no
+escala (5.760 llamadas, Ollama 0.40.6, sin *thinking*, semilla 42). Es el
+**cuarto brazo de DREAMT**, que completa el núcleo Qwen (7B/14B) compartido con WESAD: no afecta RQ1 y no
 corrige los límites estructurales de DREAMT (compuerta 0,718, confusor de
 movimiento, `C4`/`NC` no evaluables). Se ejecutó en el servidor: job 18788
 `GENERATE` (`COMPLETED`, 6 h 00 min, 55 inválidas recuperables: 32 numéricas
@@ -176,28 +176,19 @@ ejecutados fueron:
 ```
 
 Los dos informes de coherencia (`empirical_signature_report.json` y
-`coherence_companion_report.json`) se regeneraron con los ocho brazos; los
-seis previos quedaron idénticos. El `model_comparison.json` pareado se
-mantiene en su versión de servidor de tres modelos (job 16704): la comparación
-pareada de `qwen3:14b` con los tres previos no es reconstruible sin sus
-respuestas crudas de servidor —las locales son del run 0.30.7—, así que
-`qwen3:14b` se reporta en `evaluation_qwen3_14b.json` y en los informes de
-coherencia, sin deltas pareados frente a los otros modelos.
-
-**Advertencia de procedencia (análisis de coherencia).** Los brazos previos
-de `empirical_signature_report.json`, `coherence_companion_report.json` y de
-las tablas RQ2 de coherencia del manuscrito se calcularon sobre las respuestas
-locales guardadas (`responses/{qwen2_5_7b,llama3_1_8b,medgemma_4b}/`, Ollama
-0.30.7, noviembre), mientras `responses/qwen3_14b/` es del servidor (Ollama
-0.40.6) y las `evaluation_*.json` de los tres modelos previos también son de
-servidor (jobs de diciembre). El motor cambia la tasa de abstención (§7.6),
-por lo que la comparación entre `qwen3:14b` y los seis brazos previos en las
-tablas de coherencia es descriptiva y el motor es un confusor declarado. Si se
-copian las respuestas crudas de servidor de los tres modelos previos, esos
-brazos se pueden recalcular bajo el mismo motor.
+`coherence_companion_report.json`) se regeneraron con los ocho brazos sobre las
+respuestas crudas del servidor (Ollama 0.40.6), copiadas a
+`responses/{qwen2_5_7b,llama3_1_8b,medgemma_4b}/` (24 JSONL y 5.760 líneas por
+modelo, fechas 2026-11-27); las respuestas locales 0.30.7 se retiraron a un
+backup de trabajo. El `model_comparison.json` se regeneró con los cuatro
+modelos e incluye los deltas pareados de `qwen3:14b` frente a los tres previos
+en `deltas.<vista>.pairs` (además de los pares ya existentes); la validación de
+las métricas de los tres brazos previos contra el backup de servidor de tres
+modelos dio 0 diferencias (`accuracy_incl_abstain`, `balanced_accuracy`,
+`coverage`, `abstain_rate`, `coherence_rate`, tratando `None == None`).
 
 **Auditoría de motor en los análisis (2026-12-29).** Los tres scripts de
-análisis post hoc que comparan brazos (`scripts/analyze_empirical_dreamt.py`,
+análisis que comparan brazos (`scripts/analyze_empirical_dreamt.py`,
 `scripts/analyze_coherence_companion.py --corpus dreamt` y
 `scripts/compare_dreamt_models.py`) auditan la procedencia de cada brazo antes
 de calcular: incluyen el bloque `engine_audit` en el informe y **abortan** si
@@ -206,10 +197,15 @@ brazo. La lectura prefiere la procedencia por modelo
 (`run_provenance_{slug}.json`) y cae al nombre histórico compartido solo si su
 `model` coincide; `--engine-version` permite cubrir brazos sin procedencia
 legible tras verificarla en el servidor (queda registrado con
-`verified: false` y la lista `missing`). Con el estado local actual la
-auditoría aborta para `llama3.1:8b` y `medgemma:4b` (su procedencia por modelo
-está en el servidor, no en esta máquina): es parte de la salvaguarda hasta
-copiar las respuestas y procedencias 0.40.6 del servidor.
+`verified: false` y la lista `missing`). En el estado actual los ocho brazos
+están en 0.40.6 (`homogeneous: true`): `qwen2.5:7b` y `qwen3:14b` tienen
+procedencia local (`run_provenance.json`, `run_provenance_qwen3_14b.json`), y
+`llama3.1:8b` y `medgemma:4b` se declaran con `--engine-version 0.40.6` porque
+su procedencia por modelo no existe ni en local ni en servidor (`verified:
+false`, `missing`); la versión 0.40.6 de esos dos jobs (16653 y 16692) se
+verificó en el binario y en los logs `ollama_16653.log`/`ollama_16692.log`
+(«Listening on 127.0.0.1:11434 (version 0.40.6)»), igual que en el log del job
+16630.
 
 Artefactos en `results/output/DREAMT/PHASE2/scale/` (gitignorado):
 `features/`, `reference/`, `labels/`, `prompts/`, `p0.json`, `manifest.json`,
@@ -228,14 +224,14 @@ sujetos y `n_subjects`).
 - [x] Generación en el **servidor** (Ollama 0.40.6), 5.760 llamadas por modelo:
   `qwen2.5:7b` 69 inválidas (1,2 %), 2 h 00 · `llama3.1:8b` 0 inválidas, 2 h 16
   · `medgemma:4b` **1.144 inválidas** (19,9 %; 618 irrecuperables con
-  `--recovery`), 3 h 57 · `qwen3:14b` (extensión post hoc) 55 inválidas (1,0 %;
+  `--recovery`), 3 h 57 · `qwen3:14b` (cuarto brazo) 55 inválidas (1,0 %;
   32 numéricas y 23 textuales, todas recuperables con `--recovery`), 6 h 00.
 - [x] Evaluación con intervalos de los cuatro modelos y comparación pareada de
   los tres modelos previos (§7).
 - [ ] Repeticiones de prompt (§7.8): una pasada por modelo. El run local previo
-  (0.30.7) queda para el desarrollo y para los análisis post hoc de coherencia
-  de los tres modelos previos, donde se declara la mezcla de motores (§5.1,
-  §7.6).
+  (0.30.7) queda solo como registro de desarrollo; los análisis de coherencia
+  usan las respuestas de servidor 0.40.6 de los cuatro modelos
+  (§5.1, §7.6).
 
 ---
 
@@ -247,13 +243,14 @@ local con 0.30.7 queda como desarrollo y su diferencia se declara en §7.6.
 
 Procedencia: generación en los jobs 16630 (`qwen2.5:7b`, 2 h 00), 16653
 (`llama3.1:8b`, 2 h 16), 16692 (`medgemma:4b`, 3 h 57) y 18788 (`qwen3:14b`,
-extensión post hoc, 6 h 00); evaluaciones 16699, 16700, 16702 y 18796;
-comparación pareada 16704 (solo los tres modelos previos). Cada brazo escribe
-`run_provenance.json` con versión de Ollama, `model_digest`, tamaño y parámetros
-por defecto del modelo. Las cifras de corrección, abstención y veracidad de
-esta sección son de servidor 0.40.6 en los cuatro modelos; las de coherencia
-post hoc de §7.9–§7.10 de los tres modelos previos usan las respuestas locales
-0.30.7 disponibles y se declara la mezcla (§5.1, §7.6).
+cuarto brazo, 6 h 00); evaluaciones 16699, 16700, 16702 y 18796;
+comparación pareada 16704 (tres modelos previos) y regeneración con los cuatro
+modelos. Cada brazo escribe `run_provenance.json` con versión de Ollama,
+`model_digest`, tamaño y parámetros por defecto del modelo. Las cifras de
+corrección, abstención, veracidad y coherencia empírica de §7.9–§7.10 son de
+servidor 0.40.6 en los cuatro modelos; para `llama3.1:8b` y `medgemma:4b` la
+versión se verificó en el binario y en los logs de los jobs 16653 y 16692
+(§5.1).
 
 Convenciones de lectura (fijadas antes de medir, §4.1):
 
@@ -272,7 +269,7 @@ Convenciones de lectura (fijadas antes de medir, §4.1):
 | `qwen2.5:7b` | 69 | 1,2 | 0 | 0,0 |
 | `llama3.1:8b` | 0 | 0,0 | 0 | 0,0 |
 | `medgemma:4b` | 1.144 | 19,9 | 618 | 10,7 |
-| `qwen3:14b` (post hoc) | 55 | 1,0 | 0 | 0,0 |
+| `qwen3:14b` | 55 | 1,0 | 0 | 0,0 |
 
 `medgemma:4b` falla en la **forma** del claim (`direction: "high"`,
 `channel: "fraction"`); la recuperación tolerante conserva la decisión y
@@ -359,7 +356,7 @@ referencia degradada.
 
 El resultado de la escala no es un ranking sino una **tipología**: con la misma
 degradación, los modelos fallan de forma distinta y medible. El cuarto brazo
-(`qwen3:14b`, extensión post hoc) no añade un modo nuevo: es una segunda
+(`qwen3:14b`, cuarto brazo) no añade un modo nuevo: es una segunda
 instancia de retirada graduada.
 
 1. **Retirada graduada** (`qwen2.5:7b`). Se retira en proporción a lo que falta
@@ -472,14 +469,12 @@ La estructura **cualitativa** replica y el **nivel** no:
    «atajo de la temperatura» era del motor 0.30.7, no del modelo; **no se cita**.
 4. Por eso todos los números publicados de DREAMT son los de esta sección y los
    locales quedan solo como registro de desarrollo (§19 de
-   [`piloto_dreamt.md`](piloto_dreamt.md)). La excepción declarada son los
-   análisis post hoc de coherencia de §7.9–§7.10 de los tres modelos previos,
-   calculados sobre las respuestas locales 0.30.7 disponibles porque las
-   respuestas crudas de servidor no están en esta máquina; `qwen3:14b` es
-   0.40.6 en todos sus análisis. La comparación cruzada de coherencia entre el
-   14B y los seis brazos previos es descriptiva y el motor es un confusor. Los
+   [`piloto_dreamt.md`](piloto_dreamt.md)). Los análisis de coherencia
+   de §7.9–§7.10 usan ya las respuestas crudas del servidor (0.40.6) de los
+   ocho brazos; `llama3.1:8b` y `medgemma:4b` carecen de procedencia por modelo
+   y su versión se verificó en el binario y en los logs (§5.1). Los
    analizadores incorporan auditoría de motor (`engine_audit`) y abortan ante
-   mezcla o falta de procedencia (§5.1).
+   mezcla o falta de procedencia.
 
 ### 7.7 Lectura para la tesis
 
@@ -630,21 +625,21 @@ cero: `qwen` `C2` 0,310 frente a `medgemma` 0,254; `qwen` `C3` 0,458 frente a
 `medgemma` 0,565; `llama` `C1` 0,013; y `llama` `C4` textual 0,952 (la única
 celda de `C4` por debajo de 1,000).
 
-- Alinear el motor de las tablas de coherencia DREAMT: copiar al repositorio
-  las respuestas crudas de servidor (0.40.6) de `qwen2.5:7b`, `llama3.1:8b` y
-  `medgemma:4b` y regenerar `empirical_signature_report.json` y
-  `coherence_companion_report.json` para que los ocho brazos compartan motor; hoy
-  los seis previos son 0.30.7 y `qwen3:14b` es 0.40.6 (§5.1, §7.6).
+- Alineación de motor de coherencia DREAMT: **completada** (2026-12-29);
+  respuestas crudas de servidor copiadas y regenerados
+  `empirical_signature_report.json`, `coherence_companion_report.json` y
+  `model_comparison.json` (§5.1, §7.6).
 - Heredados de WESAD: `qwen3:8b` en `C0`/`C4`, sensibilidad de temperatura,
   decisión sobre H6 y el mensaje al administrador por `sirius`.
 
 
 ### 7.9 Patrón empírico de `C0` y coherencia bajo degradación (protocolo v2)
 
-**Análisis post hoc sin llamadas nuevas (2026-12-27).** Se aplica a DREAMT el
+**Análisis exploratorio sin llamadas nuevas (2026-12-27).** Se aplica a DREAMT el
 mismo protocolo v2 congelado para WESAD
 ([`h5_firma_empirica.md`](h5_firma_empirica.md) §2.5–§2.6), que usa DREAMT como
-**exploración secundaria y frágil de coherencia bajo degradación**. Los signos
+**exploración secundaria y frágil de coherencia bajo degradación en otro corpus
+y otra tarea, no validación externa**. Los signos
 se derivan solo con etiquetas y features de `C0_clean`; las decisiones del LLM
 no participan. El endpoint binario es `wake` frente a sueño (`n1`+`n2`+`rem`),
 proyectado al vocabulario binario del módulo empírico (`wake` → `stress`,
@@ -675,52 +670,55 @@ lectura de patrón completo, secundaria tras la métrica condicionada de §7.10)
 
 | Brazo | C0 | C1 | C2 | C3 | C4 | Δ C3 vs C0 |
 |---|---:|---:|---:|---:|---:|---:|
-| Qwen 2.5 7B numérico | 0,674 | 0,859 | 0,831 | 0,746 | — | +0,073 |
-| Qwen 2.5 7B textual | 0,638 | — (n=3) | 0,715 | 0,687 | — | +0,050 |
-| Llama 3.1 8B numérico | 0,756 | 0,853 | 0,871 | 0,549 | — | −0,207 |
-| Llama 3.1 8B textual | 0,702 | 0,670 | 0,852 | 0,452 | — | −0,250 |
-| MedGemma 4B numérico | 0,946 | 0,965 | 0,960 | 0,956 | — | +0,010 |
-| MedGemma 4B textual | 0,989 | 0,999 | 0,992 | 0,953 | — | −0,036 |
-| Qwen3 14B numérico (post hoc) | 0,654 | 1,000 (n=1) | 0,763 | 0,757 | — | +0,103 |
-| Qwen3 14B textual (post hoc) | 0,463 | — | 0,612 | 0,167 | — | −0,297 |
+| Qwen 2.5 7B numérico | 0,690 | 0,954 | 0,846 | 0,694 | — | +0,004 |
+| Qwen 2.5 7B textual | 0,630 | — | 0,721 | 0,485 | — | −0,145 |
+| Llama 3.1 8B numérico | 0,743 | 0,844 | 0,919 | 0,593 | — | −0,150 |
+| Llama 3.1 8B textual | 0,723 | 0,723 | 0,895 | 0,506 | — | −0,217 |
+| MedGemma 4B numérico | 0,929 | 0,975 | 0,896 | 0,967 | — | +0,038 |
+| MedGemma 4B textual | 0,976 | 1,000 | 0,982 | 0,938 | — | −0,038 |
+| Qwen3 14B numérico | 0,654 | 1,000 (n=1) | 0,763 | 0,757 | — | +0,103 |
+| Qwen3 14B textual | 0,463 | — | 0,612 | 0,167 | — | −0,297 |
 
-Denominadores en `C0`/`C3`: 1.121/682, 1.151/614, 893/536, 946/345, 629/363,
-620/233, 1.120/70 y 803/228 en ese mismo orden. En `C4_absent_core` y
+Denominadores en `C0`/`C3`: 1.166/555, 1.279/330, 1.261/949, 1.201/332,
+581/91, 245/16, 1.120/70 y 803/228 en ese mismo orden. En `C4_absent_core` y
 `NC_absent` la mayoría de brazos no tienen pares con firma porque, sin
 temperatura, apenas hay claims con signo en la evidencia restante; la única
-excepción primaria es Llama textual en `C4` (0,065 sobre 199 pares con signo de
-265), no interpretable. La sensibilidad con temperatura reproduce las
-trayectorias (`C0→C3`: 0,670→0,735; 0,638→0,683; 0,756→0,545; 0,702→0,434;
-0,942→0,923; 0,989→0,953) y añade celdas de `C4` en Llama y MedGemma que no
-cambian la lectura. Para `qwen3:14b` la sensibilidad da numérico 0,616/0,721/
-0,728 y textual 0,430/0,519/0,195 en `C0`/`C2`/`C3`.
+excepción primaria es Llama textual en `C4` (0,000 sobre 8 pares con signo de
+9, marcada como insuficiente), no interpretable. La sensibilidad con
+temperatura reproduce las trayectorias (`C0→C3`: 0,691→0,694; 0,630→0,466;
+0,743→0,596; 0,722→0,459; 0,929→0,948; 0,972→0,833) y añade una celda de `C4`
+en Llama textual (0,054 sobre 37 pares) que no cambia la lectura. Para
+`qwen3:14b` la sensibilidad da numérico 0,616/0,721/0,728 y textual
+0,430/0,519/0,195 en `C0`/`C2`/`C3`.
 
 **Lectura.** DREAMT no replica la jerarquía de WESAD; muestra un patrón
 compatible pero frágil, en el que la trayectoria de coherencia bajo degradación
 depende de la pareja **modelo × representación** (Llama cae al retirar HRV en
-`C3`, Qwen numérico sube en `C1`/`C2`, MedGemma se mantiene alto). La extensión
-`qwen3:14b` mantiene la lectura numérica (0,654→0,757) y añade la caída más
-marcada del grid en textual (0,463→0,167 en `C3`), sin llevar la coherencia por
-debajo de la del 7B en `C0`. Se presenta como exploración secundaria y frágil,
-no como réplica completa de WESAD ni evidencia de generalidad. La compuerta de
-0,718 es marginal y tres de las siete características seleccionadas son de
-aceleración (confusor de movimiento). La firma fija de sueño de V1 se evalúa en
-el mismo informe solo como comparación/apéndice. Análisis post hoc sobre
-respuestas ya generadas; sin cambios en prompts, corpus, `config.json` ni
-llamadas al LLM. **Motor:** los seis brazos previos usan respuestas locales
-0.30.7 y `qwen3:14b` es servidor 0.40.6; comparación entre brazos descriptiva
-(§5.1, §7.6). Script: `scripts/analyze_empirical_dreamt.py`; salida:
+`C3`, Qwen numérico sube en `C1`/`C2`, MedGemma se mantiene alto). El cuarto
+brazo `qwen3:14b` mantiene la lectura numérica (0,654→0,757) y añade la caída
+más marcada del grid en textual (0,463→0,167 en `C3`), sin llevar la coherencia
+por debajo de la del 7B en `C0`. Se presenta como exploración secundaria y
+frágil en otro corpus y otra tarea, no como validación externa, réplica
+completa de WESAD ni evidencia de generalidad. La
+compuerta de 0,718 es marginal y tres de las siete características seleccionadas
+son de aceleración (confusor de movimiento). La firma fija de sueño de V1 se
+evalúa en el mismo informe solo como comparación/apéndice. Análisis exploratorio
+sobre respuestas ya generadas; sin cambios en prompts, corpus, `config.json` ni
+llamadas al LLM. **Motor:** los ocho brazos usan respuestas del servidor con
+Ollama 0.40.6 (auditoría de motor; para `llama3.1:8b` y `medgemma:4b`
+verificado en los logs de los jobs 16653 y 16692); comparación homogénea en
+motor (§5.1). Script: `scripts/analyze_empirical_dreamt.py`; salida:
 `results/output/DREAMT/PHASE2/scale/empirical_signature_report.json`; tests:
 `tests/test_empirical_dreamt.py` (9 casos; incluye los brazos `qwen3_14b`
 numérico y textual añadidos el 2026-12-28 y la auditoría de motor).
 
-### 7.10 Coherencia condicionada a canales disponibles (2026-12-28)
+### 7.10 Coherencia condicionada a canales disponibles (2026-12-28; datos 0.40.6 del 2026-12-29)
 
-**Análisis post hoc sin llamadas nuevas.** La jerarquía de RQ2 usa el índice
-conjunto `J` como primario de calidad de decisión (acompañado de cobertura,
-acierto sobre decididas y coherencia condicionada `R`) y la coherencia
-condicionada a los canales que siguen disponibles y no aplanados en cada
-condición como primario de constructo, con el canal asignado por el prefijo
+**Análisis exploratorio sin llamadas nuevas.** La jerarquía de RQ2 distingue
+dos resultados: el índice conjunto `J` como métrica de calidad de decisión y la
+coherencia condicionada `R` a los canales que siguen disponibles y no aplanados
+en cada condición como medida de constructo principal; ambos se leen con
+cobertura, acierto sobre decididas y pares evaluables. El canal se asigna por el prefijo
 canónico de la métrica (`ecg`, `eda`, `resp`, `acc`, `temp`), no por el campo
 `channel` del modelo. La máscara **estricta** en DREAMT es `C0`
 `ecg+eda+acc+temp`; `C1`/`C2` `ecg+acc+temp`; `C3` `eda+acc+temp`; `C4` solo
@@ -730,56 +728,57 @@ canónico de la métrica (`ecg`, `eda`, `resp`, `acc`, `temp`), no por el campo
 `results/output/DREAMT/PHASE2/scale/coherence_companion_report.json`; tests:
 `tests/test_coherence_companion.py` (8 casos). Los IC son bootstrap percentil
 agrupado por sujeto (2.000 remuestreos, semilla 0), por celda con su
-denominador, y el delta emparejado usa bootstrap pareado por sujeto. El paso a
-`J` como primario de calidad de decisión es post hoc.
+denominador, y el delta emparejado usa bootstrap pareado por sujeto. La
+jerarquía de RQ2 se reporta como lectura descriptiva y exploratoria.
 
 **Tasas condicionadas (estricta; denominador entre paréntesis):**
 
 | Brazo | C0 | C1 | C2 | C3 |
 |---|---:|---:|---:|---:|
-| Qwen 2.5 7B numérico | 0,674 (1121) | 0,859 (555) | 0,779 (857) | 0,745 (679) |
-| Qwen 2.5 7B textual | 0,638 (1151) | — (3) | 0,736 (788) | 0,548 (414) |
-| Llama 3.1 8B numérico | 0,756 (893) | 0,853 (883) | 0,870 (863) | 0,548 (535) |
-| Llama 3.1 8B textual | 0,702 (946) | 0,670 (751) | 0,886 (696) | 0,378 (304) |
-| MedGemma 4B numérico | 0,946 (629) | 0,965 (762) | 0,961 (615) | 0,956 (363) |
-| MedGemma 4B textual | 0,989 (620) | 0,999 (755) | 0,992 (600) | 0,936 (171) |
-| Qwen3 14B numérico (post hoc) | 0,654 (1120) | 1,000 (1) | 0,680 (721) | 0,757 (70) |
-| Qwen3 14B textual (post hoc) | 0,463 (803) | — (0) | 0,574 (378) | 0,167 (228) |
+| Qwen 2.5 7B numérico | 0,690 (1166) | 0,954 (131) | 0,826 (642) | 0,686 (542) |
+| Qwen 2.5 7B textual | 0,630 (1279) | — (0) | 0,737 (881) | 0,420 (286) |
+| Llama 3.1 8B numérico | 0,743 (1261) | 0,844 (1007) | 0,896 (898) | 0,593 (949) |
+| Llama 3.1 8B textual | 0,723 (1201) | 0,722 (839) | 0,902 (762) | 0,444 (295) |
+| MedGemma 4B numérico | 0,929 (581) | 0,975 (594) | 0,958 (259) | 0,967 (91) |
+| MedGemma 4B textual | 0,976 (245) | 1,000 (237) | 0,982 (169) | 0,933 (15) |
+| Qwen3 14B numérico | 0,654 (1120) | 1,000 (1) | 0,680 (721) | 0,757 (70) |
+| Qwen3 14B textual | 0,463 (803) | — (0) | 0,574 (378) | 0,167 (228) |
 
 **Selección y acierto (estricta; cobertura / índice conjunto / `balanced
 accuracy` sobre decididas):**
 
 | Brazo | C0 | C1 | C2 | C3 |
 |---|---|---|---|---|
-| Qwen 2.5 7B numérico | 1,000/0,583/0,597 | 0,706/0,498/0,630 | 0,994/0,598/0,656 | 0,992/0,617/0,563 |
-| Qwen 2.5 7B textual | 1,000/0,590/0,593 | 0,004/0,004/— | 1,000/0,650/0,586 | 0,915/0,233/0,538 |
-| Llama 3.1 8B numérico | 1,000/0,644/0,585 | 1,000/0,775/0,667 | 1,000/0,802/0,626 | 1,000/0,521/0,551 |
-| Llama 3.1 8B textual | 1,000/0,675/0,581 | 1,000/0,637/0,564 | 1,000/0,871/0,549 | 1,000/0,225/0,518 |
-| MedGemma 4B numérico | 0,996/0,615/0,640 | 0,977/0,783/0,680 | 0,875/0,635/0,673 | 0,800/0,550/0,661 |
-| MedGemma 4B textual | 0,988/0,787/0,584 | 0,956/0,931/0,558 | 0,967/0,800/0,583 | 0,892/0,308/0,493 |
-| Qwen3 14B numérico (post hoc) | 0,858/0,492/0,676 | 0,002/0,002/— | 0,887/0,467/0,679 | 0,075/0,046/0,667 |
-| Qwen3 14B textual (post hoc) | 0,902/0,329/0,559 | 0,000/0,000/— | 0,769/0,377/0,556 | 0,292/0,037/0,500 |
+| Qwen 2.5 7B numérico | 0,975/0,644/0,604 | 0,121/0,113/0,512 | 0,690/0,483/0,684 | 0,542/0,319/0,566 |
+| Qwen 2.5 7B textual | 0,996/0,627/0,577 | 0,000/0,000/— | 0,946/0,615/0,584 | 0,537/0,100/0,536 |
+| Llama 3.1 8B numérico | 1,000/0,702/0,603 | 0,988/0,773/0,654 | 1,000/0,860/0,640 | 0,998/0,529/0,543 |
+| Llama 3.1 8B textual | 1,000/0,706/0,549 | 1,000/0,698/0,567 | 1,000/0,883/0,543 | 1,000/0,194/0,499 |
+| MedGemma 4B numérico | 0,848/0,410/0,665 | 0,785/0,619/0,698 | 0,448/0,250/0,683 | 0,156/0,100/0,797 |
+| MedGemma 4B textual | 0,838/0,254/0,576 | 0,781/0,219/0,569 | 0,727/0,173/0,575 | 0,481/0,017/0,506 |
+| Qwen3 14B numérico | 0,858/0,492/0,676 | 0,002/0,002/— | 0,887/0,467/0,679 | 0,075/0,046/0,667 |
+| Qwen3 14B textual | 0,902/0,329/0,559 | 0,000/0,000/— | 0,769/0,377/0,556 | 0,292/0,037/0,500 |
 
 `C4` y `NC` no son evaluables con la máscara condicionada (solo queda
-temperatura o ningún canal) y el `C1` del 7B textual tiene tres pares; la
-tabla de patrón completo de §7.9 se conserva como lectura secundaria. Las tasas
-altas pueden ser engañosas: el 7B textual en `C1` solo decide 2 de 480 ventanas
-y MedGemma textual mantiene 0,936 de coherencia en `C3` pero baja el índice
-conjunto de 0,787 a 0,308 y el acierto de 0,584 a 0,493. Por el desbalance
-wake/sueño (120/360), `J` balanceado por clase cae en `C3` de 0,661 a 0,242
-(Llama textual) y de 0,800 a 0,278 (MedGemma textual), y `J` por clase
-(wake/sueño) es 0,275/0,208 y 0,217/0,339; los IC y denominadores completos de
-`J`, `R`, cobertura, acierto, `V`, `K` y `J` por clase están en S9. La caída de Llama al
-retirar HRV en `C3` y la estabilidad de MedGemma se mantienen con la máscara
-condicionada; sigue sin replicarse la jerarquía de WESAD. La extensión
-`qwen3:14b` cae en `C3` textual a 0,167 de coherencia condicionada (228 pares),
+temperatura o ningún canal) y el `C1` del 7B textual no tiene pares evaluables
+(0 decisiones de 480); la tabla de patrón completo de §7.9 se conserva como
+lectura secundaria. Las tasas altas pueden ser engañosas: MedGemma textual
+mantiene 0,933 de coherencia en `C3` (15 pares) pero baja el índice conjunto
+de 0,254 a 0,017 y el acierto sobre decididas de 0,576 a 0,506. Por el
+desbalance wake/sueño (120/360), `J` balanceado por clase cae en `C3` de 0,688
+a 0,185 (Llama textual) y de 0,281 a 0,022 (MedGemma textual), y `J` por clase
+(wake/sueño) es 0,167/0,203 y 0,033/0,011; los IC y denominadores completos de
+`J`, `R`, cobertura, acierto, `V`, `K` y `J` por clase están en S9. La caída de
+Llama al retirar HRV en `C3` y la estabilidad de MedGemma se mantienen con la
+máscara condicionada; sigue sin replicarse la jerarquía de WESAD. El cuarto
+brazo `qwen3:14b` cae en `C3` textual a 0,167 de coherencia condicionada (228 pares),
 0,037 de `J` y 0,292 de cobertura, con `V` todavía en 0,646 y `K` en 0,679;
 $J$ por clase es 0,017/0,044 (wake/sueño) y $J$ balanceado 0,031, de modo que
 la caída no se explica solo por abstención. En numérico su `J` cae de 0,492 a
 0,046 en `C3` con cobertura 0,075, y su `C1` tiene un único par (no
-interpretable). **Motor:** los seis brazos previos de estas tablas usan
-respuestas locales 0.30.7 y `qwen3:14b` es servidor 0.40.6; comparación entre
-brazos descriptiva (§5.1, §7.6). La compuerta de 0,718 es marginal y tres de las
-siete características son de aceleración; no se ejecuta un subanálisis ad hoc
-sin aceleración, que sería exploratorio y, si rebajara la compuerta, confirmaría
+interpretable). **Motor:** los ocho brazos usan respuestas del servidor con
+Ollama 0.40.6 (auditoría de motor; para `llama3.1:8b` y `medgemma:4b`
+verificado en los logs de los jobs 16653 y 16692); comparación homogénea en
+motor (§5.1). La compuerta de 0,718 es marginal y tres de las siete
+características son de aceleración; no se ejecuta un subanálisis ad hoc sin
+aceleración, que sería exploratorio y, si rebajara la compuerta, confirmaría
 que DREAMT no sostiene generalidad.

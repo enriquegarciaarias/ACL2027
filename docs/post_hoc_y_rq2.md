@@ -16,7 +16,7 @@ apéndice, sin cronología.
 Lo que **no** se puede hacer es presentar como prefijado o confirmatorio algo
 que se decidió después de ver los datos. La transparencia necesaria no es
 histórica, es **epistémica**: basta decir si un análisis es confirmatorio,
-secundario, descriptivo o retrospectivo.
+secundario, descriptivo o exploratorio.
 
 ## 2. Qué es (y qué no es) post hoc
 
@@ -30,13 +30,15 @@ secundario, descriptivo o retrospectivo.
   interna, no una decisión temporal posterior. Se mitiga con LOSO anidado, pero
   no convierte el patrón en validación fisiológica independiente. La métrica mide
   **consistencia con el corpus, no con la fisiología**.
-- **Sí es post hoc** elegir el patrón empírico frente al fisiológico, el
-  endpoint binario de DREAMT, el subconjunto de 14 características sin
-  temperatura, las métricas o el encuadre de RQ2 después de ver resultados, y
-  presentarlo como si estuviera fijado de antemano.
-- **Análisis retrospectivo** significa que las respuestas ya estaban generadas
-  y que el análisis de coherencia se formula después; una sola frase en método
-  lo declara y evita sobreafirmaciones.
+- **Sí es post hoc** presentar como prefijado o confirmatorio lo que se eligió
+  después de ver resultados (endpoint, subconjunto de características, jerarquía
+  de métricas o encuadre de RQ2) sin justificación sustantiva. Las elecciones del
+  diseño final se presentan con su justificación sustantiva; la calibración
+  epistémica se mantiene declarando RQ2 como descriptiva y exploratoria, no
+  confirmatoria.
+- **Análisis sobre respuestas ya generadas** significa que el análisis de
+  coherencia reutiliza las respuestas de los experimentos de degradación; el
+  método lo declara sin narrar la cronología interna del proyecto.
 
 ## 3. Familia confirmatoria: qué es y por qué RQ2 no la tiene en la v2
 
@@ -63,8 +65,8 @@ planificados, deben reportarse como secundarios (o confirmatorios si de verdad
 lo eran); si no lo estaban, RQ2 debe presentarse explícitamente como
 descriptiva/exploratoria y no llamarse «hallazgo» sin matiz.
 
-**Decisión editorial:** el manuscrito describe RQ2 como retrospectiva y
-descriptiva, reporta la heterogeneidad como **propiedad descriptiva** (no como
+**Decisión editorial:** el manuscrito describe RQ2 como descriptiva y
+exploratoria, reporta la heterogeneidad como **propiedad descriptiva** (no como
 hallazgo inferencial) y recupera los contrastes de interacción/modelo como
 análisis secundario con patrón alternativo, aclarando que no cambian el
 carácter descriptivo de la lectura principal con el patrón empírico. No se
@@ -77,15 +79,20 @@ sobre las ventanas que decide, y puede bajar porque el modelo describe
 correctamente un canal que la degradación dejó ausente o plano. Por eso se
 reportan siempre:
 
-La jerarquía aprobada es explícita y **post hoc**:
+La jerarquía aprobada es explícita y se lee como descriptiva y exploratoria:
+distingue dos resultados —`J` (calidad de decisión) y `R` (constructo)—, y
+ambos se leen con cobertura, acierto sobre decididas y pares evaluables;
+ninguna métrica sustituye a la otra.
 
-- **índice conjunto `J`** (primario de calidad de decisión): fracción de todas
+- **índice conjunto `J`** (tasa de decisiones coherentes; métrica de calidad de
+  decisión): fracción de todas
   las ventanas cuya decisión válida está respaldada por una mayoría estricta de
   sus afirmaciones con firma en canales disponibles (`n_confirming > n_against`;
-  empates o ventanas sin firmas no cuentan). Se acompaña obligatoriamente de
-  cobertura, acierto sobre decididas y coherencia condicionada; nunca se
-  presenta como coherencia pura;
-- **coherencia condicionada a canales disponibles** (primario de constructo):
+  empates o ventanas sin firmas no cuentan). Se lee junto con cobertura,
+  acierto sobre decididas y `R` condicionada; nunca se presenta como coherencia
+  pura;
+- **coherencia condicionada a canales disponibles** (medida de constructo
+  principal):
   solo entran las afirmaciones con firma cuyo canal, asignado por el prefijo
   canónico de la métrica (`ecg_`/`eda_`/`resp_`/`acc_`/`temp_`), no está
   intervenido en la condición. La máscara **estricta** excluye canales ausentes
@@ -101,7 +108,13 @@ La jerarquía aprobada es explícita y **post hoc**:
   denominadores visibles ($n_J/n$, pares con firma, $n_{\mathrm{dec}}$, total);
 - **delta emparejado por sujeto** con bootstrap percentil agrupado por sujeto
   (2.000 remuestreos, semilla 0), para separar la caída de la composición de
-  ventanas decididas.
+  ventanas decididas;
+- **inferencia principal de cambio con la misma máscara**: se re-evalúa `C0`
+  con la máscara de la condición destino y se emparejan las ventanas decididas,
+  de modo que `ΔR = R_x - R_0(C0, máscara destino)` aísla el cambio de
+  comportamiento de la composición de afirmaciones que introduce la máscara.
+  El delta por condición con su propia máscara queda como comparación
+  descriptiva.
 
 En DREAMT, por el desbalance `wake`/sueño (120/360), se reportan además `J`
 balanceado por clase (media macro) y `J` por clase; los IC completos por celda
@@ -109,11 +122,14 @@ están en el suplemento (S6 y S9). El caso del 14B textual en `C5` es el ejemplo
 canónico de que la métrica bruta no basta: coherencia bruta 0,903, decide el
 42,5 % de las ventanas, `J` condicionado 0,741→0,309 [0,247; 0,378], cobertura
 0,998→0,425 (424→180 ventanas) y acierto 0,880→0,536. El índice 0,741→0,410
-corresponde a la lectura secundaria de patrón completo, no al primario. Con la
-máscara condicionada, la caída de `R` en `C4` es significativa en los seis
-brazos y en `C5` es heterogénea: significativa en 7B textual, 14B numérico y
-Gemma 2 numérico, mientras 7B numérico, 14B textual y Gemma 2 textual tienen
-intervalos que incluyen cero.
+corresponde a la lectura secundaria de patrón completo, no al primario. En la
+lectura descriptiva por condición (cada una con su máscara), la caída de `R` en
+`C4` es significativa en los seis brazos y en `C5` es heterogénea: significativa
+en 7B textual, 14B numérico y Gemma 2 numérico, mientras 7B numérico, 14B
+textual y Gemma 2 textual tienen intervalos que incluyen cero. Al igualar la
+máscara entre `C0` y la condición destino, solo el 14B numérico conserva una
+caída concluyente (`C4` −0,138 [−0,237; −0,026]; `C5` −0,166 [−0,274; −0,045]);
+los otros cinco brazos incluyen el cero.
 
 ## 5. Circularidad y construcción del patrón
 
@@ -133,24 +149,27 @@ intervalos que incluyen cero.
 
 ## 6. DREAMT: exploración secundaria y frágil, no co-primaria
 
-DREAMT se incorporó de forma retrospectiva como exploración secundaria y frágil
-de coherencia, después de que no superara el cribado de RQ1 (A3 y B). Es frágil
+DREAMT se presenta como exploración secundaria en otro corpus y otra tarea,
+con otros sensores y otro endpoint; no es validación externa, no testa RQ1 (no
+supera el cribado A3 y B) y se reporta como exploración frágil de coherencia.
+Es frágil
 como soporte: compuerta 0,718 apenas sobre 0,70; tres de siete signos son de
 aceleración (vigilia frente a sueño es casi movimiento); MedGemma se mueve en
-0,95–0,999 con denominadores dispares; varias celdas no son evaluables (3 pares
-en `C1` del 7B textual; `C4`/`NC` sin pares). Las tasas altas pueden convivir
-con cobertura o índice conjunto bajos: el 7B textual en `C1` solo decide 2 de
-480 ventanas, Llama textual en `C3` cae de 0,675 a 0,225 de índice conjunto
-condicionado (0,263 en patrón completo secundario) y MedGemma textual mantiene
-0,936 de coherencia pero baja el índice conjunto de 0,787 a 0,308 y el acierto
-sobre decididas de 0,584 a 0,493; su `J` balanceado por clase cae de 0,800 a
-0,278 (Llama textual, 0,661→0,242). La extensión post hoc `qwen3:14b` añade la
-caída más marcada en `C3` textual (coherencia condicionada 0,463→0,167, `J`
+0,929–1,000 con denominadores dispares; varias celdas no son evaluables (`C1`
+del 7B textual sin pares, 0 decisiones de 480; `C4`/`NC` sin pares). Las tasas
+altas pueden convivir con cobertura o índice conjunto bajos: Llama textual en
+`C3` cae de 0,706 a 0,194 de índice conjunto condicionado (0,200 en patrón
+completo secundario) y MedGemma textual mantiene 0,933 de coherencia (15 pares)
+pero baja el índice conjunto de 0,254 a 0,017 y el acierto sobre decididas de
+0,576 a 0,506; su `J` balanceado por clase cae de 0,688 a 0,185 (Llama textual)
+y de 0,281 a 0,022 (MedGemma textual). El cuarto brazo `qwen3:14b` añade
+la caída más marcada en `C3` textual (coherencia condicionada 0,463→0,167, `J`
 0,329→0,037, cobertura 0,292) mientras la veracidad sigue en 0,646, y en
-numérico cae a `J` 0,046 en `C3`; no cambia la lectura de fragilidad. Además,
-las tablas de coherencia de los tres modelos previos usan las respuestas
-locales 0.30.7 y `qwen3:14b` es servidor 0.40.6: el motor es un confusor
-declarado y la comparación entre brazos es descriptiva. Debe presentarse como
+numérico cae a `J` 0,046 en `C3`; no cambia la lectura de fragilidad. Los ocho
+brazos comparten las respuestas del servidor con Ollama 0.40.6 (auditoría de
+motor; para `llama3.1:8b` y `medgemma:4b` verificado en los logs de los jobs
+16653 y 16692), de modo que la comparación entre brazos es homogénea en motor.
+Debe presentarse como
 exploración secundaria y frágil, sin sostener la conclusión principal ni
 constituir evidencia de generalidad. No se intenta rescatar DREAMT con un
 subanálisis ad hoc sin aceleración; cualquier análisis así sería exploratorio y,
@@ -176,25 +195,25 @@ si la compuerta cae, confirmaría que no puede sostener generalidad.
 
 1. ¿Hay alguna frase que llame «hallazgo» o «confirmatorio» a RQ2 sin
    contraste fijado de antemano?
-2. ¿Se reporta el índice conjunto `J` como primario de calidad de decisión,
-   acompañado obligatoriamente de cobertura, acierto sobre decididas y
-   coherencia condicionada a canales disponibles (primario de constructo), con
-   la lectura de patrón completo como secundaria, y con denominadores e IC
-   completos?
+2. ¿Se reportan `J` (tasa de decisiones coherentes; calidad de decisión) y `R`
+   condicionada a canales disponibles (medida de constructo principal) como dos
+   resultados distintos, leídos con cobertura, acierto sobre decididas y
+   denominadores/IC completos, con el patrón completo como lectura secundaria?
 3. ¿Se dice explícitamente que el patrón mide consistencia con el corpus y no
    con la fisiología?
-4. ¿DREAMT se presenta como exploración retrospectiva, secundaria y frágil,
-   sin sostener la conclusión ni la generalidad, y se declaran la compuerta
-   marginal, el confusor de movimiento y las celdas no evaluables?
+4. ¿DREAMT se presenta como exploración secundaria en otro corpus y otra tarea,
+   no validación externa, frágil y sin sostener la conclusión ni la generalidad,
+   y se declaran la compuerta marginal, el confusor de movimiento y las celdas
+   no evaluables?
 5. ¿La conclusión formula la inferencia como «los datos apuntan a» y no como
    mecanismo demostrado?
 6. ¿Se declara que la auditoría no necesita etiqueta al aplicarse, pero que no
    está validada como monitor en línea ni en corpus nuevos?
 7. ¿Se evita narrar la cronología V1→V2? Basta con el estatus epistémico.
 8. ¿El método incluye un registro visible de estatus (confirmatorio de RQ1,
-   descriptivo principal de RQ2, secundario/exploratorio y DREAMT frágil), se
-   declara que no hay preregistro y el abstract evita el inventario de brazos y
-   el lenguaje causal fuerte?
+   descriptivo principal de RQ2, secundario/exploratorio y DREAMT frágil), sin
+   presentar RQ2 como confirmatoria, y el abstract evita el inventario de brazos
+   y el lenguaje causal fuerte?
 9. ¿Se declara la robustez estocástica parcial (una repetición en el corpus
    primario; varianza de `J`/`R` en 7B `C5` y en la réplica textual 7B/14B de
    `C0`/`C4`/`C5` con semillas 42–44, acuerdo 1,000 en 14B `C5` y abstención

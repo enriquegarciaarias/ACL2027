@@ -1007,11 +1007,11 @@ rentabilidad: R=3 en 3–4 celdas frontera (≈360 llamadas por celda y vista,
 features, sin LLM) y la validación humana.
 
 **Procedencia de la copia local.** Las cifras citables son las del §7 de
-[`escala_dreamt.md`](escala_dreamt.md) (servidor, 0.40.6). Los JSON de
-`results/output/DREAMT/PHASE2/scale/` de esta copia local corresponden al run
-**0.30.7** —coinciden con la columna «Local» de §7.6: qwen `C1` numérico 0,294,
-llama `C4` numérico 0,523, llama `C4` textual 0,000— y **no deben citarse**; la
-tabla de §7.6 deja la diferencia declarada.
+[`escala_dreamt.md`](escala_dreamt.md) (servidor, 0.40.6). La copia local de
+`results/output/DREAMT/PHASE2/scale/` contiene ya las respuestas crudas del
+servidor (0.40.6) y los informes regenerados con ellas (2026-12-29); las
+respuestas locales 0.30.7 quedaron en un backup de trabajo y solo se usan como
+registro de desarrollo (§7.6 de `escala_dreamt.md`).
 
 #### 7.4.6 Kumar et al. (2026): por qué sus cifras de DREAMT y WESAD no son comparables (2026-12-14)
 

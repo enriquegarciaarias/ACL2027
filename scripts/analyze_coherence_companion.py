@@ -811,6 +811,9 @@ def add_channel_conditioned(
                     summary["n_matched"] = len(c0_ids)
                     summary["matched_rate_c0"] = summary.get("coherence_rate")
                     summary["matched_rate_cx"] = summary.get("coherence_rate")
+                    summary["matched_rate_c0_same_mask"] = summary.get(
+                        "coherence_rate"
+                    )
                     continue
                 if condition not in decided_by_condition:
                     continue
@@ -839,6 +842,35 @@ def add_channel_conditioned(
                     cx_matched_pairs,
                     n_boot=n_boot,
                     seed=seed,
+                )
+                # Contraste con la misma máscara de canales en C0 y en la
+                # condición destino: aísla el cambio de comportamiento de la
+                # composición de afirmaciones que introduce la máscara.
+                condition_mask = mask.get(condition, frozenset())
+                baseline_block = arm.get(baseline) or {}
+                baseline_blocks = baseline_block.get("_blocks") or {}
+                c0_same_mask_blocks: dict[str, list[Mapping[str, Any]]] = {}
+                for window_id in ids:
+                    window_block = baseline_blocks.get(window_id) or {}
+                    c0_same_mask_blocks[window_id] = filter_pairs_by_channels(
+                        window_block.get("pairs") or [], condition_mask
+                    )
+                c0_same_mask_pairs = [
+                    pair
+                    for window_id in ids
+                    for pair in (c0_same_mask_blocks.get(window_id) or [])
+                ]
+                rate_c0_same_mask, _ = _subset_rate_filtered(
+                    c0_same_mask_blocks, ids
+                )
+                summary["matched_rate_c0_same_mask"] = rate_c0_same_mask
+                summary["matched_bootstrap_same_mask_ci95"] = (
+                    paired_subject_bootstrap_ci(
+                        c0_same_mask_pairs,
+                        cx_matched_pairs,
+                        n_boot=n_boot,
+                        seed=seed,
+                    )
                 )
                 if baseline in joint_by_condition and condition in joint_by_condition:
                     summary["joint_index_paired_delta_ci95"] = (

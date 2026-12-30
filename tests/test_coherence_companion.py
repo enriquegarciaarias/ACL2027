@@ -6,6 +6,7 @@ from scripts.analyze_coherence_companion import (
     DREAMT_CHANNEL_MASKS,
     WESAD_CHANNEL_MASKS,
     _decided_accuracy,
+    add_channel_conditioned,
     channel_conditioned_block,
     decision_side,
     filter_pairs_by_channels,
@@ -199,6 +200,64 @@ def test_channel_masks_distinguish_strict_and_conservative():
     assert "eda" not in DREAMT_CHANNEL_MASKS["strict"]["C2_degenerate_eda"]
     assert "ecg" not in DREAMT_CHANNEL_MASKS["strict"]["C3_absent_hrv"]
     assert not DREAMT_CHANNEL_MASKS["strict"]["NC_absent"]
+
+
+def test_same_mask_paired_delta_removes_channel_composition():
+    c0_records = [
+        _record(
+            "w1",
+            "stress",
+            [
+                _claim("ecg_hr_bpm", "increase", channel="ecg"),
+                _claim("eda_mean_us", "increase", channel="eda"),
+            ],
+        ),
+        _record(
+            "w2",
+            "stress",
+            [
+                _claim("ecg_hr_bpm", "decrease", channel="ecg"),
+                _claim("eda_mean_us", "increase", channel="eda"),
+            ],
+        ),
+    ]
+    c4_records = [
+        _record("w1", "stress", [_claim("ecg_hr_bpm", "increase", channel="ecg")]),
+        _record("w2", "stress", [_claim("ecg_hr_bpm", "increase", channel="ecg")]),
+    ]
+    truth = {"w1": "stress", "w2": "stress"}
+    arm = {}
+    for condition, records in (
+        ("C0_clean", c0_records),
+        ("C4_total_eda", c4_records),
+    ):
+        block = summarize_condition(
+            records,
+            fold_signs={"S1": {"ecg_hr_bpm": 1, "eda_mean_us": 1}},
+            features=frozenset({"ecg_hr_bpm", "eda_mean_us"}),
+            decided_values=frozenset({"stress", "non-stress"}),
+            truth_by_window=truth,
+            subject_of=lambda record: str(record["subject"]),
+        )
+        block["_decided_ids"] = ["w1", "w2"]
+        arm[condition] = block
+    masks = {
+        "strict": {
+            "C0_clean": frozenset({"ecg", "eda"}),
+            "C4_total_eda": frozenset({"ecg"}),
+        }
+    }
+    add_channel_conditioned(arm, ["C0_clean", "C4_total_eda"], masks, n_boot=100)
+    conditioned = arm["C4_total_eda"]["channel_conditioned"]["strict"]
+    # La máscara propia de C0 conserva la EDA coherente (3/4); al aplicar la
+    # máscara de C4 a C0 la tasa baja a 1/2, sin confundir composición y cambio.
+    assert conditioned["matched_rate_c0"] == 0.75
+    assert conditioned["matched_rate_c0_same_mask"] == 0.5
+    assert conditioned["matched_rate_cx"] == 1.0
+    assert conditioned["matched_bootstrap_ci95"]["delta_cx_minus_c0"]["lo"] is not None
+    same_mask_ci = conditioned["matched_bootstrap_same_mask_ci95"]
+    assert same_mask_ci["delta_cx_minus_c0"]["lo"] is not None
+    assert same_mask_ci["delta_cx_minus_c0"]["hi"] is not None
 
 
 def test_window_metric_bootstrap_and_paired_joint_delta():

@@ -214,6 +214,58 @@ Artefactos en `results/output/DREAMT/PHASE2/scale/` (gitignorado):
 `deltas.<vista>.pairs` con **todos** los pares: `delta`, `ci` bootstrap sobre
 sujetos y `n_subjects`).
 
+### 5.2 Quinto modelo `gemma2:27b` y repeticiones frontera (aprobado el 2027-01-01)
+
+El usuario aprobó añadir los dos brazos de **Gemma 2 27B** (numérico y textual)
+y ejecutar las **repeticiones frontera** de §7.8. Es el mismo protocolo de
+coherencia (`R`/`J` con cobertura y acierto; `V`/`K` descriptivas), sin
+métricas nuevas: Gemma 2 y las repeticiones se reportan como
+robustez/sensibilidad en apéndice o suplemento y el cuerpo solo declara si la
+dirección cualitativa se mantiene (regla fijada en
+[`award_route.md`](award_route.md) §0.1). `scripts/analyze_empirical_dreamt.py`
+ya declara los dos brazos `gemma2_27b_numeric` y `gemma2_27b_text` en
+`ARM_SPECS` (10 brazos en total); no se tocó `config.json`.
+
+**Configuración y coste.** Gemma 2 27B Q4_0 ya se ejecutó en WESAD con
+`num_ctx=8192`, `llm_timeout=600` y `llm_keep_alive=30m` (valor registrado en
+`run_provenance_gemma2_27b.json`; los prompts rondan 1.000 tokens). Sin
+repeticiones, el corpus base son 2 vistas × 6 condiciones × 480 ventanas =
+**5.760 llamadas** (~6 h) en `responses/gemma2_27b/`. Las repeticiones R=3
+(semillas 42–44) van a `responses_rep3/{modelo}/` y suman **4.320 llamadas**
+(≈1 h 34) en tres celdas frontera más **1.440** opcionales en la cuarta:
+
+| Celda | Modelo y vista | Condiciones | Llamadas |
+|---|---|---|---:|
+| F1 | `qwen2.5:7b` numérico | `C2_degenerate_eda`, `C3_absent_hrv` | 2.880 |
+| F2 | `llama3.1:8b` numérico | `C1_absent_eda` | 1.440 |
+| F3 (opcional) | `llama3.1:8b` textual | `C4_absent_core` | 1.440 |
+
+**Comandos de servidor (una línea cada uno; pendientes de ejecutar).** Antes de
+lanzar, comprobar en el servidor que `defaults.llm.num_ctx` de su `config.json`
+es 8192 y que el commit desplegado incluye los brazos `gemma2_27b` en
+`ARM_SPECS`:
+
+```bash
+~/data/launch_lsi.sh --proc pull_model.sh -- --model gemma2:27b
+~/data/launch_lsi.sh --proc smoke_model.sh -- --model gemma2:27b --num-ctx 8192
+~/data/launch_lsi.sh --proc run_ACL.sh --time 12:00:00 -- --proc GENERATE --experiment dreamt --subject DREAMT --cohort scale --windows-per-class 10 --representation both --model gemma2:27b
+~/data/launch_lsi.sh --proc run_ACL.sh --time 00:30:00 -- --proc EVALUATE --experiment dreamt --subject DREAMT --cohort scale --model gemma2:27b --recovery --reference
+~/data/launch_lsi.sh --proc run_ACL.sh --time 04:00:00 -- --proc GENERATE --experiment dreamt --subject DREAMT --cohort scale --windows-per-class 10 --representation numeric --conditions C2_degenerate_eda,C3_absent_hrv --model qwen2.5:7b --repetitions 3
+~/data/launch_lsi.sh --proc run_ACL.sh --time 03:00:00 -- --proc GENERATE --experiment dreamt --subject DREAMT --cohort scale --windows-per-class 10 --representation numeric --conditions C1_absent_eda --model llama3.1:8b --repetitions 3
+~/data/launch_lsi.sh --proc run_ACL.sh --time 00:30:00 -- --proc EVALUATE --experiment dreamt --subject DREAMT --cohort scale --model qwen2.5:7b --repetitions 3 --recovery
+~/data/launch_lsi.sh --proc run_ACL.sh --time 00:30:00 -- --proc EVALUATE --experiment dreamt --subject DREAMT --cohort scale --model llama3.1:8b --repetitions 3 --recovery
+```
+
+**Postproceso tras copiar del servidor.** Regenerar los informes con los 10
+brazos (las respuestas de `llama`/`medgemma` sin procedencia legible se cubren
+con `--engine-version 0.40.6`, como hasta ahora) y de repeticiones por modelo;
+en el nodo de cálculo, no en el login:
+`scripts/analyze_repetitions_external.py --experiment dreamt --cohort scale --model qwen2.5:7b --repetitions 3 --recovery`,
+`scripts/analyze_repetitions_external.py --experiment dreamt --cohort scale --model llama3.1:8b --repetitions 3 --recovery`,
+`scripts/analyze_empirical_dreamt.py --root-dir results/output/DREAMT/PHASE2/scale --output results/output/DREAMT/PHASE2/scale/empirical_signature_report.json --engine-version 0.40.6`,
+`scripts/analyze_coherence_companion.py --corpus dreamt --engine-version 0.40.6` y
+`scripts/compare_dreamt_models.py --cohort scale --models qwen2.5:7b,llama3.1:8b,medgemma:4b,qwen3:14b,gemma2:27b --representation both --recovery --engine-version 0.40.6 --output results/output/DREAMT/PHASE2/scale/model_comparison.json`.
+
 ---
 
 ## 6. Estado
@@ -228,10 +280,15 @@ sujetos y `n_subjects`).
   32 numéricas y 23 textuales, todas recuperables con `--recovery`), 6 h 00.
 - [x] Evaluación con intervalos de los cuatro modelos y comparación pareada de
   los tres modelos previos (§7).
-- [ ] Repeticiones de prompt (§7.8): una pasada por modelo. El run local previo
-  (0.30.7) queda solo como registro de desarrollo; los análisis de coherencia
-  usan las respuestas de servidor 0.40.6 de los cuatro modelos
-  (§5.1, §7.6).
+- [x] Repeticiones B1/B2/B3 (§7.8; `qwen` `C1` numérico y texto, `medgemma`
+  `C3`): cerradas con nota (acuerdo modal ≥ 0,98). El run local previo (0.30.7)
+  queda solo como registro de desarrollo; los análisis de coherencia usan las
+  respuestas de servidor 0.40.6 de los cuatro modelos (§5.1, §7.6).
+- [ ] Brazos `gemma2:27b` (numérico y textual, 5.760 llamadas) y repeticiones
+  frontera F1/F2/F3 (§5.2): aprobados el 2027-01-01; pendientes de lanzar en el
+  servidor y de regenerar informes/paper con los 10 brazos.
+- [ ] Diagnóstico de movimiento (Fase 1.1 de `award_route.md`): pendiente; sus
+  resultados deciden si DREAMT se promueve a validación externa.
 
 ---
 
@@ -593,7 +650,9 @@ La estructura **cualitativa** replica y el **nivel** no:
   §9.11.4–§9.11.6.
 
 **Plan de solidez externa (2026-12-06).** Si un revisor pide más margen, el
-mínimo rentable es, por este orden:
+mínimo rentable es, por este orden. El **2027-01-01** el usuario aprobó
+ejecutar (1) y el quinto modelo `gemma2:27b` (§5.2); el lanzamiento en servidor
+y la lectura de resultados quedan pendientes:
 
 1. **R=3 en tres celdas frontera** —`qwen2.5:7b` en `C2` y `C3` numérico,
    `llama3.1:8b` en `C1` numérico; opcional `llama` en `C4` textual—. La escala

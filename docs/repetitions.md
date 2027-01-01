@@ -647,6 +647,16 @@ condición determinista no necesita réplicas. (El plan del 2026-11-26 citaba «
 para DREAMT; esa condición **no existe** en esta tarea: su matriz es C0–C4 +
 `NC_absent`.)
 
+**Ampliación aprobada el 2027-01-01 (pendiente de servidor).** Además de B1–B3
+(cerrados con nota), se ejecutan tres celdas frontera con R=3 (semillas 42–44):
+`qwen2.5:7b` numérico en `C2_degenerate_eda` y `C3_absent_hrv` (2.880 llamadas
+≈ 1 h) y `llama3.1:8b` numérico en `C1_absent_eda` (1.440 ≈ 34 min); la cuarta
+es opcional, `llama3.1:8b` textual en `C4_absent_core` (1.440 ≈ 34 min). La rep
+0 del job de `qwen2.5:7b` da además el contraste entre jobs frente al corpus
+publicado. Se leen como sensibilidad (§9.3, acuerdo modal y dispersión), no
+modifican el corpus publicado ni crean métricas nuevas; comandos y contexto en
+[`escala_dreamt.md`](escala_dreamt.md) §5.2.
+
 **Fase C — PhysioNet, ya implementado** (`scripts/run_p3_physionet.py
 --repetitions R`, ficheros `physionet2017[_tag]_rep{R}.*`; 400 registros × 3 =
 1.200 llamadas, 800 nuevas sobre la pasada base). El reparto por registro (no

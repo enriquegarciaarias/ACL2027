@@ -144,6 +144,18 @@ ARM_SPECS: tuple[dict[str, str], ...] = (
         "model_slug": "medgemma_4b",
         "representation": "text",
     },
+    {
+        "name": "gemma2_27b_numeric",
+        "model": "gemma2:27b",
+        "model_slug": "gemma2_27b",
+        "representation": "numeric",
+    },
+    {
+        "name": "gemma2_27b_text",
+        "model": "gemma2:27b",
+        "model_slug": "gemma2_27b",
+        "representation": "text",
+    },
 )
 
 

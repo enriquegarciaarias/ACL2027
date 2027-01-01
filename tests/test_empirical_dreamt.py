@@ -268,6 +268,15 @@ def test_arm_specs_incluye_qwen3_14b_en_ambas_representaciones():
     assert all(spec["model"] == "qwen3:14b" for spec in arms)
 
 
+def test_arm_specs_incluye_gemma2_27b_en_ambas_representaciones():
+    """La quinta familia (Gemma 2 27B) entra en el informe con sus dos brazos."""
+    names = {spec["name"] for spec in ARM_SPECS}
+    assert {"gemma2_27b_numeric", "gemma2_27b_text"} <= names
+    arms = [spec for spec in ARM_SPECS if spec["model_slug"] == "gemma2_27b"]
+    assert {spec["representation"] for spec in arms} == {"numeric", "text"}
+    assert all(spec["model"] == "gemma2:27b" for spec in arms)
+
+
 def test_build_report_dreamt_end_to_end(tmp_path):
     subjects, _ = _make_dreamt_fixture(tmp_path)
     arm = next(spec for spec in ARM_SPECS if spec["name"] == "qwen2_5_7b_numeric")

@@ -1,9 +1,8 @@
 # Ruta hacia un paper de nivel premio ACL — `paper/manuscriptV3`
 
-**Fecha de creación:** 2027-01-01  
-**Estado:** planificación por fases. Fase 1 (DREAMT) es la siguiente.  
-**Base del análisis:** los 23 PDF premiados de `paper/awards/` y el manuscrito
-`paper/manuscriptV3/`.
+- **Fecha de creación:** 2027-01-01
+- **Estado:** planificación por fases. Fase 1 (DREAMT) en curso: 1.2 aprobada y pendiente de servidor; 1.1 pendiente.
+- **Base del análisis:** los 23 PDF premiados de `paper/awards/` y el manuscrito `paper/manuscriptV3/`.
 
 ---
 
@@ -22,6 +21,38 @@
 - Los comandos de servidor se ejecutan con `~/data/launch_lsi.sh --proc
   run_ACL.sh -- ...` y los trabajos largos con `sbatch`; los scripts de Python
   del proyecto no se ejecutan en el nodo de login.
+
+### 0.1 Jerarquía de métricas para las fases nuevas (fijada el 2027-01-01)
+
+La crítica interna del manuscrito es correcta: añadir brazos o repeticiones no
+puede convertirse en otra capa de métricas sin jerarquía. Desde esta fecha la
+regla es explícita y se aplica a toda la Fase 1 y siguientes:
+
+1. **Lectura principal (cuerpo del manuscrito):** `R` condicionada a canales
+   disponibles (máscara primaria) leída siempre con cobertura, acierto sobre
+   decididas y pares evaluables; complementada por el contraste emparejado ΔR
+   con la misma máscara. `J` (decisiones coherentes sobre el total) es la
+   medida de calidad de decisión. `V` (veracidad) y `K` (contradicción entre
+   afirmaciones veraces) son descriptivas y no se promueven a resultado
+   principal.
+2. **Brazos nuevos (`gemma2:27b`, numérico y textual):** son robustez del
+   mismo protocolo. El cuerpo solo declara si la dirección cualitativa se
+   mantiene (y, si aporta, una cifra resumen); las tablas completas de las 10
+   filas × 6 condiciones van al apéndice/suplemento. No se define ninguna
+   métrica nueva para justificar un brazo ni se añade una columna por brazo a
+   la tabla principal.
+3. **Repeticiones frontera (R=3):** miden estabilidad de lo ya reportado
+   (acuerdo modal, dispersión de una pasada). Cierran con una nota en el
+   suplemento si el acuerdo es alto; si no, añaden una banda de varianza a las
+   cifras existentes. No crean hipótesis ni métricas nuevas.
+4. **Diagnóstico de movimiento (Fase 1.1):** las variantes sin aceleración o
+   emparejadas por movimiento son análisis de sensibilidad con criterio fijado
+   antes de medir. El resultado decide si DREAMT se promueve a validación
+   externa o queda como exploración secundaria; no se añade una métrica al
+   cuerpo.
+5. **Presentación:** como máximo una tabla principal nueva por fase; todo
+   sensibilidad/robustez va a apéndice o suplemento. Si algo nuevo no responde
+   a la pregunta única de V3, no entra.
 
 ---
 
@@ -73,7 +104,7 @@ y el artefacto, y deja la traducción para el final.
 
 | Fase | Qué se hace | Objetivo | Estado |
 |---|---|---|---|
-| **1** | DREAMT como validación sólida | Resolver confusor de movimiento y completar brazos/celdas | **SIGUIENTE** |
+| **1** | DREAMT como validación sólida | Resolver confusor de movimiento y completar brazos/celdas | **EN CURSO** (1.2 aprobada; 1.1 pendiente) |
 | **2** | Ilustración principal (Figura 1) | Explicar tesis y método de un vistazo + ejemplo real | Pendiente |
 | **3** | Artefacto anónimo | Reproducibilidad verificable | Pendiente |
 | **4** | Reescritura y posicionamiento (en castellano) | Abstract, contribuciones, related work, limitaciones, notación | Pendiente |
@@ -99,7 +130,9 @@ a ser una validación externa defendible. Ahora pesa en contra:
   insuficientes.
 - El corpus tiene 12 sujetos y 480 ventanas por condición; los 8 brazos
   existentes son 4 modelos × 2 representaciones (`qwen2.5:7b`, `qwen3:14b`,
-  `llama3.1:8b`, `medgemma:4b`).
+  `llama3.1:8b`, `medgemma:4b`). El 2027-01-01 el usuario aprobó añadir
+  `gemma2:27b` (2 brazos, hasta 10) y ejecutar las repeticiones frontera de
+  1.2; la jerarquía de métricas está fijada en §0.1.
 
 #### 1.1 Resolver el confusor de movimiento
 
@@ -145,35 +178,43 @@ no decidirlo después de ver los resultados.
 
 #### 1.2 Completar brazos y celdas
 
-Hay que separar dos cosas que hoy se mezclan:
+**Decisión del 2027-01-01 (aprobada por el usuario):** se ejecutan los dos
+brazos de **Gemma 2 27B** y las **repeticiones frontera**. El diagnóstico de
+movimiento (1.1) sigue pendiente y es el paso necesario antes de promover
+DREAMT a validación externa; este bloque completa el panel mientras tanto.
 
-- **Brazos modelo × representación:** los 8 brazos actuales existen. Si
-  “completar brazos” significa añadir familias, el candidato natural es
-  **Gemma 2 27B** (la familia que ya se añadió en WESAD): 2 brazos nuevos
-  (numérico y textual), ~5.760 llamadas y ~6 h de servidor. Alinea el panel con
-  WESAD y permite comprobar si la heterogeneidad se repite en una tercera
-  familia. **Decidir antes de lanzar.**
-- **Celdas del grid de coherencia por condición:**
+- **Brazos `gemma2:27b` (ejecución pendiente en servidor):**
+  - 2 brazos × 6 condiciones × 12 sujetos × 40 ventanas = **5.760 llamadas**
+    (~6 h), salida en `responses/gemma2_27b/` (corpus base, no repeticiones).
+  - Configuración del servidor ya usada en WESAD: `num_ctx=8192`,
+    `llm_timeout=600`, `llm_keep_alive=30m`; **no se toca `config.json`** y el
+    valor efectivo queda en `run_provenance_gemma2_27b.json`.
+  - `scripts/analyze_empirical_dreamt.py` ya declara los dos brazos en
+    `ARM_SPECS`; los informes de coherencia y comparación se regenerarán con
+    los 10 brazos cuando la copia del servidor esté en local. El cuerpo solo
+    usa Gemma 2 como robustez (§0.1); la tabla completa va al suplemento.
+- **Repeticiones frontera (ejecución pendiente en servidor):**
+  - `R=3` (semillas 42–44) en `qwen2.5:7b` `C2_degenerate_eda` y
+    `C3_absent_hrv` numérico (2.880 llamadas ≈ 1 h) y `llama3.1:8b`
+    `C1_absent_eda` numérico (1.440 ≈ 34 min). La cuarta celda opcional
+    (`llama3.1:8b` `C4_absent_core` textual, 1.440) queda a decisión del
+    usuario; con ella el total es 5.760 ≈ 2 h 08.
+  - La rep 0 (semilla 42) del job de `qwen2.5:7b` sirve además como contraste
+    entre jobs frente al corpus publicado (mismo prompt, motor y semilla).
+  - Los resultados se leen como sensibilidad (§0.1): acuerdo modal, dispersión
+    de una pasada y veredicto; no modifican el corpus publicado.
+- **Celdas del grid de coherencia por condición (inventario pendiente):**
   - Hoy `C4_absent_core` y `NC_absent` no son evaluables en casi todos los
     brazos (0 decisiones; excepción insuficiente en Llama textual `C4`).
   - `C1_absent_eda` en textual de 7B y 14B no tiene pares (0 decisiones); en
     14B numérico hay 1 decisión.
-  - Primero: cerrar el inventario con `n`, denominador y motivo explícito en
-    cada celda (`no ejecutado` ≠ `no evaluable`). No forzar celdas con
-    rediseños de prompt sin decidirlo antes.
-  - Si se quiere completar el grid donde depende de llamadas faltantes, hacer
-    un inventario exacto de respuestas existentes y ejecutar solo lo que
-    corresponda; las celdas estructuralmente no evaluables se documentan como
-    límite del diseño (`C4`/`NC`).
-- **Repeticiones en celdas frontera (recomendado, no bloquea):**
-  - `R=3` en `qwen2.5:7b` `C2` y `C3` numérico y `llama3.1:8b` `C1`
-    numérico (opcional `llama` `C4` textual): 4.320 llamadas ≈ 1 h 34 (con la
-    cuarta, 5.760 ≈ 2 h 08). El contraste limpio entre jobs sale gratis de la
-    rep 0.
-  - Referencia LOSO por condición (solo features, ~30 s): permite leer H1 como
-    exceso sobre el techo degradado.
-  - Validación humana (200 respuestas, 2 jueces ciegos, κ, ≈3 h 20 por juez):
-    opcional y no la ejecuta el agente; dejarla como protocolo si no se lanza.
+  - Cerrar el inventario con `n`, denominador y motivo explícito en cada celda
+    (`no ejecutado` ≠ `no evaluable`). Las celdas estructuralmente no
+    evaluables se documentan como límite del diseño (`C4`/`NC`); no se fuerza
+    el grid con rediseños de prompt.
+- **Opcionales que no bloquean:** referencia LOSO por condición (~30 s) y
+  validación humana (200 respuestas, 2 jueces ciegos, κ, ≈3 h 20 por juez; no
+  la ejecuta el agente).
 
 #### 1.3 Criterios de cierre de Fase 1
 
@@ -349,21 +390,28 @@ ejemplo desarrollado para el apéndice.
 | Fecha | Fase | Estado | Nota |
 |---|---|---|---|
 | 2027-01-01 | Análisis de premiados | Hecho | 23 PDF de `paper/awards/`; diagnóstico y ruta en este documento |
-| 2027-01-01 | Fase 1: DREAMT | **Siguiente** | Empezar por 1.1 (diagnóstico de movimiento) y decidir alcance de 1.2 |
+| 2027-01-01 | Jerarquía de métricas | Hecho | Regla fijada en §0.1: `R`/`J` principales; Gemma y repeticiones solo robustez en apéndice/suplemento |
+| 2027-01-01 | Fase 1.2: brazos y repeticiones | **Aprobado; pendiente de servidor** | Gemma 2 27B (2 brazos, 5.760 llamadas) + R=3 en 3 celdas frontera (4.320; cuarta opcional 1.440); `ARM_SPECS` con los 10 brazos |
+| 2027-01-01 | Fase 1.1: movimiento | Pendiente | Diagnóstico sin LLM y decisión de validación externa; no bloquea las llamadas de 1.2 |
 | | Fase 2: Ilustración | Pendiente | Brief detallado arriba |
 | | Fase 3: Artefacto | Pendiente | |
 | | Fase 4: Reescritura (ES) | Pendiente | |
 | | Fase 5: Traducción (EN) | Pendiente | **Última** |
 | | Fase 6: Ampliación | Opcional | |
 
-### Próxima decisión abierta (Fase 1)
+### Decisiones de Fase 1 (2027-01-01)
 
-Antes de lanzar nada al servidor, confirmar qué significa “completar brazos” en
-esta fase:
-
-1. **Mínimo recomendado:** diagnóstico de movimiento + inventario/cierre de
-   celdas no evaluables; sin llamadas LLM nuevas.
-2. **Añadir Gemma 2 27B** a DREAMT (2 brazos, ~5.760 llamadas, ~6 h) para
-   alinear familias con WESAD.
-3. **Añadir R=3** en celdas frontera (4.320 llamadas ≈ 1 h 34; opcional cuarta
-   celda ≈ 2 h 08 en total).
+1. **Gemma 2 27B** aprobado: 2 brazos, 5.760 llamadas (~6 h), con la
+   configuración de servidor de WESAD (`num_ctx=8192`) y sin tocar
+   `config.json`.
+2. **Repeticiones frontera** aprobadas: `qwen2.5:7b` `C2` y `C3` numérico
+   (2.880 llamadas) y `llama3.1:8b` `C1` numérico (1.440); cuarta celda
+   opcional `llama3.1:8b` `C4` textual (1.440).
+3. **Orden:** lanzar primero las repeticiones frontera (≈1 h 34) y en paralelo
+   o a continuación Gemma 2 27B; al copiar los resultados del servidor,
+   regenerar informes DREAMT con los 10 brazos y los análisis de repeticiones
+   por celda.
+4. **Diagnóstico de movimiento (1.1):** mantenerlo como bloque sin LLM
+   siguiente; sus resultados deciden la promoción de DREAMT.
+5. **Métricas:** regla de §0.1 (sin métricas nuevas ni tablas extra en el
+   cuerpo).

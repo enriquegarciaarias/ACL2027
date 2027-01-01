@@ -21,7 +21,7 @@ Salida:
 
 Uso:
     .venv/bin/python scripts/analyze_h5_audit.py
-    .venv/bin/python scripts/analyze_h5_audit.py --bootstrap 500 --no-repetitions
+    .venv/bin/python scripts/analyze_h5_audit.py --no-repetitions
 """
 
 from __future__ import annotations
@@ -62,6 +62,8 @@ PHASE2 = ROOT / "results" / "output" / "WESAD" / "PHASE2"
 BINARY_DIR = PHASE2 / "degradation_binary_schmidt_notemp"
 TEXT_DIR = PHASE2 / "degradation_text_binary_schmidt_notemp"
 DEFAULT_OUTPUT = PHASE2 / "h5_audit.json"
+DEFAULT_BOOTSTRAP = 2000
+DEFAULT_DELTA_BOOTSTRAP = 2000
 DEFAULT_CONDITIONS = (
     "C0_clean",
     "C1_partial_resp",
@@ -1220,7 +1222,7 @@ def print_summary(report: Mapping[str, Any]) -> None:
             )
 
 
-def main() -> None:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--conditions",
@@ -1231,13 +1233,13 @@ def main() -> None:
     parser.add_argument(
         "--bootstrap",
         type=int,
-        default=1000,
+        default=DEFAULT_BOOTSTRAP,
         help="Remuestreos por sujeto para los IC de AUROC.",
     )
     parser.add_argument(
         "--delta-bootstrap",
         type=int,
-        default=500,
+        default=DEFAULT_DELTA_BOOTSTRAP,
         help=(
             "Remuestreos por sujeto para el IC de ΔAUROC de H5′ "
             "(reajusta la regresión logística en cada uno)."
@@ -1254,7 +1256,11 @@ def main() -> None:
         default=DEFAULT_OUTPUT,
         help="Ruta del JSON de salida.",
     )
-    args = parser.parse_args()
+    return parser
+
+
+def main() -> None:
+    args = build_parser().parse_args()
     report = build_report(args)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(

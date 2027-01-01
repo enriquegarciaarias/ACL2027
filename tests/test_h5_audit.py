@@ -12,6 +12,7 @@ import math
 from scripts.analyze_h5_audit import (
     _z_bin,
     bootstrap_delta_auroc,
+    build_parser,
     build_rows,
     score_block,
     stratified_sufficiency,
@@ -296,3 +297,8 @@ def test_bootstrap_delta_needs_two_subjects():
     payload = [(0.5, 0.5, 1, "S1")] * 40
     block = bootstrap_delta_auroc(payload, n_boot=10)
     assert block["available"] is False
+
+def test_cli_defaults_use_2000_resamples():
+    args = build_parser().parse_args([])
+    assert args.bootstrap == 2000
+    assert args.delta_bootstrap == 2000

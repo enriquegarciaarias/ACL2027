@@ -2,11 +2,13 @@
 
 **Estado:** auditoría ejecutada sobre el corpus completo (job 17789, servidor,
 2026-12-12) y copiada a `results/output/WESAD/PHASE2/h5_audit.json`. El bloque
-H5′ se añadió el 2026-12-12 regenerando el análisis en local sobre el mismo
-corpus copiado; el JSON canónico conserva la suficiencia exacta del job 17789 y
-las cifras ya publicadas de AUROC y veracidad coinciden exactamente. **Las
-cifras de este documento son las definitivas de la auditoría**; sustituyen a
-las provisionales locales.
+H5′ se añadió el 2026-12-12 y el 2027-01-01 se recalcularon todos los IC con
+2.000/2.000 remuestreos (sin cambios en los valores puntuales). El JSON canónico
+conserva la suficiencia exacta del job 17789: la ejecución local de 2027-01-01
+no dispone de las respuestas por rama y usaría la cota, así que se injertó el
+bloque exacto del job 17789. Las cifras ya publicadas de AUROC y veracidad
+coinciden exactamente. **Las cifras de este documento son las definitivas de la
+auditoría**; sustituyen a las provisionales locales.
 **Corpus:** diseño primario binario `schmidt` sin temperatura, 424 ventanas por
 condición y 12 sujetos de evaluación; brazos 7b/14b × numérico/textual. Los
 corpus de repeticiones solo cubren C5 (y C0/C5 en el 14b de 5 repeticiones).
@@ -54,7 +56,7 @@ Para cada brazo y condición:
   de una ventana incorrecta)`, con empates a 0,5. `auroc_error = 1 −
   auroc_correct`.
 - **AUROC de confianza**: misma cuenta con la confianza verbalizada.
-- **IC 95 %**: bootstrap por sujeto (1.000 remuestreos), no por ventana.
+- **IC 95 %**: bootstrap por sujeto (2.000 remuestreos), no por ventana.
 - **Incremental**: AUROC con validación cruzada agrupada por sujeto de
   confianza, confianza+coherencia y coherencia sola. `delta_auroc` mide si la
   coherencia añade algo a la confianza.
@@ -62,9 +64,9 @@ Para cada brazo y condición:
   veracidad de ventana (`supported / claims`) como puntuación base y la
   coherencia como añadido. `delta_auroc` es ahora la diferencia entre
   AUROC(veracidad+coherencia) y AUROC(veracidad). El IC 95 % se obtiene
-  remuestreando **sujetos** (500 remuestreos, no 1.000, porque cada remuestreo
-  reajusta la logística en los pliegues). El falsador es un IC que incluye el
-  cero o un incremento inferior al margen de 0,05.
+  remuestreando **sujetos** (2.000 remuestreos; cada remuestreo reajusta la
+  logística en los pliegues). El falsador es un IC que incluye el cero o un
+  incremento inferior al margen de 0,05.
 - **Por clase verdadera**: se repite el AUROC dentro de `truth=stress` y
   `truth=non-stress`. Es imprescindible: un AUROC global puede cancelar dos
   señales opuestas.
@@ -303,16 +305,16 @@ cruzada agrupada por sujeto.
 
 | Brazo | AUROC(veracidad) | AUROC(+coherencia) | ΔAUROC [IC 95 %] | ¿Aporta? |
 |---|---:|---:|---|---|
-| 7b numérico | 0,621 | 0,764 | +0,143 [0,088; 0,228] | sí |
-| 7b textual | 0,681 | 0,757 | +0,075 [0,009; 0,162] | sí |
-| 14b numérico | 0,575 | 0,578 | +0,003 [−0,143; 0,120] | no |
-| 14b textual | 0,402 | 0,326 | −0,076 [−0,332; 0,275] | no |
+| 7b numérico | 0,621 | 0,764 | +0,143 [0,081; 0,233] | sí |
+| 7b textual | 0,681 | 0,757 | +0,075 [0,004; 0,160] | sí |
+| 14b numérico | 0,575 | 0,578 | +0,003 [−0,154; 0,126] | no |
+| 14b textual | 0,402 | 0,326 | −0,076 [−0,309; 0,392] | no |
 
-Por condición: el 7b numérico aporta en C4 (+0,107 [0,042; 0,212]) y en C5
-(+0,159 [0,077; 0,265]); el 7b textual solo en C5 (+0,106 [0,047; 0,162]; C4
-+0,040 [−0,089; 0,156]); el 14b numérico no aporta en ninguna (C4 +0,025
-[−0,160; 0,112], C5 −0,012 [−0,199; 0,117]); el 14b textual tampoco (C4 −0,052
-[−0,177; 0,173], C5 +0,188 [−0,258; 0,359], con n = 180 y un intervalo muy
+Por condición: el 7b numérico aporta en C4 (+0,107 [0,037; 0,213]) y en C5
+(+0,159 [0,069; 0,269]); el 7b textual solo en C5 (+0,106 [0,041; 0,162]; C4
++0,040 [−0,102; 0,149]); el 14b numérico no aporta en ninguna (C4 +0,025
+[−0,160; 0,105], C5 −0,012 [−0,204; 0,136]); el 14b textual tampoco (C4 −0,052
+[−0,172; 0,178], C5 +0,188 [−0,255; 0,446], con n = 180 y un intervalo muy
 ancho). El criterio es Δ ≥ 0,05 con el límite inferior del IC por encima de
 cero.
 
@@ -376,12 +378,15 @@ Jacovi y Goldberg 2020 y DeYoung et al. 2020) el paper queda en **37 páginas**,
 
 ## 5. Ejecución en servidor (hecha)
 
-Ejecutada el 2026-12-12 con el job **17789** (20 min, A5000, sin GPU real); el
-JSON se copió a local y este documento ya recoge sus cifras. El comando queda
-como reproducción:
+Ejecutada el 2026-12-12 con el job **17789** (20 min, A5000, sin GPU real) a
+1.000/500 remuestreos; el JSON se copió a local. El 2027-01-01 se repitió en
+local con 2.000/2.000 remuestreos sobre el mismo corpus (los valores puntuales
+no cambiaron) y se conservó del job 17789 la suficiencia exacta, que la
+ejecución local no puede recalcular sin las respuestas por rama. El comando de
+reproducción actualizado es:
 
 ```bash
-sbatch --job-name=h5_audit --partition=A5000 --cpus-per-task=4 --mem=8G --time=00:20:00 --chdir=$HOME/data/proyectos/ACL2027 --output=$HOME/data/logs/h5_audit_%j.log --wrap='.venv/bin/python scripts/analyze_h5_audit.py --bootstrap 1000 --delta-bootstrap 500 --output results/output/WESAD/PHASE2/h5_audit.json'
+sbatch --job-name=h5_audit --partition=A5000 --cpus-per-task=4 --mem=8G --time=00:45:00 --chdir=$HOME/data/proyectos/ACL2027 --output=$HOME/data/logs/h5_audit_%j.log --wrap='.venv/bin/python scripts/analyze_h5_audit.py --bootstrap 2000 --delta-bootstrap 2000 --output results/output/WESAD/PHASE2/h5_audit.json'
 ```
 
 Las respuestas por rama de suficiencia del 7b existían

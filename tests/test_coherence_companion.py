@@ -14,6 +14,7 @@ from scripts.analyze_coherence_companion import (
     majority_supports,
     matched_ids,
     metric_channel,
+    paired_coherence_veracity_bootstrap_ci,
     paired_window_joint_bootstrap_ci,
     summarize_condition,
     window_metric_bootstrap_ci,
@@ -258,6 +259,29 @@ def test_same_mask_paired_delta_removes_channel_composition():
     same_mask_ci = conditioned["matched_bootstrap_same_mask_ci95"]
     assert same_mask_ci["delta_cx_minus_c0"]["lo"] is not None
     assert same_mask_ci["delta_cx_minus_c0"]["hi"] is not None
+    coherence_veracity = conditioned["coherence_veracity_delta_ci95"]
+    assert coherence_veracity["delta_r_minus_v"]["ci95"]["lo"] is not None
+
+
+def test_paired_coherence_veracity_contrast():
+    result = paired_coherence_veracity_bootstrap_ci(
+        {"S1": [3, 1], "S2": [2, 2]},
+        {"S1": [1, 3], "S2": [1, 1]},
+        {"S1": [9, 10], "S2": [8, 10]},
+        {"S1": [8, 10], "S2": [9, 10]},
+        n_boot=200,
+        seed=0,
+    )
+    assert result["n_subjects"] == 2
+    assert result["n_boot"] == 200
+    assert abs(result["delta_r"]["point"] - (2 / 6 - 5 / 8)) < 1e-12
+    assert abs(result["delta_v"]["point"]) < 1e-12
+    assert abs(result["delta_r_minus_v"]["point"] - result["delta_r"]["point"]) < 1e-12
+    assert result["delta_r_minus_v"]["ci95"]["lo"] <= result["delta_r_minus_v"]["point"]
+    assert result["delta_r_minus_v"]["ci95"]["hi"] >= result["delta_r_minus_v"]["point"]
+    empty = paired_coherence_veracity_bootstrap_ci({}, {}, {}, {}, n_boot=10)
+    assert empty["n_subjects"] == 0
+    assert empty["delta_r_minus_v"]["point"] is None
 
 
 def test_window_metric_bootstrap_and_paired_joint_delta():

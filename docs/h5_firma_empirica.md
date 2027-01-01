@@ -473,11 +473,11 @@ patrón completo, sin condicionar por canal, se conserva como lectura
 secundaria. Escribe `coherence_companion_report.json` junto a cada informe de
 patrón empírico (`results/output/WESAD/PHASE2/` y
 `results/output/DREAMT/PHASE2/scale/`) y la suite
-`tests/test_coherence_companion.py` (9 casos) cubre el emparejado, el índice
+`tests/test_coherence_companion.py` (10 casos) cubre el emparejado, el índice
 conjunto, el acierto sobre decididas, la disociación veracidad--coherencia, la
 exclusión por máscara de canal, el bootstrap, `J` balanceado/por clase,
-cobertura, contrarias con denominador y el delta emparejado con la misma
-máscara de canales. `scripts/plot_rq2_trajectories.py` genera, a partir del
+cobertura, contrarias con denominador, el contraste $\Delta R-\Delta V$
+emparejado y el delta emparejado con la misma máscara de canales. `scripts/plot_rq2_trajectories.py` genera, a partir del
 mismo JSON, la Figura 1 del manuscrito (`V`, `R(c)`, `J` y cobertura por brazo
 en `C0/C1/C2/C4/C5`, rejilla 2×3 con la fila numérica arriba y la textual
 debajo en la misma columna de modelo), con tres tests en
@@ -504,7 +504,7 @@ firma cuyo canal sigue disponible y no aplanado:
 | 7B textual | 0,831 (1257) | 0,758 (736) | 0,713 (841) | −0,073 [−0,126; −0,028] | −0,118 [−0,202; −0,047] |
 | 14B numérico | 0,762 (1817) | 0,515 (810) | 0,391 (483) | −0,203 [−0,323; −0,070] | −0,321 [−0,455; −0,169] |
 | 14B textual | 0,788 (2044) | 0,701 (595) | 0,769 (477) | −0,080 [−0,160; −0,007] | −0,005 [−0,083; +0,078] |
-| Gemma 2 numérico | 0,913 (998) | 0,783 (383) | 0,813 (230) | −0,099 [−0,193; −0,025] | −0,075 [−0,190; −0,007] |
+| Gemma 2 numérico | 0,913 (998) | 0,783 (383) | 0,813 (230) | −0,099 [−0,193; −0,025] | −0,076 [−0,190; −0,007] |
 | Gemma 2 textual | 0,877 (1397) | 0,755 (428) | 0,767 (480) | −0,067 [−0,130; −0,007] | −0,062 [−0,152; +0,023] |
 
 El delta emparejado de esta tabla es descriptivo de cada condición con su
@@ -512,6 +512,20 @@ máscara: se calcula sobre las ventanas decididas en `C0` (con la máscara de
 `C0`) y en la condición degradada (con la máscara de la condición). Todas las
 caídas `C0→C4` excluyen cero; en `C5` la caída es heterogénea y solo es
 significativa en 7B textual, 14B numérico y Gemma 2 numérico.
+
+**Contraste descriptivo veracidad--coherencia.** Para cuantificar la
+disociación se contrasta $\Delta R-\Delta V$ sobre las mismas ventanas decididas
+emparejadas en `C0` y en la condición destino (cada condición con su máscara
+primaria), con IC bootstrap agrupado por sujeto (2.000 remuestreos, semilla 0).
+El intervalo excluye el cero en `C4` en los seis brazos (7B numérico −0,116
+[−0,201; −0,029]; 7B textual −0,065 [−0,125; −0,016]; 14B numérico −0,248
+[−0,368; −0,113]; 14B textual −0,176 [−0,244; −0,103]; Gemma 2 numérico −0,129
+[−0,223; −0,058]; Gemma 2 textual −0,106 [−0,173; −0,045]) y en `C5` en cuatro
+(7B textual −0,092 [−0,187; −0,010]; 14B numérico −0,365 [−0,496; −0,212];
+Gemma 2 numérico −0,114 [−0,236; −0,039]; Gemma 2 textual −0,085 [−0,174;
+−0,002]); en `C5` del 7B numérico y del 14B textual, donde el cambio de `R` es
+pequeño, el intervalo incluye el cero. El contraste es descriptivo: `R` y `V`
+tienen denominadores distintos. Tabla S6 (`tab:h5-rv-delta`).
 
 **Inferencia principal del cambio con la misma máscara.** Para separar el
 cambio de comportamiento de la composición de afirmaciones que introduce la

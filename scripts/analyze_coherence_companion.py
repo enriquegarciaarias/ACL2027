@@ -442,6 +442,107 @@ def _interval(values: Sequence[float]) -> dict[str, float | None]:
     }
 
 
+def paired_coherence_veracity_bootstrap_ci(
+    c0_coherence: Mapping[str, Sequence[int]],
+    cx_coherence: Mapping[str, Sequence[int]],
+    c0_veracity: Mapping[str, Sequence[int]],
+    cx_veracity: Mapping[str, Sequence[int]],
+    *,
+    n_boot: int = BOOTSTRAP_DRAWS,
+    seed: int = BOOTSTRAP_SEED,
+) -> dict[str, Any]:
+    """Contraste descriptivo ``ΔR − ΔV`` con bootstrap emparejado por sujeto.
+
+    ``c0_coherence``/``cx_coherence`` son ``[coherentes, contrarias]`` por
+    sujeto; ``c0_veracity``/``cx_veracity`` son ``[veraces, emitidas]`` por
+    sujeto. En cada remuestreo se seleccionan los mismos sujetos para las dos
+    métricas, de modo que el contraste empareja la caída de coherencia y la de
+    veracidad del mismo brazo. Es una lectura descriptiva: ``R`` y ``V`` tienen
+    denominadores distintos y el intervalo cuantifica la diferencia entre sus
+    cambios, no una prueba de igualdad de constructos.
+    """
+
+    def rate_r(groups: Mapping[str, Sequence[int]], chosen: Sequence[str]) -> float | None:
+        coherent = sum(groups.get(subject, [0, 0])[0] for subject in chosen)
+        contrary = sum(groups.get(subject, [0, 0])[1] for subject in chosen)
+        return coherent / (coherent + contrary) if (coherent + contrary) else None
+
+    def rate_v(groups: Mapping[str, Sequence[int]], chosen: Sequence[str]) -> float | None:
+        supported = sum(groups.get(subject, [0, 0])[0] for subject in chosen)
+        emitted = sum(groups.get(subject, [0, 0])[1] for subject in chosen)
+        return supported / emitted if emitted else None
+
+    subjects = sorted(
+        set(c0_coherence) | set(cx_coherence) | set(c0_veracity) | set(cx_veracity)
+    )
+    if not subjects:
+        return {
+            "delta_r": {"point": None, "ci95": {"lo": None, "hi": None}},
+            "delta_v": {"point": None, "ci95": {"lo": None, "hi": None}},
+            "delta_r_minus_v": {"point": None, "ci95": {"lo": None, "hi": None}},
+            "n_subjects": 0,
+            "n_boot": int(n_boot),
+        }
+
+    def point_pair(
+        r0: float | None, rx: float | None, v0: float | None, vx: float | None
+    ) -> tuple[float | None, float | None, float | None]:
+        dr = (rx - r0) if r0 is not None and rx is not None else None
+        dv = (vx - v0) if v0 is not None and vx is not None else None
+        diff = (dr - dv) if dr is not None and dv is not None else None
+        return dr, dv, diff
+
+    point_dr, point_dv, point_diff = point_pair(
+        rate_r(c0_coherence, subjects),
+        rate_r(cx_coherence, subjects),
+        rate_v(c0_veracity, subjects),
+        rate_v(cx_veracity, subjects),
+    )
+    rng = random.Random(seed)
+    samples_dr: list[float] = []
+    samples_dv: list[float] = []
+    samples_diff: list[float] = []
+    for _ in range(max(int(n_boot), 0)):
+        chosen = [subjects[rng.randrange(len(subjects))] for _ in subjects]
+        dr, dv, diff = point_pair(
+            rate_r(c0_coherence, chosen),
+            rate_r(cx_coherence, chosen),
+            rate_v(c0_veracity, chosen),
+            rate_v(cx_veracity, chosen),
+        )
+        if dr is not None:
+            samples_dr.append(dr)
+        if dv is not None:
+            samples_dv.append(dv)
+        if diff is not None:
+            samples_diff.append(diff)
+
+    return {
+        "delta_r": {"point": _finite(point_dr), "ci95": _interval(samples_dr)},
+        "delta_v": {"point": _finite(point_dv), "ci95": _interval(samples_dv)},
+        "delta_r_minus_v": {
+            "point": _finite(point_diff),
+            "ci95": _interval(samples_diff),
+        },
+        "n_subjects": len(subjects),
+        "n_boot": int(n_boot),
+    }
+
+
+def _subject_veracity_counts_for_ids(
+    window_claims: Mapping[str, Mapping[str, Sequence[int]]],
+    ids: Sequence[str],
+) -> dict[str, list[int]]:
+    """Agrega ``[veraces, emitidas]`` por sujeto restringido a ``ids``."""
+    groups: dict[str, list[int]] = {}
+    for window_id in ids:
+        for subject, counts in (window_claims.get(str(window_id)) or {}).items():
+            bucket = groups.setdefault(str(subject), [0, 0])
+            bucket[0] += int(counts[0] or 0)
+            bucket[1] += int(counts[1] or 0)
+    return groups
+
+
 def joint_by_class(
     window_rows: Sequence[Mapping[str, Any]],
     joint_ids: set[str],
@@ -843,6 +944,22 @@ def add_channel_conditioned(
                     n_boot=n_boot,
                     seed=seed,
                 )
+                summary["coherence_veracity_delta_ci95"] = (
+                    paired_coherence_veracity_bootstrap_ci(
+                        _subject_pair_counts(c0_matched_pairs),
+                        _subject_pair_counts(cx_matched_pairs),
+                        _subject_veracity_counts_for_ids(
+                            (arm.get(baseline) or {}).get("_window_claims") or {},
+                            ids,
+                        ),
+                        _subject_veracity_counts_for_ids(
+                            (arm.get(condition) or {}).get("_window_claims") or {},
+                            ids,
+                        ),
+                        n_boot=n_boot,
+                        seed=seed,
+                    )
+                )
                 # Contraste con la misma máscara de canales en C0 y en la
                 # condición destino: aísla el cambio de comportamiento de la
                 # composición de afirmaciones que introduce la máscara.
@@ -950,6 +1067,7 @@ def summarize_condition(
     blocks_by_window: dict[str, dict[str, Any]] = {}
     window_rows: list[dict[str, Any]] = []
     subject_claims: dict[str, list[int]] = {}
+    window_claims: dict[str, dict[str, list[int]]] = {}
     n_supported = 0
     n_claims = 0
     n_joint = 0
@@ -992,6 +1110,11 @@ def summarize_condition(
         claim_counts = subject_claims.setdefault(subject, [0, 0])
         claim_counts[0] += window_supported
         claim_counts[1] += len(verdicts)
+        window_bucket = window_claims.setdefault(window_id, {}).setdefault(
+            subject, [0, 0]
+        )
+        window_bucket[0] += window_supported
+        window_bucket[1] += len(verdicts)
         signs = {metric: int(fold_signs.get(subject, {}).get(metric, 0)) for metric in features}
         decision = decision_side(record.get("decision"), decision_map)
         block = response_coherence(
@@ -1049,6 +1172,8 @@ def summarize_condition(
         "balanced_accuracy_decided_ci95": window_ci["balanced_accuracy_decided"],
         "_blocks": blocks_by_window,
         "_window_rows": window_rows,
+        "_subject_claims": subject_claims,
+        "_window_claims": window_claims,
     }
 
 

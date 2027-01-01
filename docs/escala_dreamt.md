@@ -726,7 +726,7 @@ canónico de la métrica (`ecg`, `eda`, `resp`, `acc`, `temp`), no por el campo
 `C2_degenerate_eda` ya es EDA a ceros (no parcial). Script:
 `scripts/analyze_coherence_companion.py`; informe:
 `results/output/DREAMT/PHASE2/scale/coherence_companion_report.json`; tests:
-`tests/test_coherence_companion.py` (8 casos). Los IC son bootstrap percentil
+`tests/test_coherence_companion.py` (10 casos). Los IC son bootstrap percentil
 agrupado por sujeto (2.000 remuestreos, semilla 0), por celda con su
 denominador, y el delta emparejado usa bootstrap pareado por sujeto. La
 jerarquía de RQ2 se reporta como lectura descriptiva y exploratoria.

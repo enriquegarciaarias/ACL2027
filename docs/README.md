@@ -109,6 +109,12 @@ Si solo se lee un documento, que sea [`experimentos.md`](experimentos.md).
 | [`DimensionesAnalisis.md`](DimensionesAnalisis.md) | Dimensiones de análisis del proyecto (`.pdf` adjunto) |
 | [`UsoJSON.md`](UsoJSON.md) | Guía de salidas estructuradas JSON (`.pdf` adjunto) |
 
+### Manuscrito y estrategia
+
+| Documento | Contenido |
+|---|---|
+| [`award_route.md`](award_route.md) | Ruta por fases para acercar `paper/manuscriptV3` a las prácticas de los papers premiados de ACL: diagnóstico, DREAMT primero, brief de ilustración y traducción al final |
+
 ### Memoria operativa
 
 | Documento | Contenido |
